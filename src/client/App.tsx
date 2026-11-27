@@ -1,4 +1,12 @@
-import { Columns, AlignLeft, Settings, PanelLeftClose, PanelLeft, Keyboard } from 'lucide-react';
+import {
+  Columns,
+  AlignLeft,
+  Settings,
+  PanelLeftClose,
+  PanelLeft,
+  Keyboard,
+  Shapes,
+} from 'lucide-react';
 import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 
 import {
@@ -54,6 +62,7 @@ import {
   getMergedChunksForVersion,
 } from './utils/mergedChunks';
 import { buildFileLineIndex, isThreadOutdated } from './utils/outdatedComments';
+import { REVIEW_OVERVIEW_ID, ReviewOverview } from './widgets/ReviewOverview';
 
 const EMPTY_COMMENT_THREADS: CommentThread[] = [];
 const EMPTY_MERGED_CHUNKS: MergedChunk[] = [];
@@ -1192,6 +1201,8 @@ function App() {
     );
   }
 
+  const reviewWidgets = diffData.widgets ?? [];
+
   const canOpenInEditor =
     diffData.openInEditorAvailable !== false &&
     settings.editor.id !== 'none' &&
@@ -1424,6 +1435,22 @@ function App() {
                   : undefined,
               }}
             >
+              {reviewWidgets.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    document
+                      .getElementById(REVIEW_OVERVIEW_ID)
+                      ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                    if (isMobile) handleMobileFileSelected();
+                  }}
+                  className="flex items-center gap-2 px-4 h-9 border-b border-github-border text-sm text-github-text-primary hover:bg-github-bg-tertiary"
+                >
+                  <Shapes size={16} className="text-github-accent" />
+                  Overview
+                  <span className="text-github-text-muted">({reviewWidgets.length})</span>
+                </button>
+              )}
               <div className="flex-1 overflow-y-auto">
                 <FileList
                   files={diffData.files}
@@ -1476,6 +1503,7 @@ function App() {
             ref={diffScrollContainerRef}
             className={`flex-1 overflow-y-auto ${showMobileCommentsBar ? 'pb-16' : ''}`}
           >
+            {reviewWidgets.length > 0 && <ReviewOverview widgets={reviewWidgets} />}
             {diffData.files.map((file, fileIndex) => {
               const fileThreads = threadsByFile.get(file.path) ?? EMPTY_COMMENT_THREADS;
               const mergedChunks =

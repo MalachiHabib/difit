@@ -1,0 +1,92 @@
+import { readFileSync } from 'node:fs';
+
+import { Command } from 'commander';
+
+import type { ReviewWidget } from '../types/diff.js';
+import { parseWidgetFile } from '../utils/widgets.js';
+
+/** Reads widgets from `.mmd`, `.mermaid` or JSON files. If a file is missing or invalid, throws an error naming it. */
+export function loadWidgetFiles(paths: string[]): ReviewWidget[] {
+  return paths.flatMap((path) => {
+    try {
+      return parseWidgetFile(path, readFileSync(path, 'utf8'));
+    } catch (error) {
+      const reason =
+        error instanceof Error && 'code' in error && error.code === 'ENOENT'
+          ? 'file not found'
+          : error instanceof Error
+            ? error.message
+            : 'unreadable';
+      throw new Error(`${path}: ${reason}`);
+    }
+  });
+}
+
+type MermaidParser = (source: string) => Promise<unknown>;
+
+let mermaidParserPromise: Promise<MermaidParser> | null = null;
+
+// Mermaid sanitizes labels with DOMPurify, which needs a DOM, so give Node a happy-dom window first.
+async function loadMermaidParser(): Promise<MermaidParser> {
+  const { Window } = await import('happy-dom');
+  const window = new Window();
+  Object.assign(globalThis, { window, document: window.document });
+  const { default: mermaid } = await import('mermaid');
+  return (source) => mermaid.parse(source);
+}
+
+/** Checks Mermaid diagram text with Mermaid's own parser. If the text is invalid, returns the parse error, otherwise null. */
+async function checkMermaid(source: string): Promise<string | null> {
+  mermaidParserPromise ??= loadMermaidParser();
+  const parse = await mermaidParserPromise;
+  try {
+    await parse(source);
+    return null;
+  } catch (error) {
+    return error instanceof Error ? error.message : String(error);
+  }
+}
+
+/** Checks each widget file loads and its diagrams parse. Returns one line per problem, or an empty array. */
+export async function checkWidgetFiles(paths: string[]): Promise<string[]> {
+  const problems: string[] = [];
+  for (const path of paths) {
+    let widgets: ReviewWidget[];
+    try {
+      widgets = loadWidgetFiles([path]);
+    } catch (error) {
+      problems.push(error instanceof Error ? error.message : String(error));
+      continue;
+    }
+    for (const [index, widget] of widgets.entries()) {
+      if (widget.type !== 'mermaid') continue;
+      const error = await checkMermaid(widget.source);
+      if (error) {
+        const label = widget.title ? `"${widget.title}"` : `#${index + 1}`;
+        problems.push(`${path}: widget ${label}: ${error}`);
+      }
+    }
+  }
+  return problems;
+}
+
+export function createWidgetCommand(): Command {
+  const widget = new Command('widget').description('Work with review overview widgets');
+
+  widget
+    .command('check')
+    .description(
+      'Check widget files (.mmd, .mermaid or JSON) load and their Mermaid diagrams parse',
+    )
+    .argument('<files...>', 'widget files to check')
+    .action(async (files: string[]) => {
+      const problems = await checkWidgetFiles(files);
+      if (problems.length > 0) {
+        console.error(problems.join('\n\n'));
+        process.exit(1);
+      }
+      console.log(`OK: ${files.length} widget file(s) valid`);
+    });
+
+  return widget;
+}

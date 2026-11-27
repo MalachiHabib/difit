@@ -481,6 +481,26 @@ describe('Server Integration Tests', () => {
       expect(data).toHaveProperty('title', 'DEV-1234 review');
     });
 
+    it('GET /api/diff includes launch widgets only for the launched selection', async () => {
+      const widgets = [{ type: 'mermaid', title: 'Flow', source: 'graph LR; A-->B' }];
+      const result = await startServer({
+        selection: { targetCommitish: 'HEAD', baseCommitish: 'HEAD^' },
+        preferredPort: 9099,
+        widgets,
+      });
+      servers.push(result.server);
+
+      const launched = (await (
+        await fetch(`http://localhost:${result.port}/api/diff`)
+      ).json()) as any;
+      expect(launched.widgets).toEqual(widgets);
+
+      const other = (await (
+        await fetch(`http://localhost:${result.port}/api/diff?base=HEAD~2&target=HEAD`)
+      ).json()) as any;
+      expect(other.widgets).toBeUndefined();
+    });
+
     it('GET /api/diff returns a JSON 500 on parse failure and does not poison subsequent requests', async () => {
       const parser = parserInstances.at(-1);
       parser?.parseDiff.mockClear();

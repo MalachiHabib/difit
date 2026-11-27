@@ -5,8 +5,9 @@ import { simpleGit, type SimpleGit } from 'simple-git';
 
 import pkg from '../../package.json' with { type: 'json' };
 import { startServer } from '../server/server.js';
-import { type CommentImport, type DiffSelection } from '../types/diff.js';
+import { type CommentImport, type DiffSelection, type ReviewWidget } from '../types/diff.js';
 import { createDiffSelection } from '../utils/diffSelection.js';
+import { parseWidgetOptions } from '../utils/widgets.js';
 import { DiffMode } from '../types/watch.js';
 
 import {
@@ -21,6 +22,7 @@ import {
 } from './utils.js';
 import { createCommentCommand } from './comment.js';
 import { getPrPatch, getPrCommentImports } from './github.js';
+import { createWidgetCommand, loadWidgetFiles } from './widget.js';
 import {
   BACKGROUND_CHILD_ENV,
   emitBackgroundHandshake,
@@ -83,6 +85,8 @@ interface CliOptions {
   host?: string;
   open: boolean;
   comment: string[];
+  widget: string[];
+  widgetFile: string[];
   pr?: string;
   clean?: boolean;
   includeUntracked?: boolean;
@@ -101,6 +105,7 @@ program
   .version(pkg.version, '-v, --version', 'output the version number')
   .enablePositionalOptions()
   .addCommand(createCommentCommand())
+  .addCommand(createWidgetCommand())
   .argument(
     '[commit-ish]',
     'Git commit, tag, branch, HEAD~n reference, or "working"/"staged"/"."',
@@ -116,6 +121,18 @@ program
   .option(
     '--comment <json>',
     'inject initial review comments (repeatable, accepts a JSON object or array)',
+    (value: string, previous: string[]) => [...previous, value],
+    [],
+  )
+  .option(
+    '--widget <json>',
+    'attach a diagram to the review overview (repeatable, JSON {type, title?, source} or an array)',
+    (value: string, previous: string[]) => [...previous, value],
+    [],
+  )
+  .option(
+    '--widget-file <path>',
+    'attach diagrams from a file (repeatable, raw Mermaid .mmd/.mermaid or widget JSON)',
     (value: string, previous: string[]) => [...previous, value],
     [],
   )
@@ -138,6 +155,7 @@ program
       let stdinReviewLabel = 'diff from stdin';
       let manualCommentImports: CommentImport[] = [];
       let commentImports: CommentImport[] = [];
+      let widgets: ReviewWidget[] = [];
 
       if (
         options.context !== undefined &&
@@ -158,6 +176,15 @@ program
       } catch (error) {
         console.error(
           `Error: ${error instanceof Error ? error.message : 'Invalid --comment value'}`,
+        );
+        process.exit(1);
+      }
+
+      try {
+        widgets = [...parseWidgetOptions(options.widget), ...loadWidgetFiles(options.widgetFile)];
+      } catch (error) {
+        console.error(
+          `Error: ${error instanceof Error ? error.message : 'Invalid --widget value'}`,
         );
         process.exit(1);
       }
@@ -238,6 +265,7 @@ program
           keepAlive: options.keepAlive,
           title: options.title,
           ...(commentImports.length > 0 ? { commentImports } : {}),
+          ...(widgets.length > 0 ? { widgets } : {}),
         });
 
         if (backgroundMode) {
@@ -302,6 +330,7 @@ program
         repoPath,
         title: options.title,
         ...(commentImports.length > 0 ? { commentImports } : {}),
+        ...(widgets.length > 0 ? { widgets } : {}),
       });
 
       if (backgroundMode) {

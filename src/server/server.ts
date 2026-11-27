@@ -39,6 +39,7 @@ import {
   type DiffSelection,
   type GeneratedStatusResponse,
   type RevisionsResponse,
+  type ReviewWidget,
 } from '@/types/diff.js';
 import {
   createDiffSelection,
@@ -60,6 +61,7 @@ interface ServerOptions {
   repoPath?: string;
   contextLines?: number;
   title?: string;
+  widgets?: ReviewWidget[];
 }
 
 const GENERATED_STATUS_CACHE_TTL_MS = 60_000;
@@ -305,9 +307,10 @@ export async function startServer(
           ? undefined
           : currentSelection.baseMode,
     );
-    const shouldIncludeCommentImports =
-      initialCommentImports.length > 0 &&
-      (Boolean(options.stdinDiff) || diffSelectionsEqual(requestedSelection, initialSelection));
+    // Launch-time comments and widgets describe the launched diff, so other revisions skip them.
+    const isLaunchSelection =
+      Boolean(options.stdinDiff) || diffSelectionsEqual(requestedSelection, initialSelection);
+    const shouldIncludeCommentImports = initialCommentImports.length > 0 && isLaunchSelection;
 
     let responseDiffData = initialDiffData;
     if (!options.stdinDiff) {
@@ -368,6 +371,7 @@ export async function startServer(
       title: options.title,
       commentImports: shouldIncludeCommentImports ? initialCommentImports : undefined,
       commentImportId: shouldIncludeCommentImports ? commentImportId : undefined,
+      widgets: isLaunchSelection ? options.widgets : undefined,
     });
   });
 

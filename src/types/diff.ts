@@ -62,6 +62,16 @@ export interface DiffResponse {
   commentImports?: CommentImport[];
   commentImportId?: string;
   title?: string;
+  widgets?: ReviewWidget[];
+}
+
+/** A diagram or other visual shown in the review overview above the files. */
+export interface ReviewWidget {
+  /** Picks the renderer, for example `mermaid`. */
+  type: string;
+  title?: string;
+  /** The content the renderer draws, for example Mermaid diagram text. */
+  source: string;
 }
 
 export interface GeneratedStatusResponse {

@@ -1,0 +1,36 @@
+import { describe, expect, it } from 'vitest';
+
+import { parseWidgetFile, parseWidgetOptions } from './widgets';
+
+describe('parseWidgetOptions', () => {
+  it('accepts single objects and arrays across repeated flags', () => {
+    const result = parseWidgetOptions([
+      '{"type":"mermaid","title":"Contexts","source":"graph LR; A-->B"}',
+      '[{"type":"mermaid","source":"sequenceDiagram\\nA->>B: hi"}]',
+    ]);
+
+    expect(result).toEqual([
+      { type: 'mermaid', title: 'Contexts', source: 'graph LR; A-->B' },
+      { type: 'mermaid', source: 'sequenceDiagram\nA->>B: hi' },
+    ]);
+  });
+
+  it('rejects malformed JSON and missing fields', () => {
+    expect(() => parseWidgetOptions(['not json'])).toThrow('Invalid --widget JSON');
+    expect(() => parseWidgetOptions(['{"source":"x"}'])).toThrow('type');
+    expect(() => parseWidgetOptions(['{"type":"mermaid"}'])).toThrow('source');
+    expect(() => parseWidgetOptions(['{"type":"mermaid","source":"x","title":1}'])).toThrow(
+      'title',
+    );
+  });
+
+  it('reads .mmd files as raw Mermaid and other files as widget JSON', () => {
+    expect(parseWidgetFile('map.mmd', 'flowchart LR\n  A-->B')).toEqual([
+      { type: 'mermaid', source: 'flowchart LR\n  A-->B' },
+    ]);
+    expect(parseWidgetFile('w.json', '[{"type":"mermaid","source":"x"}]')).toEqual([
+      { type: 'mermaid', source: 'x' },
+    ]);
+    expect(() => parseWidgetFile('empty.mermaid', '  ')).toThrow('empty');
+  });
+});
