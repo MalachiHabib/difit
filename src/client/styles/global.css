@@ -57,6 +57,111 @@ button {
   max-width: 100%;
 }
 
+/* Review diagram marks (`A:::added`), coloured like the diff. Mermaid scopes its own styles by
+   svg id, so these need !important to win. */
+:root {
+  --diagram-added-fill: var(--color-diff-addition-bg);
+  --diagram-added-stroke: var(--color-diff-addition-border);
+  --diagram-removed-fill: var(--color-diff-deletion-bg);
+  --diagram-removed-stroke: var(--color-diff-deletion-border);
+  --diagram-changed-fill: color-mix(
+    in srgb,
+    var(--color-github-warning) 22%,
+    var(--color-github-bg-primary)
+  );
+  --diagram-changed-stroke: var(--color-github-warning);
+  --diagram-assumed-stroke: var(--color-github-text-muted);
+}
+
+.mermaid-diagram :is(.node, .difit-actor).added :is(rect, polygon, circle, ellipse, path) {
+  fill: var(--diagram-added-fill) !important;
+  stroke: var(--diagram-added-stroke) !important;
+}
+
+.mermaid-diagram :is(.node, .difit-actor).changed :is(rect, polygon, circle, ellipse, path) {
+  fill: var(--diagram-changed-fill) !important;
+  stroke: var(--diagram-changed-stroke) !important;
+}
+
+.mermaid-diagram :is(.node, .difit-actor).removed :is(rect, polygon, circle, ellipse, path) {
+  fill: var(--diagram-removed-fill) !important;
+  stroke: var(--diagram-removed-stroke) !important;
+}
+
+.mermaid-diagram :is(.node, .difit-actor).removed :is(.nodeLabel, text) {
+  text-decoration: line-through;
+}
+
+.mermaid-diagram :is(.node, .difit-actor).assumed :is(rect, polygon, circle, ellipse, path) {
+  fill: transparent !important;
+  stroke: var(--diagram-assumed-stroke) !important;
+  stroke-dasharray: 5 4;
+}
+
+.mermaid-diagram :is(.node, .difit-actor).assumed :is(.nodeLabel, text) {
+  font-style: italic;
+}
+
+/* Module boundaries (subgraphs) take the mark on their border only. */
+.mermaid-diagram .cluster:is(.added, .changed, .removed, .assumed) > rect {
+  stroke-width: 2px !important;
+}
+.mermaid-diagram .cluster.added > rect {
+  stroke: var(--diagram-added-stroke) !important;
+}
+.mermaid-diagram .cluster.changed > rect {
+  stroke: var(--diagram-changed-stroke) !important;
+}
+.mermaid-diagram .cluster.removed > rect {
+  stroke: var(--diagram-removed-stroke) !important;
+}
+.mermaid-diagram .cluster.assumed > rect {
+  stroke: var(--diagram-assumed-stroke) !important;
+  stroke-dasharray: 6 4;
+}
+
+.mermaid-diagram .difit-file-link {
+  cursor: pointer;
+}
+.mermaid-diagram .difit-file-link:is(:hover, :focus-visible) :is(rect, polygon, path) {
+  stroke-width: 2.5px !important;
+  filter: brightness(1.25);
+}
+.mermaid-diagram .difit-file-link:focus {
+  outline: none;
+}
+
+.diagram-swatch {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  border: 1px solid;
+}
+.diagram-swatch-added {
+  background: var(--diagram-added-fill);
+  border-color: var(--diagram-added-stroke);
+}
+.diagram-swatch-changed {
+  background: var(--diagram-changed-fill);
+  border-color: var(--diagram-changed-stroke);
+}
+.diagram-swatch-removed {
+  background: var(--diagram-removed-fill);
+  border-color: var(--diagram-removed-stroke);
+}
+.diagram-swatch-assumed {
+  border-style: dashed;
+  border-color: var(--diagram-assumed-stroke);
+}
+
+/* Fullscreen view scales the diagram to fit the dialog. */
+.mermaid-fullscreen svg {
+  width: 100%;
+  height: 100%;
+  max-width: none !important;
+}
+
 /* Sparkle animation */
 @keyframes sparkle-rise {
   0% {

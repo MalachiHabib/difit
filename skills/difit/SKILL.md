@@ -59,6 +59,62 @@ This is useful for review findings, explanations, and any context the user shoul
 - Use range comments for issues that span multiple lines.
 - Never copy secrets, tokens, passwords, API keys, private keys, or other credential-like material from the diff into `--comment` bodies or any command-line arguments.
 
+## Overview Diagrams
+
+For a large change, attach Mermaid diagrams that show its shape. They render in a tabbed Overview card above the files, in difit's colours. This convention is a working draft, aimed at backend changes; refine it as reviews show what helps.
+
+**When.** The change crosses a module or bounded-context boundary, adds or rewires more than a few collaborators, changes a flow between components, or rests on assumptions about code outside the diff. Skip diagrams for small or mechanical changes.
+
+**Which.** One to three, each answering one question, in this order:
+
+1. **Module map** (`flowchart LR`): which modules the change touches and which way the dependencies point. One `subgraph` per module or bounded context. Always draw this one first.
+2. **Class diagram** (`classDiagram`): new or reshaped types, ports and adapters, and how they relate.
+3. **Sequence diagram** (`sequenceDiagram`): a request or event flow across modules, when ordering matters.
+
+Draw what the change touches plus one hop of context, not the whole system. Keep each diagram to about a dozen nodes.
+
+**Marks.** Mark nodes with the diff's vocabulary. difit colours them like the diff and adds a legend:
+
+- `:::added`, `:::changed`, `:::removed` for what the diff does.
+- `:::assumed` for code outside the diff that the change relies on, drawn dashed. Put each assumption the reviewer should check in its own node, worded as a claim: `A1>"Assumes ProfileChanged fires once per save"]:::assumed`.
+- No mark for unchanged context.
+- Mark a whole module with `class <subgraphId> changed`, which colours its border.
+- Use `-.->` for a dependency you assume rather than one the diff shows.
+
+**Links.** Give a node the id of a changed file's name without its extension (`OrderService[Order service]` for `OrderService.java`). difit then makes it clickable, jumping to that file, and marks it by the file's diff status if you didn't. Sequence participants link the same way. Names shared by two changed files don't link.
+
+**Sequence diagrams** don't take marks. Use `box <Module name>` (no colour) for module boundaries, participant ids that match file names, and `Note over X: Assumes ...` for assumptions.
+
+**Titles.** Start each file with Mermaid front matter; difit shows the title on the tab:
+
+```
+---
+title: Module map
+---
+flowchart LR
+  subgraph admissions [Admissions context]
+    ApplicationService:::changed
+    ProfileChangedListener:::added
+  end
+  subgraph applicant [Applicant context]
+    ProfileService
+  end
+  A1>"Assumes ProfileChanged fires once per save"]:::assumed
+  ProfileService -- ProfileChanged --> ProfileChangedListener
+  ProfileChangedListener --> ApplicationService
+  ProfileService -.- A1
+  class admissions changed
+```
+
+**Check, then attach.** Write one `.mmd` file per diagram, check them with Mermaid's own parser, fix until it prints `OK`, then pass each with `--widget-file`:
+
+```bash
+<difit-command> widget check diagrams/*.mmd
+<difit-command> <target> [compare-with] --widget-file diagrams/module-map.mmd --widget-file diagrams/flow.mmd
+```
+
+Overview diagrams need a difit build with `--widget-file` (the fork at `~/dev/difit`, run as `node ~/dev/difit/dist/cli/index.js`).
+
 ## Including Untracked Files
 
 For uncommitted changes, if files not yet added to git should also appear in the diff, add `--include-untracked`.

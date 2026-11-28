@@ -1503,7 +1503,13 @@ function App() {
             ref={diffScrollContainerRef}
             className={`flex-1 overflow-y-auto ${showMobileCommentsBar ? 'pb-16' : ''}`}
           >
-            {reviewWidgets.length > 0 && <ReviewOverview widgets={reviewWidgets} />}
+            {reviewWidgets.length > 0 && (
+              <ReviewOverview
+                widgets={reviewWidgets}
+                files={diffData.files}
+                onOpenFile={scrollFileIntoDiffContainer}
+              />
+            )}
             {diffData.files.map((file, fileIndex) => {
               const fileThreads = threadsByFile.get(file.path) ?? EMPTY_COMMENT_THREADS;
               const mergedChunks =

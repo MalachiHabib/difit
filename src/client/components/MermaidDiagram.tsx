@@ -4,6 +4,10 @@ import { getResolvedTheme, type ResolvedTheme } from '../utils/appearanceTheme';
 
 type MermaidDiagramProps = {
   chart: string;
+  /** Replaces the default bordered frame classes. */
+  className?: string;
+  /** Called with the rendered SVG, for example to link nodes to files. */
+  onRender?: (svg: SVGSVGElement) => void;
 };
 
 type MermaidModule = typeof import('mermaid');
@@ -15,33 +19,82 @@ const loadMermaid = () => {
   return mermaidModulePromise;
 };
 
-const getMermaidTheme = (theme: ResolvedTheme) => (theme === 'light' ? 'default' : 'dark');
+const DEFAULT_FRAME_CLASSES =
+  'overflow-x-auto rounded border border-github-border bg-github-bg-secondary p-3';
 
-export function MermaidDiagram({ chart }: MermaidDiagramProps) {
+const readPaletteKey = () =>
+  `${getResolvedTheme()}:${document.documentElement.getAttribute('data-color-vision') ?? ''}`;
+
+/** Builds Mermaid theme variables from difit's colour variables. If they are not set, returns null. */
+function getDifitThemeVariables(theme: ResolvedTheme): Record<string, string | boolean> | null {
+  const style = getComputedStyle(document.documentElement);
+  const read = (name: string) => style.getPropertyValue(name).trim();
+  const bgPrimary = read('--color-github-bg-primary');
+  const bgSecondary = read('--color-github-bg-secondary');
+  const bgTertiary = read('--color-github-bg-tertiary');
+  const border = read('--color-github-border');
+  const textPrimary = read('--color-github-text-primary');
+  const textSecondary = read('--color-github-text-secondary');
+  const textMuted = read('--color-github-text-muted');
+  if (!bgPrimary || !textPrimary || !border) return null;
+
+  return {
+    darkMode: theme === 'dark',
+    background: bgPrimary,
+    fontFamily: read('--app-font-family') || 'sans-serif',
+    fontSize: '14px',
+    primaryColor: bgTertiary,
+    primaryTextColor: textPrimary,
+    primaryBorderColor: textMuted,
+    secondaryColor: bgSecondary,
+    tertiaryColor: bgSecondary,
+    mainBkg: bgTertiary,
+    nodeBorder: textMuted,
+    clusterBkg: bgSecondary,
+    clusterBorder: border,
+    lineColor: textSecondary,
+    textColor: textPrimary,
+    titleColor: textPrimary,
+    edgeLabelBackground: bgPrimary,
+    noteBkgColor: read('--color-comment-bg') || bgSecondary,
+    noteTextColor: read('--color-comment-text') || textPrimary,
+    noteBorderColor: read('--color-comment-border') || border,
+    actorBkg: bgTertiary,
+    actorBorder: textMuted,
+    actorTextColor: textPrimary,
+    actorLineColor: border,
+    signalColor: textSecondary,
+    signalTextColor: textPrimary,
+    labelBoxBkgColor: bgTertiary,
+    labelBoxBorderColor: border,
+    labelTextColor: textPrimary,
+    loopTextColor: textPrimary,
+    activationBkgColor: bgSecondary,
+    activationBorderColor: textMuted,
+  };
+}
+
+export function MermaidDiagram({ chart, className, onRender }: MermaidDiagramProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const diagramId = useId().replace(/:/g, '-');
-  const [resolvedTheme, setResolvedTheme] = useState<ResolvedTheme>(() => getResolvedTheme());
+  const [paletteKey, setPaletteKey] = useState(readPaletteKey);
   const [error, setError] = useState<string | null>(null);
-  const mermaidTheme = getMermaidTheme(resolvedTheme);
+  const onRenderRef = useRef(onRender);
+  onRenderRef.current = onRender;
 
   useEffect(() => {
     const root = document.documentElement;
-    const updateTheme = () => {
-      const nextTheme = getResolvedTheme();
-      setResolvedTheme((currentTheme) => (currentTheme === nextTheme ? currentTheme : nextTheme));
+    const updatePalette = () => {
+      const next = readPaletteKey();
+      setPaletteKey((current) => (current === next ? current : next));
     };
 
-    updateTheme();
+    updatePalette();
 
-    const observer = new MutationObserver((mutations) => {
-      if (mutations.some((mutation) => mutation.attributeName === 'data-theme')) {
-        updateTheme();
-      }
-    });
-
+    const observer = new MutationObserver(updatePalette);
     observer.observe(root, {
       attributes: true,
-      attributeFilter: ['data-theme'],
+      attributeFilter: ['data-theme', 'data-color-vision'],
     });
 
     return () => {
@@ -61,10 +114,14 @@ export function MermaidDiagram({ chart }: MermaidDiagramProps) {
 
       try {
         const { default: mermaid } = await loadMermaid();
+        const theme = getResolvedTheme();
+        const themeVariables = getDifitThemeVariables(theme);
         mermaid.initialize({
           startOnLoad: false,
           securityLevel: 'strict',
-          theme: mermaidTheme,
+          ...(themeVariables
+            ? { theme: 'base', themeVariables }
+            : { theme: theme === 'light' ? 'default' : 'dark' }),
         });
 
         const { svg, bindFunctions } = await mermaid.render(`mermaid-diagram-${diagramId}`, chart);
@@ -73,6 +130,8 @@ export function MermaidDiagram({ chart }: MermaidDiagramProps) {
 
         container.innerHTML = svg;
         bindFunctions?.(container);
+        const svgElement = container.querySelector('svg');
+        if (svgElement) onRenderRef.current?.(svgElement);
       } catch (error) {
         if (isCancelled) return;
 
@@ -90,7 +149,7 @@ export function MermaidDiagram({ chart }: MermaidDiagramProps) {
         container.innerHTML = '';
       }
     };
-  }, [chart, diagramId, mermaidTheme]);
+  }, [chart, diagramId, paletteKey]);
 
   if (error) {
     return (
@@ -109,7 +168,7 @@ export function MermaidDiagram({ chart }: MermaidDiagramProps) {
     <div
       ref={containerRef}
       aria-label="Mermaid diagram"
-      className="mermaid-diagram overflow-x-auto rounded border border-github-border bg-github-bg-secondary p-3"
+      className={`mermaid-diagram ${className ?? DEFAULT_FRAME_CLASSES}`}
     />
   );
 }

@@ -33,4 +33,21 @@ describe('parseWidgetOptions', () => {
     ]);
     expect(() => parseWidgetFile('empty.mermaid', '  ')).toThrow('empty');
   });
+
+  it('lifts a Mermaid front matter title into the widget title', () => {
+    const source =
+      '---\ntitle: "Billing flow"\nconfig:\n  look: classic\n---\nflowchart LR\n  A-->B';
+    expect(parseWidgetFile('flow.mmd', source)).toEqual([
+      {
+        type: 'mermaid',
+        title: 'Billing flow',
+        source: '---\nconfig:\n  look: classic\n---\nflowchart LR\n  A-->B',
+      },
+    ]);
+    expect(
+      parseWidgetOptions([
+        '{"type":"mermaid","title":"Mine","source":"---\\ntitle: X\\n---\\ngraph LR"}',
+      ]),
+    ).toEqual([{ type: 'mermaid', title: 'Mine', source: 'graph LR' }]);
+  });
 });

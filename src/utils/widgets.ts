@@ -22,11 +22,36 @@ function normalizeWidget(value: unknown): ReviewWidget {
     throw new Error('Invalid --widget field: title');
   }
 
-  return {
-    type: value.type.trim(),
-    source: value.source,
-    ...(isNonEmptyString(value.title) ? { title: value.title.trim() } : {}),
-  };
+  const type = value.type.trim();
+  const lifted = type === 'mermaid' ? liftFrontMatterTitle(value.source) : { source: value.source };
+  const title = isNonEmptyString(value.title) ? value.title.trim() : lifted.title;
+
+  return { type, source: lifted.source, ...(title ? { title } : {}) };
+}
+
+/**
+ * Moves a Mermaid front matter `title:` out of the diagram text, so the overview tab shows it once.
+ * If there is no front matter title, returns the source unchanged.
+ */
+function liftFrontMatterTitle(source: string): { title?: string; source: string } {
+  const frontMatter = /^---\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)/.exec(source);
+  if (!frontMatter?.[1]) return { source };
+
+  const lines = frontMatter[1].split(/\r?\n/);
+  const titleIndex = lines.findIndex((line) => /^title:\s*\S/.test(line));
+  const titleLine = lines[titleIndex];
+  if (titleLine === undefined) return { source };
+
+  const title = titleLine
+    .replace(/^title:\s*/, '')
+    .trim()
+    .replace(/^(['"])(.*)\1$/, '$2');
+  lines.splice(titleIndex, 1);
+  const rest = source.slice(frontMatter[0].length);
+  const keptFrontMatter = lines.some((line) => line.trim())
+    ? `---\n${lines.join('\n')}\n---\n`
+    : '';
+  return { title, source: keptFrontMatter + rest };
 }
 
 function parseWidgetJson(value: string): ReviewWidget[] {
@@ -50,7 +75,7 @@ export function parseWidgetFile(path: string, content: string): ReviewWidget[] {
     if (!content.trim()) {
       throw new Error('Mermaid file is empty');
     }
-    return [{ type: 'mermaid', source: content }];
+    return [normalizeWidget({ type: 'mermaid', source: content })];
   }
   return parseWidgetJson(content);
 }
