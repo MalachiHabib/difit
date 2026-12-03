@@ -24,9 +24,15 @@ function normalizeWidget(value: unknown): ReviewWidget {
 
   const type = value.type.trim();
   const lifted = type === 'mermaid' ? liftFrontMatterTitle(value.source) : { source: value.source };
-  const title = isNonEmptyString(value.title) ? value.title.trim() : lifted.title;
+  const ownTitle = type === 'likec4' ? likeC4IndexTitle(value.source) : lifted.title;
+  const title = isNonEmptyString(value.title) ? value.title.trim() : ownTitle;
 
   return { type, source: lifted.source, ...(title ? { title } : {}) };
+}
+
+/** Reads the title of a LikeC4 model's `index` view, the view the widget opens on. If it has none, returns undefined. */
+function likeC4IndexTitle(source: string): string | undefined {
+  return /\bview\s+index\s*\{\s*title\s+(['"])(.*?)\1/.exec(source)?.[2];
 }
 
 /**

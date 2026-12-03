@@ -49,4 +49,16 @@ describe('widget files', () => {
     expect(problems).toHaveLength(1);
     expect(problems[0]).toContain('bad-flow.json: widget "Flow": Parse error on line');
   }, 20_000);
+
+  it('passes a valid LikeC4 model and reports its errors with line numbers', async () => {
+    const model = (kind: string) =>
+      `specification {\n  element system\n}\nmodel {\n  a = ${kind} 'A'\n}`;
+    const good = file('good.c4', model('system'));
+    const typo = file('typo.c4', model('sytem'));
+
+    expect(await checkWidgetFiles([good])).toEqual([]);
+    expect(await checkWidgetFiles([typo])).toEqual([
+      `${typo}: widget #1: line 5: Could not resolve reference to ElementKind named 'sytem'.`,
+    ]);
+  }, 20_000);
 });

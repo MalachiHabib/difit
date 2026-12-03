@@ -44,6 +44,10 @@ describe('parseWidgetOptions', () => {
       { type: 'likec4', source, file: { path: 'arch.c4', content: source } },
     ]);
     expect(parseWidgetFile('arch.likec4', source)[0]?.type).toBe('likec4');
+    expect(
+      parseWidgetFile('map.c4', "views {\n  view index {\n    title 'Module map'\n  }\n}")[0]
+        ?.title,
+    ).toBe('Module map');
     expect(() => parseWidgetFile('empty.c4', '\n')).toThrow('LikeC4 file is empty');
   });
 

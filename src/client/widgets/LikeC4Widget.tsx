@@ -8,7 +8,9 @@ import type { WidgetProps } from './registry';
 
 type Layouted = Awaited<ReturnType<Awaited<ReturnType<typeof fromSource>>['layoutedModel']>>;
 
-type Parsed = { model: Layouted; viewId: string } | { errors: string[] };
+type ViewOption = { id: string; title: string };
+
+type Parsed = { model: Layouted; views: ViewOption[]; viewId: string } | { errors: string[] };
 
 /** Parses LikeC4 text and lays out its views. If the text has errors or no views, returns the messages. */
 async function parse(source: string): Promise<Parsed> {
@@ -20,13 +22,10 @@ async function parse(source: string): Promise<Parsed> {
       };
     }
     const model = await likec4.layoutedModel();
-    const views = [...model.views()];
+    const views = [...model.views()].map((view) => ({ id: view.id, title: view.title ?? view.id }));
     const first = views.find((view) => view.id === 'index') ?? views[0];
-    if (!first)
-      return {
-        errors: ['The model has no views. Add a `views { view index { include * } }` block.'],
-      };
-    return { model, viewId: first.id };
+    if (!first) return { errors: ['The model has no views.'] };
+    return { model, views, viewId: first.id };
   } finally {
     await likec4.dispose();
   }
@@ -46,7 +45,7 @@ function useResolvedTheme(): ResolvedTheme {
   return theme;
 }
 
-/** Renders a LikeC4 model's views as an interactive diagram, starting at the `index` view. */
+/** Renders a LikeC4 model's views as an interactive diagram, starting at the `index` view. If the model has more than one view, shows a button per view. */
 export default function LikeC4Widget({ source, fullscreen }: WidgetProps) {
   const [parsed, setParsed] = useState<Parsed | null>(null);
   const [viewId, setViewId] = useState<string | null>(null);
@@ -82,22 +81,49 @@ export default function LikeC4Widget({ source, fullscreen }: WidgetProps) {
     );
   }
 
+  const activeViewId = viewId ?? parsed.viewId;
+
   return (
-    <div className={fullscreen ? 'h-full' : 'h-[60vh]'}>
-      <LikeC4ModelProvider likec4model={parsed.model}>
-        <ReactLikeC4
-          viewId={viewId ?? parsed.viewId}
-          colorScheme={theme}
-          background="transparent"
-          controls
-          showNavigationButtons
-          enableElementDetails
-          enableRelationshipDetails
-          enableDynamicViewWalkthrough
-          onNavigateTo={setViewId}
-          style={{ width: '100%', height: '100%' }}
-        />
-      </LikeC4ModelProvider>
+    <div className={`flex flex-col ${fullscreen ? 'h-full' : 'h-[60vh]'}`}>
+      {parsed.views.length > 1 && (
+        <div
+          role="group"
+          aria-label="Views"
+          className="flex flex-wrap gap-1 border-b border-github-border px-4 py-2"
+        >
+          {parsed.views.map((view) => (
+            <button
+              key={view.id}
+              type="button"
+              aria-pressed={view.id === activeViewId}
+              onClick={() => setViewId(view.id)}
+              className={`rounded px-2 py-1 text-xs font-medium transition-colors ${
+                view.id === activeViewId
+                  ? 'bg-github-bg-tertiary text-github-text-primary'
+                  : 'text-github-text-secondary hover:text-github-text-primary'
+              }`}
+            >
+              {view.title}
+            </button>
+          ))}
+        </div>
+      )}
+      <div className="min-h-0 flex-1">
+        <LikeC4ModelProvider likec4model={parsed.model}>
+          <ReactLikeC4
+            viewId={activeViewId}
+            colorScheme={theme}
+            background="transparent"
+            controls
+            showNavigationButtons
+            enableElementDetails
+            enableRelationshipDetails
+            enableDynamicViewWalkthrough
+            onNavigateTo={setViewId}
+            style={{ width: '100%', height: '100%' }}
+          />
+        </LikeC4ModelProvider>
+      </div>
     </div>
   );
 }

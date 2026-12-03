@@ -49,6 +49,26 @@ async function checkMermaid(source: string): Promise<string | null> {
   }
 }
 
+/** Checks LikeC4 model text with LikeC4's own parser. If the text is invalid, returns the errors with line numbers, otherwise null. */
+async function checkLikeC4(source: string): Promise<string | null> {
+  const { fromSource } = await import('@likec4/language-services');
+  const likec4 = await fromSource(source);
+  try {
+    if (!likec4.hasErrors()) return null;
+    return likec4
+      .getErrors()
+      .map((error) => `line ${error.line + 1}: ${error.message}`)
+      .join('; ');
+  } finally {
+    await likec4.dispose();
+  }
+}
+
+const CHECKERS: Record<string, (source: string) => Promise<string | null>> = {
+  mermaid: checkMermaid,
+  likec4: checkLikeC4,
+};
+
 /** Checks each widget file loads and its diagrams parse. Returns one line per problem, or an empty array. */
 export async function checkWidgetFiles(paths: string[]): Promise<string[]> {
   const problems: string[] = [];
@@ -61,8 +81,9 @@ export async function checkWidgetFiles(paths: string[]): Promise<string[]> {
       continue;
     }
     for (const [index, widget] of widgets.entries()) {
-      if (widget.type !== 'mermaid') continue;
-      const error = await checkMermaid(widget.source);
+      const check = CHECKERS[widget.type];
+      if (!check) continue;
+      const error = await check(widget.source);
       if (error) {
         const label = widget.title ? `"${widget.title}"` : `#${index + 1}`;
         problems.push(`${path}: widget ${label}: ${error}`);
@@ -78,7 +99,7 @@ export function createWidgetCommand(): Command {
   widget
     .command('check')
     .description(
-      'Check widget files (.mmd, .mermaid or JSON) load and their Mermaid diagrams parse',
+      'Check widget files (.mmd, .mermaid, .c4, .likec4 or JSON) load and their Mermaid and LikeC4 diagrams parse',
     )
     .argument('<files...>', 'widget files to check')
     .action(async (files: string[]) => {
