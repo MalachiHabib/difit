@@ -86,6 +86,8 @@
     "simple-git": "^3.28.0"
   },
   "devDependencies": {
+    "@likec4/diagram": "1.61.1",
+    "@likec4/language-services": "1.61.1",
     "@tailwindcss/postcss": "^4.1.11",
     "@testing-library/jest-dom": "^6.6.3",
     "@testing-library/react": "^16.3.0",
@@ -99,6 +101,7 @@
     "@vitejs/plugin-react": "^6.0.0",
     "autoprefixer": "^10.4.21",
     "eslint-plugin-react-hooks": "^7.0.1",
+    "events": "^3.3.0",
     "knip": "^6.0.0",
     "lefthook": "^2.0.0",
     "oxfmt": "^0.55.0",

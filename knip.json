@@ -1,7 +1,9 @@
 {
   "ignoreBinaries": ["gh"],
   "workspaces": {
-    ".": {},
+    ".": {
+      "ignoreDependencies": ["events"]
+    },
     "packages/vscode": {
       "entry": [
         "src/extension.ts",

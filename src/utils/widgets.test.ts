@@ -38,6 +38,15 @@ describe('parseWidgetOptions', () => {
     expect(() => parseWidgetFile('empty.mermaid', '  ')).toThrow('empty');
   });
 
+  it('reads raw LikeC4 from .c4 and .likec4 files', () => {
+    const source = 'model {\n  a = system "A"\n}';
+    expect(parseWidgetFile('arch.c4', source)).toEqual([
+      { type: 'likec4', source, file: { path: 'arch.c4', content: source } },
+    ]);
+    expect(parseWidgetFile('arch.likec4', source)[0]?.type).toBe('likec4');
+    expect(() => parseWidgetFile('empty.c4', '\n')).toThrow('LikeC4 file is empty');
+  });
+
   it('lifts a Mermaid front matter title into the widget title', () => {
     const source =
       '---\ntitle: "Billing flow"\nconfig:\n  look: classic\n---\nflowchart LR\n  A-->B';

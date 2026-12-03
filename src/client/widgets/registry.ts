@@ -1,4 +1,4 @@
-import type { ComponentType } from 'react';
+import { createElement, lazy, Suspense, type ComponentType } from 'react';
 
 import type { DiffFile } from '../../types/diff';
 
@@ -13,9 +13,27 @@ export type WidgetProps = {
   fullscreen?: boolean;
 };
 
+// LikeC4 brings its own parser and renderer, so it loads only when a review uses it.
+const LikeC4Widget = lazy(() => import('./LikeC4Widget'));
+
+function LazyLikeC4Widget(props: WidgetProps) {
+  return createElement(
+    Suspense,
+    {
+      fallback: createElement(
+        'div',
+        { className: 'p-4 text-sm text-github-text-secondary' },
+        'Loading LikeC4…',
+      ),
+    },
+    createElement(LikeC4Widget, props),
+  );
+}
+
 // Add a widget type by writing a component that takes WidgetProps and listing it here.
 const widgets: Record<string, ComponentType<WidgetProps>> = {
   mermaid: MermaidWidget,
+  likec4: LazyLikeC4Widget,
 };
 
 /** Returns the component that renders a widget type. If the type is unknown, returns undefined. */

@@ -69,13 +69,20 @@ export function parseWidgetOptions(values: string[]): ReviewWidget[] {
   return values.flatMap(parseWidgetJson);
 }
 
-/** Parses a widget file's content: raw Mermaid for `.mmd` or `.mermaid`, otherwise widget JSON. If the content is invalid, throws. */
+const RAW_WIDGET_TYPES: [RegExp, string, string][] = [
+  [/\.(mmd|mermaid)$/i, 'mermaid', 'Mermaid'],
+  [/\.(c4|likec4)$/i, 'likec4', 'LikeC4'],
+];
+
+/** Parses a widget file's content: raw Mermaid for `.mmd` or `.mermaid`, raw LikeC4 for `.c4` or `.likec4`, otherwise widget JSON. If the content is invalid, throws. */
 export function parseWidgetFile(path: string, content: string): ReviewWidget[] {
-  if (/\.(mmd|mermaid)$/i.test(path)) {
+  const raw = RAW_WIDGET_TYPES.find(([pattern]) => pattern.test(path));
+  if (raw) {
+    const [, type, name] = raw;
     if (!content.trim()) {
-      throw new Error('Mermaid file is empty');
+      throw new Error(`${name} file is empty`);
     }
-    return [{ ...normalizeWidget({ type: 'mermaid', source: content }), file: { path, content } }];
+    return [{ ...normalizeWidget({ type, source: content }), file: { path, content } }];
   }
   return parseWidgetJson(content);
 }

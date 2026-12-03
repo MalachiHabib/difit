@@ -1,0 +1,95 @@
+specification {
+  element actor {
+    style {
+      shape person
+    }
+  }
+  element system
+  element container
+  element component
+  tag changed
+}
+
+model {
+  reviewer = actor 'Reviewer' {
+    description 'Reads the diff and leaves comments'
+  }
+  agent = actor 'Coding agent' {
+    description 'Opens a review with widgets and reads the comments back'
+  }
+
+  difit = system 'difit' {
+    description 'Local GitHub-style diff viewer'
+
+    cli = container 'CLI' {
+      technology 'Node, Commander'
+      description 'Parses flags and widget files, starts the server'
+      widgets = component 'Widget parser' {
+        #changed
+        description 'Reads .mmd and .c4 files into widgets'
+      }
+    }
+    server = container 'Diff server' {
+      technology 'Express'
+      description 'Serves the diff, widgets and comments'
+    }
+    web = container 'Web UI' {
+      technology 'React, Vite'
+      style {
+        shape browser
+      }
+      overview = component 'Review overview' {
+        description 'Tabs of diagrams above the files'
+      }
+      likec4 = component 'LikeC4 widget' {
+        #changed
+        description 'Parses and lays out LikeC4 in the browser'
+      }
+    }
+  }
+
+  git = system 'Git repository' {
+    style {
+      shape storage
+    }
+  }
+
+  agent -> cli 'runs difit --widget-file'
+  reviewer -> web 'reviews in'
+  cli -> git 'reads commits from'
+  cli -> server 'starts'
+  widgets -> server 'hands widgets to'
+  web -> server 'fetches diff and widgets' {
+    technology 'HTTP'
+  }
+  overview -> likec4 'renders likec4 tabs with'
+}
+
+views {
+  view index {
+    title 'difit at a glance'
+    include *
+  }
+
+  view of difit {
+    title 'Inside difit'
+    include *
+    style element.tag = #changed {
+      color amber
+    }
+  }
+
+  view of web {
+    title 'Web UI'
+    include *
+  }
+
+  dynamic view reviewFlow {
+    title 'Opening a review'
+    agent -> cli 'difit --widget-file overview.c4'
+    cli -> server 'starts with widgets'
+    reviewer -> web 'opens the review'
+    web -> server 'GET diff and widgets'
+    overview -> likec4 'renders the model'
+  }
+}
