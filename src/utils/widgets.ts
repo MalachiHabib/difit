@@ -75,7 +75,7 @@ export function parseWidgetFile(path: string, content: string): ReviewWidget[] {
     if (!content.trim()) {
       throw new Error('Mermaid file is empty');
     }
-    return [normalizeWidget({ type: 'mermaid', source: content })];
+    return [{ ...normalizeWidget({ type: 'mermaid', source: content }), file: { path, content } }];
   }
   return parseWidgetJson(content);
 }

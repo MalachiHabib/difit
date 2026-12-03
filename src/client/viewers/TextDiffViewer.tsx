@@ -18,7 +18,6 @@ export function TextDiffViewer({
   expandHiddenLines,
   expandAllBetweenChunks,
   onAddComment,
-  onGenerateThreadPrompt,
   onRemoveThread,
   onReplyToThread,
   onRemoveMessage,
@@ -104,7 +103,6 @@ export function TextDiffViewer({
                 threads={threads}
                 showAuthorBadges={showAuthorBadges}
                 onAddComment={onAddComment}
-                onGenerateThreadPrompt={onGenerateThreadPrompt}
                 onRemoveThread={onRemoveThread}
                 onReplyToThread={onReplyToThread}
                 onRemoveMessage={onRemoveMessage}

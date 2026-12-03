@@ -51,7 +51,6 @@ describe('DiffChunk range comments', () => {
         threads={[]}
         mode="unified"
         onAddComment={onAddComment}
-        onGenerateThreadPrompt={() => ''}
         onRemoveThread={noop}
         onReplyToThread={asyncNoop}
         onRemoveMessage={noop}
@@ -87,7 +86,6 @@ describe('DiffChunk range comments', () => {
         chunkIndex={0}
         threads={[]}
         onAddComment={onAddComment}
-        onGenerateThreadPrompt={() => ''}
         onRemoveThread={noop}
         onReplyToThread={asyncNoop}
         onRemoveMessage={noop}
@@ -124,7 +122,6 @@ describe('DiffChunk range comments', () => {
         threads={[]}
         mode={DEFAULT_DIFF_VIEW_MODE}
         onAddComment={onAddComment}
-        onGenerateThreadPrompt={() => ''}
         onRemoveThread={noop}
         onReplyToThread={asyncNoop}
         onRemoveMessage={noop}
@@ -155,7 +152,6 @@ describe('DiffChunk range comments', () => {
         threads={[]}
         mode="unified"
         onAddComment={onAddComment}
-        onGenerateThreadPrompt={() => ''}
         onRemoveThread={noop}
         onReplyToThread={asyncNoop}
         onRemoveMessage={noop}
@@ -194,7 +190,6 @@ describe('DiffChunk range comments', () => {
         chunkIndex={0}
         threads={[]}
         onAddComment={onAddComment}
-        onGenerateThreadPrompt={() => ''}
         onRemoveThread={noop}
         onReplyToThread={asyncNoop}
         onRemoveMessage={noop}

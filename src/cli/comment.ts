@@ -112,6 +112,49 @@ export function createCommentCommand(): Command {
     });
 
   comment
+    .command('wait')
+    .description('Wait until the reviewer presses "Send to agent", then print their comments')
+    .requiredOption('--port <port>', 'port of the running difit server', parseInt)
+    .option('--after <send>', 'wait for a send after this send number', parseInt)
+    .option('--interval <ms>', 'how often to check, in milliseconds', parseInt, 1500)
+    .action(async (opts: { port: number; after?: number; interval: number }) => {
+      const base = `http://localhost:${opts.port}`;
+      const readSends = async () => {
+        const response = await fetch(`${base}/api/review-submissions`);
+        if (!response.ok) throw new Error('This difit server has no "Send to agent" support');
+        return ((await response.json()) as { count: number }).count;
+      };
+
+      let after = opts.after;
+      try {
+        const sends = await readSends();
+        after ??= sends;
+        // Waiting again means the agent has finished its turn, unless a send is already queued.
+        if (sends <= after) await fetch(`${base}/api/review-submissions/idle`, { method: 'POST' });
+      } catch (error) {
+        handleCommandError(error, opts.port);
+      }
+
+      for (;;) {
+        await new Promise((resolve) => setTimeout(resolve, opts.interval));
+        let sends: number;
+        try {
+          sends = await readSends();
+        } catch {
+          console.log(`difit on port ${opts.port} has stopped; the review is over.`);
+          process.exitCode = 2;
+          return;
+        }
+        if (sends > after) {
+          const text = await (await fetch(`${base}/api/comments-output`)).text();
+          console.log(text.trim() ? text : 'No comments.');
+          console.log(`Send #${sends}. Wait for the next one with --after ${sends}.`);
+          return;
+        }
+      }
+    });
+
+  comment
     .command('resolve')
     .alias('remove')
     .description('Resolve (remove) comment threads on a running difit server')

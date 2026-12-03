@@ -63,7 +63,6 @@ const mockThreads: CommentThread[] = [
 ];
 
 const mockRemoveThread = vi.fn();
-const mockGenerateThreadPrompt = vi.fn().mockReturnValue('thread prompt');
 const mockReplyToThread = vi.fn().mockResolvedValue(undefined);
 const mockRemoveMessage = vi.fn();
 const mockUpdateMessage = vi.fn();
@@ -89,7 +88,6 @@ describe('CommentsListModal', () => {
         onNavigate={vi.fn()}
         comments={mockThreads}
         onRemoveThread={mockRemoveThread}
-        onGenerateThreadPrompt={mockGenerateThreadPrompt}
         onReplyToThread={mockReplyToThread}
         onRemoveMessage={mockRemoveMessage}
         onUpdateMessage={mockUpdateMessage}
@@ -108,7 +106,6 @@ describe('CommentsListModal', () => {
         onNavigate={vi.fn()}
         comments={mockThreads}
         onRemoveThread={mockRemoveThread}
-        onGenerateThreadPrompt={mockGenerateThreadPrompt}
         onReplyToThread={mockReplyToThread}
         onRemoveMessage={mockRemoveMessage}
         onUpdateMessage={mockUpdateMessage}
@@ -133,7 +130,6 @@ describe('CommentsListModal', () => {
         comments={mockThreads}
         showAuthorBadges={true}
         onRemoveThread={mockRemoveThread}
-        onGenerateThreadPrompt={mockGenerateThreadPrompt}
         onReplyToThread={mockReplyToThread}
         onRemoveMessage={mockRemoveMessage}
         onUpdateMessage={mockUpdateMessage}
@@ -156,7 +152,6 @@ describe('CommentsListModal', () => {
         onNavigate={onNavigate}
         comments={mockThreads}
         onRemoveThread={mockRemoveThread}
-        onGenerateThreadPrompt={mockGenerateThreadPrompt}
         onReplyToThread={mockReplyToThread}
         onRemoveMessage={mockRemoveMessage}
         onUpdateMessage={mockUpdateMessage}
@@ -182,7 +177,6 @@ describe('CommentsListModal', () => {
         onNavigate={onNavigate}
         comments={mockThreads}
         onRemoveThread={mockRemoveThread}
-        onGenerateThreadPrompt={mockGenerateThreadPrompt}
         onReplyToThread={mockReplyToThread}
         onRemoveMessage={mockRemoveMessage}
         onUpdateMessage={mockUpdateMessage}
@@ -210,7 +204,6 @@ describe('CommentsListModal', () => {
         onNavigate={onNavigate}
         comments={mockThreads}
         onRemoveThread={mockRemoveThread}
-        onGenerateThreadPrompt={mockGenerateThreadPrompt}
         onReplyToThread={mockReplyToThread}
         onRemoveMessage={mockRemoveMessage}
         onUpdateMessage={mockUpdateMessage}
@@ -226,7 +219,7 @@ describe('CommentsListModal', () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 
-  it('uses the modal resolve handler from the resolve button', async () => {
+  it('resolves a thread from the resolve button without asking', async () => {
     const user = userEvent.setup();
     const confirmSpy = vi.fn(() => false);
     vi.stubGlobal('confirm', confirmSpy);
@@ -238,7 +231,6 @@ describe('CommentsListModal', () => {
         onNavigate={vi.fn()}
         comments={mockThreads}
         onRemoveThread={mockRemoveThread}
-        onGenerateThreadPrompt={mockGenerateThreadPrompt}
         onReplyToThread={mockReplyToThread}
         onRemoveMessage={mockRemoveMessage}
         onUpdateMessage={mockUpdateMessage}
@@ -248,8 +240,8 @@ describe('CommentsListModal', () => {
 
     await user.click(screen.getAllByTitle('Resolve thread')[0]!);
 
-    expect(confirmSpy).toHaveBeenCalledWith('Resolve this thread?\n\n"First root comment"');
-    expect(mockRemoveThread).not.toHaveBeenCalled();
+    expect(confirmSpy).not.toHaveBeenCalled();
+    expect(mockRemoveThread).toHaveBeenCalledTimes(1);
   });
 
   it('shows empty state when there are no threads', () => {
@@ -260,7 +252,6 @@ describe('CommentsListModal', () => {
         onNavigate={vi.fn()}
         comments={[]}
         onRemoveThread={mockRemoveThread}
-        onGenerateThreadPrompt={mockGenerateThreadPrompt}
         onReplyToThread={mockReplyToThread}
         onRemoveMessage={mockRemoveMessage}
         onUpdateMessage={mockUpdateMessage}

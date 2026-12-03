@@ -854,6 +854,26 @@ describe('Server Integration Tests', () => {
       expect(output).toContain('Total comments: 2');
     });
 
+    it('POST /api/review-submissions counts each send so an agent can wait for the next', async () => {
+      const url = `http://localhost:${port}/api/review-submissions`;
+      const before = ((await (await fetch(url)).json()) as { count: number }).count;
+
+      const sent = (await (await fetch(url, { method: 'POST' })).json()) as { count: number };
+      expect(sent.count).toBe(before + 1);
+      expect(((await (await fetch(url)).json()) as { count: number }).count).toBe(before + 1);
+    });
+
+    it('marks the agent working on each send until it reports idle', async () => {
+      const url = `http://localhost:${port}/api/review-submissions`;
+      const read = async () => ((await (await fetch(url)).json()) as { working: boolean }).working;
+
+      await fetch(url, { method: 'POST' });
+      expect(await read()).toBe(true);
+
+      await fetch(`${url}/idle`, { method: 'POST' });
+      expect(await read()).toBe(false);
+    });
+
     it('GET /api/comments-output formats multi-line comments correctly', async () => {
       // Post comments with both single-line and multi-line formats
       const comments = [

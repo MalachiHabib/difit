@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 
 import { Command } from 'commander';
 
@@ -9,7 +10,8 @@ import { parseWidgetFile } from '../utils/widgets.js';
 export function loadWidgetFiles(paths: string[]): ReviewWidget[] {
   return paths.flatMap((path) => {
     try {
-      return parseWidgetFile(path, readFileSync(path, 'utf8'));
+      // An absolute path, so a comment on the diagram names a file the agent can open.
+      return parseWidgetFile(resolve(path), readFileSync(path, 'utf8'));
     } catch (error) {
       const reason =
         error instanceof Error && 'code' in error && error.code === 'ENOENT'

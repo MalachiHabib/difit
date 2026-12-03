@@ -32,12 +32,29 @@ const mockThread: CommentThread = {
   ],
 };
 
+// A thread whose reply the user wrote, so the reply shows its delete action.
+function userReplyProps({ onRemoveMessage = vi.fn() }: { onRemoveMessage?: () => void }) {
+  return {
+    thread: {
+      ...mockThread,
+      messages: [mockThread.messages[0]!, { ...mockThread.messages[1]!, author: 'User' }],
+    },
+    onRemoveThread: vi.fn(),
+    onReplyToThread: vi.fn().mockResolvedValue(undefined),
+    onRemoveMessage,
+    onUpdateMessage: vi.fn(),
+  };
+}
+
+function renderWithUserReply(options: { onRemoveMessage?: () => void }) {
+  return render(<CommentThreadCard {...userReplyProps(options)} />);
+}
+
 describe('CommentThreadCard', () => {
   it('does not show delete action for replies authored by someone else', () => {
     render(
       <CommentThreadCard
         thread={mockThread}
-        onGeneratePrompt={() => 'thread prompt'}
         onRemoveThread={vi.fn()}
         onReplyToThread={vi.fn().mockResolvedValue(undefined)}
         onRemoveMessage={vi.fn()}
@@ -61,7 +78,6 @@ describe('CommentThreadCard', () => {
             },
           ],
         }}
-        onGeneratePrompt={() => 'thread prompt'}
         onRemoveThread={vi.fn()}
         onReplyToThread={vi.fn().mockResolvedValue(undefined)}
         onRemoveMessage={vi.fn()}
@@ -73,14 +89,13 @@ describe('CommentThreadCard', () => {
     expect(screen.queryByTitle('Edit message')).not.toBeInTheDocument();
   });
 
-  it('shows an inline confirmation before resolving a root comment by default', async () => {
+  it('resolves a root comment immediately without asking', async () => {
     const user = userEvent.setup();
     const onRemoveThread = vi.fn();
 
     render(
       <CommentThreadCard
         thread={mockThread}
-        onGeneratePrompt={() => 'thread prompt'}
         onRemoveThread={onRemoveThread}
         onReplyToThread={vi.fn().mockResolvedValue(undefined)}
         onRemoveMessage={vi.fn()}
@@ -90,57 +105,35 @@ describe('CommentThreadCard', () => {
 
     await user.click(screen.getByTitle('Resolve thread'));
 
-    expect(onRemoveThread).not.toHaveBeenCalled();
-    expect(screen.getByText('Resolve?')).toBeInTheDocument();
-
-    await user.click(screen.getByRole('button', { name: 'Resolve' }));
-
+    expect(screen.queryByText('Resolve?')).not.toBeInTheDocument();
     expect(onRemoveThread).toHaveBeenCalledWith('thread-1');
   });
 
-  it('cancels the inline resolve confirmation with the cancel button', async () => {
+  it('cancels the inline delete confirmation with the cancel button', async () => {
     const user = userEvent.setup();
-    const onRemoveThread = vi.fn();
+    const onRemoveMessage = vi.fn();
 
-    render(
-      <CommentThreadCard
-        thread={mockThread}
-        onGeneratePrompt={() => 'thread prompt'}
-        onRemoveThread={onRemoveThread}
-        onReplyToThread={vi.fn().mockResolvedValue(undefined)}
-        onRemoveMessage={vi.fn()}
-        onUpdateMessage={vi.fn()}
-      />,
-    );
+    renderWithUserReply({ onRemoveMessage });
 
-    await user.click(screen.getByTitle('Resolve thread'));
+    await user.click(screen.getByTitle('Delete reply'));
     await user.click(screen.getByRole('button', { name: 'Cancel' }));
 
-    expect(onRemoveThread).not.toHaveBeenCalled();
-    expect(screen.queryByText('Resolve?')).not.toBeInTheDocument();
-    expect(screen.getByTitle('Resolve thread')).toBeInTheDocument();
+    expect(onRemoveMessage).not.toHaveBeenCalled();
+    expect(screen.queryByText('Delete?')).not.toBeInTheDocument();
+    expect(screen.getByTitle('Delete reply')).toBeInTheDocument();
   });
 
-  it('cancels the inline resolve confirmation with Escape', async () => {
+  it('cancels the inline delete confirmation with Escape', async () => {
     const user = userEvent.setup();
-    const onRemoveThread = vi.fn();
+    const onRemoveMessage = vi.fn();
 
-    render(
-      <CommentThreadCard
-        thread={mockThread}
-        onGeneratePrompt={() => 'thread prompt'}
-        onRemoveThread={onRemoveThread}
-        onReplyToThread={vi.fn().mockResolvedValue(undefined)}
-        onRemoveMessage={vi.fn()}
-        onUpdateMessage={vi.fn()}
-      />,
-    );
+    renderWithUserReply({ onRemoveMessage });
 
-    await user.click(screen.getByTitle('Resolve thread'));
+    await user.click(screen.getByTitle('Delete reply'));
     await user.keyboard('{Escape}');
 
-    expect(onRemoveThread).not.toHaveBeenCalled();
-    expect(screen.queryByText('Resolve?')).not.toBeInTheDocument();
+    expect(onRemoveMessage).not.toHaveBeenCalled();
+    expect(screen.queryByText('Delete?')).not.toBeInTheDocument();
   });
 
   it('consumes Escape so surrounding Escape handlers do not fire', async () => {
@@ -149,72 +142,34 @@ describe('CommentThreadCard', () => {
     document.addEventListener('keydown', outerKeyDown);
 
     try {
-      render(
-        <CommentThreadCard
-          thread={mockThread}
-          onGeneratePrompt={() => 'thread prompt'}
-          onRemoveThread={vi.fn()}
-          onReplyToThread={vi.fn().mockResolvedValue(undefined)}
-          onRemoveMessage={vi.fn()}
-          onUpdateMessage={vi.fn()}
-        />,
-      );
+      renderWithUserReply({});
 
-      await user.click(screen.getByTitle('Resolve thread'));
+      await user.click(screen.getByTitle('Delete reply'));
       await user.keyboard('{Escape}');
 
-      expect(screen.queryByText('Resolve?')).not.toBeInTheDocument();
+      expect(screen.queryByText('Delete?')).not.toBeInTheDocument();
       expect(outerKeyDown).not.toHaveBeenCalled();
     } finally {
       document.removeEventListener('keydown', outerKeyDown);
     }
   });
 
-  it('cancels the inline resolve confirmation when clicking outside', async () => {
+  it('cancels the inline delete confirmation when clicking outside', async () => {
     const user = userEvent.setup();
-    const onRemoveThread = vi.fn();
+    const onRemoveMessage = vi.fn();
 
     render(
       <div>
         <button type="button">outside</button>
-        <CommentThreadCard
-          thread={mockThread}
-          onGeneratePrompt={() => 'thread prompt'}
-          onRemoveThread={onRemoveThread}
-          onReplyToThread={vi.fn().mockResolvedValue(undefined)}
-          onRemoveMessage={vi.fn()}
-          onUpdateMessage={vi.fn()}
-        />
+        <CommentThreadCard {...userReplyProps({ onRemoveMessage })} />
       </div>,
     );
 
-    await user.click(screen.getByTitle('Resolve thread'));
+    await user.click(screen.getByTitle('Delete reply'));
     await user.click(screen.getByRole('button', { name: 'outside' }));
 
-    expect(onRemoveThread).not.toHaveBeenCalled();
-    expect(screen.queryByText('Resolve?')).not.toBeInTheDocument();
-  });
-
-  it('resolves immediately without confirmation when confirmRootAction is false', async () => {
-    const user = userEvent.setup();
-    const onRemoveThread = vi.fn();
-
-    render(
-      <CommentThreadCard
-        thread={mockThread}
-        confirmRootAction={false}
-        onGeneratePrompt={() => 'thread prompt'}
-        onRemoveThread={onRemoveThread}
-        onReplyToThread={vi.fn().mockResolvedValue(undefined)}
-        onRemoveMessage={vi.fn()}
-        onUpdateMessage={vi.fn()}
-      />,
-    );
-
-    await user.click(screen.getByTitle('Resolve thread'));
-
-    expect(screen.queryByText('Resolve?')).not.toBeInTheDocument();
-    expect(onRemoveThread).toHaveBeenCalledWith('thread-1');
+    expect(onRemoveMessage).not.toHaveBeenCalled();
+    expect(screen.queryByText('Delete?')).not.toBeInTheDocument();
   });
 
   it('collapses the thread into a single line and expands it back', async () => {
@@ -223,7 +178,6 @@ describe('CommentThreadCard', () => {
     render(
       <CommentThreadCard
         thread={mockThread}
-        onGeneratePrompt={() => 'thread prompt'}
         onRemoveThread={vi.fn()}
         onReplyToThread={vi.fn().mockResolvedValue(undefined)}
         onRemoveMessage={vi.fn()}
@@ -235,7 +189,6 @@ describe('CommentThreadCard', () => {
 
     // Messages and actions are hidden; a one-line summary with the count remains
     expect(screen.queryByText('Reply comment')).not.toBeInTheDocument();
-    expect(screen.queryByText(/Copy Prompt/)).not.toBeInTheDocument();
     expect(screen.queryByTitle('Resolve thread')).not.toBeInTheDocument();
     expect(screen.getByText('Root comment')).toBeInTheDocument();
     expect(screen.getByLabelText('2 messages in thread')).toBeInTheDocument();
@@ -252,7 +205,6 @@ describe('CommentThreadCard', () => {
     render(
       <CommentThreadCard
         thread={mockThread}
-        onGeneratePrompt={() => 'thread prompt'}
         onRemoveThread={vi.fn()}
         onReplyToThread={vi.fn().mockResolvedValue(undefined)}
         onRemoveMessage={vi.fn()}
@@ -273,7 +225,6 @@ describe('CommentThreadCard', () => {
     render(
       <CommentThreadCard
         thread={mockThread}
-        onGeneratePrompt={() => 'thread prompt'}
         onRemoveThread={vi.fn()}
         onReplyToThread={vi.fn().mockResolvedValue(undefined)}
         onRemoveMessage={vi.fn()}
@@ -291,7 +242,6 @@ describe('CommentThreadCard', () => {
     render(
       <CommentThreadCard
         thread={{ ...mockThread, isOutdated: true }}
-        onGeneratePrompt={() => 'thread prompt'}
         onRemoveThread={vi.fn()}
         onReplyToThread={vi.fn().mockResolvedValue(undefined)}
         onRemoveMessage={vi.fn()}
@@ -309,7 +259,6 @@ describe('CommentThreadCard', () => {
     render(
       <CommentThreadCard
         thread={mockThread}
-        onGeneratePrompt={() => 'thread prompt'}
         onRemoveThread={vi.fn()}
         onReplyToThread={vi.fn().mockResolvedValue(undefined)}
         onRemoveMessage={vi.fn()}
@@ -324,7 +273,6 @@ describe('CommentThreadCard', () => {
     render(
       <CommentThreadCard
         thread={mockThread}
-        onGeneratePrompt={() => 'thread prompt'}
         onRemoveThread={vi.fn()}
         onReplyToThread={vi.fn().mockResolvedValue(undefined)}
         onRemoveMessage={vi.fn()}
@@ -342,7 +290,6 @@ describe('CommentThreadCard', () => {
     render(
       <CommentThreadCard
         thread={mockThread}
-        onGeneratePrompt={() => 'thread prompt'}
         onRemoveThread={vi.fn()}
         onReplyToThread={onReplyToThread}
         onRemoveMessage={vi.fn()}
@@ -369,7 +316,6 @@ describe('CommentThreadCard', () => {
     render(
       <CommentThreadCard
         thread={mockThread}
-        onGeneratePrompt={() => 'thread prompt'}
         onRemoveThread={vi.fn()}
         onReplyToThread={vi.fn().mockResolvedValue(undefined)}
         onRemoveMessage={vi.fn()}
@@ -400,7 +346,6 @@ describe('CommentThreadCard', () => {
             },
           ],
         }}
-        onGeneratePrompt={() => 'thread prompt'}
         onRemoveThread={vi.fn()}
         onReplyToThread={vi.fn().mockResolvedValue(undefined)}
         onRemoveMessage={onRemoveMessage}

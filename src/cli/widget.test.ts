@@ -23,6 +23,7 @@ describe('widget files', () => {
       ),
     ]);
     expect(widgets).toHaveLength(3);
+    expect(widgets[0]?.file?.path).toBe(join(dir, 'a.mmd'));
   });
 
   it('names the file when it is missing or invalid', () => {

@@ -833,6 +833,26 @@ export async function startServer(
     }
   });
 
+  // Counts how many times the reviewer pressed "Send to agent", so an agent can wait for the next one,
+  // and tracks whether the agent is still working on the latest send.
+  let reviewSubmissions = 0;
+  let agentWorking = false;
+
+  app.get('/api/review-submissions', (_req, res) => {
+    res.json({ count: reviewSubmissions, working: agentWorking });
+  });
+
+  app.post('/api/review-submissions', (_req, res) => {
+    reviewSubmissions += 1;
+    agentWorking = true;
+    res.json({ count: reviewSubmissions, working: agentWorking });
+  });
+
+  app.post('/api/review-submissions/idle', (_req, res) => {
+    agentWorking = false;
+    res.json({ count: reviewSubmissions, working: agentWorking });
+  });
+
   app.get('/api/user-settings', async (_req, res) => {
     const config = await readUserConfig();
     res.json(config);

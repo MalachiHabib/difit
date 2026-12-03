@@ -222,6 +222,7 @@ describe('App Component - Clear Comments Functionality', () => {
 
       renderApp();
 
+      fireEvent.click(await screen.findByTitle('More options'));
       fireEvent.click(await screen.findByText(/Copy All Prompt/));
 
       await waitFor(() => {
@@ -233,6 +234,24 @@ describe('App Component - Clear Comments Functionality', () => {
           resolvedTargetCommitish: '1234567',
         });
       });
+    });
+  });
+
+  describe('Send to agent Button', () => {
+    it('records a review submission on the server', async () => {
+      mockComments = [
+        createMockThread({ id: 'test-1', filePath: 'test.ts', line: 10, body: 'Test comment' }),
+      ];
+
+      renderApp();
+
+      fireEvent.click(await screen.findByText('Send to agent'));
+
+      await waitFor(() => {
+        expect(global.fetch).toHaveBeenCalledWith('/api/review-submissions', { method: 'POST' });
+      });
+      expect(await screen.findByText('Sent to agent')).toBeInTheDocument();
+      expect(screen.getByRole('status')).toHaveTextContent('Agent working');
     });
   });
 
@@ -719,7 +738,8 @@ describe('App Component - Diff Mode Persistence', () => {
 
     await waitFor(() => {
       // 4 calls: initial /api/diff, /api/revisions, initial /api/comments sync, and refresh /api/diff
-      expect(mockGlobalFetch).toHaveBeenCalledTimes(4);
+      const calls = mockGlobalFetch.mock.calls.filter(([url]) => url !== '/api/review-submissions');
+      expect(calls).toHaveLength(4);
     });
 
     await waitFor(() => {

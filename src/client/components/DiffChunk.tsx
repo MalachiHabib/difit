@@ -34,7 +34,6 @@ interface DiffChunkProps {
     codeContent?: string,
     side?: DiffSide,
   ) => Promise<void>;
-  onGenerateThreadPrompt: (thread: CommentThread) => string;
   onRemoveThread: (threadId: string) => void;
   onReplyToThread: (threadId: string, body: string) => Promise<void>;
   onRemoveMessage: (threadId: string, messageId: string) => void;
@@ -65,7 +64,6 @@ export const DiffChunk = memo(function DiffChunk({
   threads,
   showAuthorBadges = false,
   onAddComment,
-  onGenerateThreadPrompt,
   onRemoveThread,
   onReplyToThread,
   onRemoveMessage,
@@ -394,7 +392,6 @@ export const DiffChunk = memo(function DiffChunk({
         threads={threads}
         showAuthorBadges={showAuthorBadges}
         onAddComment={onAddComment}
-        onGenerateThreadPrompt={onGenerateThreadPrompt}
         onRemoveThread={onRemoveThread}
         onReplyToThread={onReplyToThread}
         onRemoveMessage={onRemoveMessage}
@@ -524,7 +521,6 @@ export const DiffChunk = memo(function DiffChunk({
                             <CommentThreadCard
                               thread={thread}
                               showAuthorBadges={showAuthorBadges}
-                              onGeneratePrompt={onGenerateThreadPrompt}
                               onRemoveThread={onRemoveThread}
                               onReplyToThread={onReplyToThread}
                               onRemoveMessage={onRemoveMessage}

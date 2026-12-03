@@ -143,6 +143,8 @@ function App() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [isCopiedAll, setIsCopiedAll] = useState(false);
+  const [isSentToAgent, setIsSentToAgent] = useState(false);
+  const [isAgentWorking, setIsAgentWorking] = useState(false);
   const [sidebarWidth, setSidebarWidth] = useState(getInitialSidebarWidth);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [isFileTreeOpen, setIsFileTreeOpen] = useState(getInitialFileTreeOpen);
@@ -202,7 +204,6 @@ function App() {
     removeMessage,
     updateMessage,
     clearAllComments,
-    generateThreadPrompt,
     generateAllCommentsPrompt,
   } = useDiffComments(
     resolvedSelection?.baseCommitish,
@@ -667,11 +668,6 @@ function App() {
     setCommentTrigger(null);
   }, [setCommentTrigger]);
 
-  const handleGenerateThreadPrompt = useCallback(
-    (thread: CommentThread) => generateThreadPrompt(thread.id),
-    [generateThreadPrompt],
-  );
-
   const handleMouseDown = (e: React.MouseEvent) => {
     e.preventDefault();
     setIsDragging(true);
@@ -1055,6 +1051,23 @@ function App() {
     };
   }, []);
 
+  // Polls whether the agent is still working on the latest "Send to agent".
+  useEffect(() => {
+    const poll = async () => {
+      try {
+        const response = await fetch('/api/review-submissions');
+        if (!response.ok) return;
+        const { working } = (await response.json()) as { working?: boolean };
+        setIsAgentWorking(working === true);
+      } catch {
+        // The server is gone; the heartbeat already reports that.
+      }
+    };
+    void poll();
+    const interval = setInterval(() => void poll(), 2000);
+    return () => clearInterval(interval);
+  }, []);
+
   const handleAddComment = useCallback(
     (
       file: string,
@@ -1080,6 +1093,19 @@ function App() {
     },
     [addThread],
   );
+
+  const handleSendToAgent = async () => {
+    try {
+      await syncThreadsToServer(threads);
+      const response = await fetch('/api/review-submissions', { method: 'POST' });
+      if (!response.ok) throw new Error(`${response.status} ${response.statusText}`);
+      setIsSentToAgent(true);
+      setIsAgentWorking(true);
+      setTimeout(() => setIsSentToAgent(false), 2000);
+    } catch (error) {
+      console.error('Failed to send comments to the agent:', error);
+    }
+  };
 
   const handleCopyAllComments = async () => {
     try {
@@ -1321,6 +1347,9 @@ function App() {
               {!isMobile && threads.length > 0 && (
                 <CommentsDropdown
                   commentsCount={threads.length}
+                  isSent={isSentToAgent}
+                  isAgentWorking={isAgentWorking}
+                  onSend={() => void handleSendToAgent()}
                   isCopiedAll={isCopiedAll}
                   onCopyAll={handleCopyAllComments}
                   onDeleteAll={clearAllComments}
@@ -1508,6 +1537,16 @@ function App() {
                 widgets={reviewWidgets}
                 files={diffData.files}
                 onOpenFile={scrollFileIntoDiffContainer}
+                comments={{
+                  threadsByFile,
+                  showAuthorBadges,
+                  syntaxTheme: settings.syntaxTheme,
+                  onAddComment: handleAddComment,
+                  onRemoveThread: removeThread,
+                  onReplyToThread: handleReplyToThread,
+                  onRemoveMessage: removeMessage,
+                  onUpdateMessage: updateMessage,
+                }}
               />
             )}
             {diffData.files.map((file, fileIndex) => {
@@ -1546,7 +1585,6 @@ function App() {
                       onToggleCollapsed={toggleFileCollapsed}
                       onToggleAllCollapsed={toggleAllFilesCollapsed}
                       onAddComment={handleAddComment}
-                      onGenerateThreadPrompt={handleGenerateThreadPrompt}
                       onRemoveThread={removeThread}
                       onReplyToThread={handleReplyToThread}
                       onRemoveMessage={removeMessage}
@@ -1601,6 +1639,9 @@ function App() {
           <div className="fixed bottom-0 left-0 right-0 z-20 bg-github-bg-secondary border-t border-github-border px-4 py-2 flex justify-end">
             <CommentsDropdown
               commentsCount={threads.length}
+              isSent={isSentToAgent}
+              isAgentWorking={isAgentWorking}
+              onSend={() => void handleSendToAgent()}
               isCopiedAll={isCopiedAll}
               onCopyAll={handleCopyAllComments}
               onDeleteAll={clearAllComments}
@@ -1629,7 +1670,6 @@ function App() {
           comments={normalizedThreads}
           showAuthorBadges={showAuthorBadges}
           onRemoveThread={removeThread}
-          onGenerateThreadPrompt={handleGenerateThreadPrompt}
           onReplyToThread={handleReplyToThread}
           onRemoveMessage={removeMessage}
           onUpdateMessage={updateMessage}

@@ -187,6 +187,85 @@ describe('comment subcommand integration', () => {
     });
   });
 
+  describe('wait', () => {
+    it('reports the agent idle, then prints the comments once the send count passes the one at start', async () => {
+      mockFetch
+        .mockResolvedValueOnce(jsonResponse({ count: 1 }))
+        .mockResolvedValueOnce(jsonResponse({ count: 1, working: false }))
+        .mockResolvedValueOnce(jsonResponse({ count: 1 }))
+        .mockResolvedValueOnce(jsonResponse({ count: 2 }))
+        .mockResolvedValueOnce(textResponse('Comments output text'));
+
+      await createCommentCommand().parseAsync([
+        'node',
+        'difit',
+        'wait',
+        '--port',
+        '4966',
+        '--interval',
+        '0',
+      ]);
+
+      expect(mockFetch).toHaveBeenCalledWith('http://localhost:4966/api/review-submissions/idle', {
+        method: 'POST',
+      });
+      expect(mockFetch).toHaveBeenLastCalledWith('http://localhost:4966/api/comments-output');
+      expect(consoleOutput).toEqual([
+        'Comments output text',
+        'Send #2. Wait for the next one with --after 2.',
+      ]);
+    });
+
+    it('returns a send that happened before it started when given --after, leaving the agent working', async () => {
+      mockFetch
+        .mockResolvedValueOnce(jsonResponse({ count: 3 }))
+        .mockResolvedValueOnce(jsonResponse({ count: 3 }))
+        .mockResolvedValueOnce(textResponse(''));
+
+      await createCommentCommand().parseAsync([
+        'node',
+        'difit',
+        'wait',
+        '--port',
+        '4966',
+        '--after',
+        '2',
+        '--interval',
+        '0',
+      ]);
+
+      expect(mockFetch).not.toHaveBeenCalledWith(
+        'http://localhost:4966/api/review-submissions/idle',
+        expect.anything(),
+      );
+      expect(consoleOutput).toEqual([
+        'No comments.',
+        'Send #3. Wait for the next one with --after 3.',
+      ]);
+    });
+
+    it('exits with code 2 when the server stops while waiting', async () => {
+      mockFetch
+        .mockResolvedValueOnce(jsonResponse({ count: 0 }))
+        .mockResolvedValueOnce(jsonResponse({ count: 0, working: false }))
+        .mockRejectedValueOnce(new TypeError('fetch failed'));
+
+      await createCommentCommand().parseAsync([
+        'node',
+        'difit',
+        'wait',
+        '--port',
+        '4966',
+        '--interval',
+        '0',
+      ]);
+
+      expect(consoleOutput[0]).toContain('has stopped');
+      expect(process.exitCode).toBe(2);
+      process.exitCode = undefined;
+    });
+  });
+
   describe('get', () => {
     it('fetches comments in text format by default', async () => {
       mockFetch.mockResolvedValue(textResponse('Comments output text'));

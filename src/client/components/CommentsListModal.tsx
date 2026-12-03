@@ -14,7 +14,6 @@ interface CommentsListModalProps {
   comments: CommentThread[];
   showAuthorBadges?: boolean;
   onRemoveThread: (threadId: string) => void;
-  onGenerateThreadPrompt: (thread: CommentThread) => string;
   onReplyToThread: (threadId: string, body: string) => Promise<void>;
   onRemoveMessage: (threadId: string, messageId: string) => void;
   onUpdateMessage: (threadId: string, messageId: string, newBody: string) => void;
@@ -28,7 +27,6 @@ export function CommentsListModal({
   comments,
   showAuthorBadges = false,
   onRemoveThread,
-  onGenerateThreadPrompt,
   onReplyToThread,
   onRemoveMessage,
   onUpdateMessage,
@@ -59,12 +57,9 @@ export function CommentsListModal({
 
   const handleDeleteThread = useCallback(
     (thread: CommentThread) => {
-      const preview = thread.messages[0]?.body || '';
-      if (confirm(`Resolve this thread?\n\n"${preview}"`)) {
-        onRemoveThread(thread.id);
-        if (selectedIndex >= sortedThreads.length - 1 && selectedIndex > 0) {
-          setSelectedIndex(selectedIndex - 1);
-        }
+      onRemoveThread(thread.id);
+      if (selectedIndex >= sortedThreads.length - 1 && selectedIndex > 0) {
+        setSelectedIndex(selectedIndex - 1);
       }
     },
     [onRemoveThread, selectedIndex, sortedThreads.length],
@@ -172,8 +167,6 @@ export function CommentsListModal({
                       <CommentThreadCard
                         thread={thread}
                         showAuthorBadges={showAuthorBadges}
-                        confirmRootAction={false}
-                        onGeneratePrompt={onGenerateThreadPrompt}
                         onRemoveThread={(threadId) => {
                           if (threadId === thread.id) {
                             handleDeleteThread(thread);

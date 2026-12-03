@@ -36,7 +36,6 @@ interface DiffViewerProps {
     codeContent?: string,
     side?: DiffSide,
   ) => Promise<void>;
-  onGenerateThreadPrompt: (thread: CommentThread) => string;
   onRemoveThread: (threadId: string) => void;
   onReplyToThread: (threadId: string, body: string) => Promise<void>;
   onRemoveMessage: (threadId: string, messageId: string) => void;
@@ -187,7 +186,6 @@ export const DiffViewer = memo(function DiffViewer({
   onToggleCollapsed,
   onToggleAllCollapsed,
   onAddComment,
-  onGenerateThreadPrompt,
   onRemoveThread,
   onReplyToThread,
   onRemoveMessage,
@@ -349,7 +347,6 @@ export const DiffViewer = memo(function DiffViewer({
     expandHiddenLines: expandLines,
     expandAllBetweenChunks,
     onAddComment: handleAddComment,
-    onGenerateThreadPrompt,
     onRemoveThread,
     onReplyToThread,
     onRemoveMessage,

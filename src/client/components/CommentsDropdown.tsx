@@ -1,10 +1,13 @@
-import { Copy, Eraser, ChevronDown, Check, List } from 'lucide-react';
+import { Copy, Eraser, ChevronDown, Check, List, Send } from 'lucide-react';
 import { useState, useRef } from 'react';
 
 import { useClickOutside } from '../hooks/useClickOutside';
 
 interface CommentsDropdownProps {
   commentsCount: number;
+  isSent: boolean;
+  isAgentWorking?: boolean;
+  onSend: () => void;
   isCopiedAll: boolean;
   onCopyAll: () => void;
   onDeleteAll: () => void;
@@ -13,8 +16,20 @@ interface CommentsDropdownProps {
   compact?: boolean;
 }
 
+const MENU_ITEM =
+  'w-full text-left px-3 py-2 text-xs flex items-center gap-2 text-github-text-primary hover:bg-github-bg-tertiary transition-colors';
+const ACTION_BUTTON =
+  'text-xs py-1.5 transition-all flex items-center bg-github-accent text-white border border-github-accent hover:bg-github-accent/85';
+
+/**
+ * Shows the "Send to agent" action for review comments, with copy, list and cleanup in a menu.
+ * If the agent is working on a send, shows a pulsing "Agent working" status beside it.
+ */
 export function CommentsDropdown({
   commentsCount,
+  isSent,
+  isAgentWorking = false,
+  onSend,
   isCopiedAll,
   onCopyAll,
   onDeleteAll,
@@ -24,118 +39,83 @@ export function CommentsDropdown({
 }: CommentsDropdownProps) {
   const [isOpen, setIsOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
-  const isCompact = compact;
   const isUp = direction === 'up';
 
   useClickOutside(dropdownRef, () => setIsOpen(false));
 
-  const handleCopyAll = () => {
-    onCopyAll();
+  const closeAfter = (action?: () => void) => () => {
+    action?.();
     setIsOpen(false);
   };
 
-  const handleDeleteAll = () => {
-    onDeleteAll();
-    setIsOpen(false);
-  };
-
-  const handleViewAll = () => {
-    onViewAll?.();
-    setIsOpen(false);
-  };
-
-  const copyLabel = isCompact
-    ? isCopiedAll
-      ? 'Copied'
-      : `Copy All (${commentsCount})`
-    : isCopiedAll
-      ? 'Copied All!'
-      : `Copy All Prompt (${commentsCount})`;
+  const sendLabel = isSent ? 'Sent to agent' : compact ? 'Send' : 'Send to agent';
 
   return (
-    <div className="relative" ref={dropdownRef}>
-      <div className="flex">
-        <button
-          onClick={handleCopyAll}
-          className={`text-xs px-3 py-1.5 pr-2 rounded-l transition-all flex items-center gap-1.5 ${
-            isCompact ? 'whitespace-normal' : 'whitespace-nowrap'
-          }`}
-          style={{
-            backgroundColor: 'var(--color-yellow-btn-bg)',
-            color: 'var(--color-yellow-btn-text)',
-            border: '1px solid var(--color-yellow-btn-border)',
-            borderRight: 'none',
-          }}
-          onMouseEnter={(e) => {
-            e.currentTarget.style.backgroundColor = 'var(--color-yellow-btn-hover-bg)';
-            e.currentTarget.style.borderColor = 'var(--color-yellow-btn-hover-border)';
-          }}
-          onMouseLeave={(e) => {
-            e.currentTarget.style.backgroundColor = 'var(--color-yellow-btn-bg)';
-            e.currentTarget.style.borderColor = 'var(--color-yellow-btn-border)';
-          }}
-          title={`Copy all ${commentsCount} comments to AI coding agent`}
+    <div className="flex items-center gap-3">
+      {isAgentWorking && (
+        <span
+          role="status"
+          className="flex items-center gap-1.5 whitespace-nowrap text-xs text-github-text-secondary"
         >
-          {isCopiedAll ? <Check size={12} /> : <Copy size={12} />}
-          {copyLabel}
-        </button>
-        <button
-          onClick={() => setIsOpen(!isOpen)}
-          className="text-xs px-2 py-1.5 rounded-r transition-all flex items-center border-l"
-          style={{
-            backgroundColor: 'var(--color-yellow-btn-bg)',
-            color: 'var(--color-yellow-btn-text)',
-            borderTop: '1px solid var(--color-yellow-btn-border)',
-            borderRight: '1px solid var(--color-yellow-btn-border)',
-            borderBottom: '1px solid var(--color-yellow-btn-border)',
-            borderLeft: '1px solid var(--color-yellow-btn-border)',
-          }}
-          onMouseEnter={(e) => {
-            e.currentTarget.style.backgroundColor = 'var(--color-yellow-btn-hover-bg)';
-            e.currentTarget.style.borderColor = 'var(--color-yellow-btn-hover-border)';
-          }}
-          onMouseLeave={(e) => {
-            e.currentTarget.style.backgroundColor = 'var(--color-yellow-btn-bg)';
-            e.currentTarget.style.borderColor = 'var(--color-yellow-btn-border)';
-          }}
-          title="More options"
-        >
-          <ChevronDown
-            size={12}
-            className={`transition-transform duration-200 ${isOpen ? 'rotate-180' : ''}`}
-          />
-        </button>
-      </div>
-
-      {isOpen && (
-        <div
-          className={`absolute left-0 right-0 bg-github-bg-primary border border-github-border z-50 pb-px ${
-            isUp ? 'bottom-full rounded-t' : 'top-full rounded-b'
-          }`}
-          style={{
-            borderTop: isUp ? undefined : 'none',
-            borderBottom: isUp ? 'none' : undefined,
-          }}
-        >
-          {onViewAll && (
-            <button
-              onClick={handleViewAll}
-              className="w-full text-left px-3 py-2 text-xs flex items-center gap-2 text-github-text-primary hover:bg-github-bg-tertiary transition-colors"
-              disabled={commentsCount === 0}
-            >
-              <List size={12} />
-              View All Comments
-            </button>
-          )}
+          <span className="h-2 w-2 animate-pulse rounded-full bg-github-accent" />
+          {compact ? 'Working' : 'Agent working'}
+        </span>
+      )}
+      <div className="relative" ref={dropdownRef}>
+        <div className="flex">
           <button
-            onClick={handleDeleteAll}
-            className="w-full text-left px-3 py-2 text-xs flex items-center gap-2 text-github-text-primary hover:bg-github-bg-tertiary transition-colors"
+            onClick={onSend}
+            className={`${ACTION_BUTTON} px-3 pr-2 gap-1.5 rounded-l font-medium ${
+              compact ? 'whitespace-normal' : 'whitespace-nowrap'
+            }`}
+            title={`Send ${commentsCount} comments to the agent watching this review`}
           >
-            <Eraser size={12} />
-            Cleanup All Prompt
+            {isSent ? <Check size={12} /> : <Send size={12} />}
+            {sendLabel}
+          </button>
+          <button
+            onClick={() => setIsOpen(!isOpen)}
+            className={`${ACTION_BUTTON} px-2 rounded-r border-l-white/30`}
+            title="More options"
+          >
+            <ChevronDown
+              size={12}
+              className={`transition-transform duration-200 ${isOpen ? 'rotate-180' : ''}`}
+            />
           </button>
         </div>
-      )}
+
+        {isOpen && (
+          <div
+            className={`absolute left-0 right-0 bg-github-bg-primary border border-github-border z-50 pb-px ${
+              isUp ? 'bottom-full rounded-t' : 'top-full rounded-b'
+            }`}
+            style={{
+              borderTop: isUp ? undefined : 'none',
+              borderBottom: isUp ? 'none' : undefined,
+            }}
+          >
+            <button onClick={onCopyAll} className={MENU_ITEM}>
+              {isCopiedAll ? <Check size={12} /> : <Copy size={12} />}
+              {isCopiedAll ? 'Copied All!' : 'Copy All Prompt'}
+            </button>
+            {onViewAll && (
+              <button
+                onClick={closeAfter(onViewAll)}
+                className={MENU_ITEM}
+                disabled={commentsCount === 0}
+              >
+                <List size={12} />
+                View All Comments
+              </button>
+            )}
+            <button onClick={closeAfter(onDeleteAll)} className={MENU_ITEM}>
+              <Eraser size={12} />
+              Cleanup All Prompt
+            </button>
+          </div>
+        )}
+      </div>
     </div>
   );
 }

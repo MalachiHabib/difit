@@ -26,7 +26,11 @@ describe('parseWidgetOptions', () => {
 
   it('reads .mmd files as raw Mermaid and other files as widget JSON', () => {
     expect(parseWidgetFile('map.mmd', 'flowchart LR\n  A-->B')).toEqual([
-      { type: 'mermaid', source: 'flowchart LR\n  A-->B' },
+      {
+        type: 'mermaid',
+        source: 'flowchart LR\n  A-->B',
+        file: { path: 'map.mmd', content: 'flowchart LR\n  A-->B' },
+      },
     ]);
     expect(parseWidgetFile('w.json', '[{"type":"mermaid","source":"x"}]')).toEqual([
       { type: 'mermaid', source: 'x' },
@@ -42,6 +46,7 @@ describe('parseWidgetOptions', () => {
         type: 'mermaid',
         title: 'Billing flow',
         source: '---\nconfig:\n  look: classic\n---\nflowchart LR\n  A-->B',
+        file: { path: 'flow.mmd', content: source },
       },
     ]);
     expect(

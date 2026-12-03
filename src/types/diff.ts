@@ -72,6 +72,8 @@ export interface ReviewWidget {
   title?: string;
   /** The content the renderer draws, for example Mermaid diagram text. */
   source: string;
+  /** The file the widget was read from, with its full text. When set, its source lines take comments. */
+  file?: { path: string; content: string };
 }
 
 export interface GeneratedStatusResponse {

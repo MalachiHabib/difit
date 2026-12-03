@@ -1,9 +1,8 @@
-import { Check, ChevronDown, ChevronRight, Copy, Edit2, MessageSquare, Trash2 } from 'lucide-react';
+import { Check, ChevronDown, ChevronRight, Edit2, MessageSquare, Trash2 } from 'lucide-react';
 import React, { useEffect, useRef, useState } from 'react';
 
 import { type CommentThread, type DiffCommentMessage } from '../../types/diff';
 import { useClickOutside } from '../hooks/useClickOutside';
-import { copyTextToClipboard } from '../utils/clipboard';
 
 import { CommentBodyRenderer } from './CommentBodyRenderer';
 import { CommentForm } from './CommentForm';
@@ -11,29 +10,23 @@ import type { AppearanceSettings } from './SettingsModal';
 
 interface ThreadMessageItemProps {
   message: DiffCommentMessage;
-  isRootMessage?: boolean;
   showAuthorBadge: boolean;
   syntaxTheme?: AppearanceSettings['syntaxTheme'];
   filename?: string;
   originalCode?: string;
   onUpdate: (newBody: string) => void;
-  onResolveOrDelete: () => void;
-  actionLabel: string;
-  confirmPrompt?: string;
+  onDelete?: () => void;
   onClick?: (e: React.MouseEvent) => void;
 }
 
 function ThreadMessageItem({
   message,
-  isRootMessage = false,
   showAuthorBadge,
   syntaxTheme,
   filename,
   originalCode,
   onUpdate,
-  onResolveOrDelete,
-  actionLabel,
-  confirmPrompt,
+  onDelete,
   onClick,
 }: ThreadMessageItemProps) {
   const [isEditing, setIsEditing] = useState(false);
@@ -101,7 +94,7 @@ function ThreadMessageItem({
               syntaxTheme={syntaxTheme}
             />
           </div>
-          {(isRootMessage || isUserAuthoredMessage) &&
+          {isUserAuthoredMessage &&
             (isConfirming ? (
               <div
                 ref={confirmContainerRef}
@@ -109,7 +102,7 @@ function ThreadMessageItem({
                 onClick={(e) => e.stopPropagation()}
               >
                 <span className="whitespace-nowrap text-xs text-github-text-secondary">
-                  {confirmPrompt}
+                  Delete?
                 </span>
                 <button
                   ref={confirmButtonRef}
@@ -117,13 +110,11 @@ function ThreadMessageItem({
                   onClick={(e) => {
                     e.stopPropagation();
                     setIsConfirming(false);
-                    onResolveOrDelete();
+                    onDelete?.();
                   }}
-                  className={`whitespace-nowrap rounded border border-github-border bg-github-bg-tertiary px-2 py-1 text-xs font-medium transition-all hover:bg-github-bg-primary ${
-                    isRootMessage ? 'text-green-700 hover:text-green-800' : 'text-github-danger'
-                  }`}
+                  className="whitespace-nowrap rounded border border-github-border bg-github-bg-tertiary px-2 py-1 text-xs font-medium text-github-danger transition-all hover:bg-github-bg-primary"
                 >
-                  {isRootMessage ? 'Resolve' : 'Delete'}
+                  Delete
                 </button>
                 <button
                   type="button"
@@ -138,34 +129,28 @@ function ThreadMessageItem({
               </div>
             ) : (
               <div className="flex shrink-0 items-start gap-2 pt-0.5">
-                {isUserAuthoredMessage && (
-                  <button
-                    type="button"
-                    onClick={handleStartEdit}
-                    className="rounded border border-github-border bg-github-bg-tertiary p-1.5 text-github-text-primary transition-all hover:bg-github-bg-primary"
-                    title="Edit message"
-                  >
-                    <Edit2 size={12} />
-                  </button>
-                )}
                 <button
                   type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    if (confirmPrompt) {
-                      setIsConfirming(true);
-                      return;
-                    }
-                    onResolveOrDelete();
-                  }}
-                  className={`rounded border border-github-border bg-github-bg-tertiary p-1.5 transition-all hover:bg-github-bg-primary ${
-                    isRootMessage ? 'text-green-700 hover:text-green-800' : 'text-github-danger'
-                  }`}
-                  title={actionLabel}
-                  aria-label={actionLabel}
+                  onClick={handleStartEdit}
+                  className="rounded border border-github-border bg-github-bg-tertiary p-1.5 text-github-text-primary transition-all hover:bg-github-bg-primary"
+                  title="Edit message"
                 >
-                  {isRootMessage ? <Check size={12} /> : <Trash2 size={12} />}
+                  <Edit2 size={12} />
                 </button>
+                {onDelete && (
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setIsConfirming(true);
+                    }}
+                    className="rounded border border-github-border bg-github-bg-tertiary p-1.5 text-github-danger transition-all hover:bg-github-bg-primary"
+                    title="Delete reply"
+                    aria-label="Delete reply"
+                  >
+                    <Trash2 size={12} />
+                  </button>
+                )}
               </div>
             ))}
         </>
@@ -190,8 +175,6 @@ function ThreadMessageItem({
 interface CommentThreadCardProps {
   thread: CommentThread;
   showAuthorBadges?: boolean;
-  confirmRootAction?: boolean;
-  onGeneratePrompt: (thread: CommentThread) => string;
   onRemoveThread: (threadId: string) => void;
   onReplyToThread: (threadId: string, body: string) => Promise<void>;
   onRemoveMessage: (threadId: string, messageId: string) => void;
@@ -203,8 +186,6 @@ interface CommentThreadCardProps {
 export function CommentThreadCard({
   thread,
   showAuthorBadges = false,
-  confirmRootAction = true,
-  onGeneratePrompt,
   onRemoveThread,
   onReplyToThread,
   onRemoveMessage,
@@ -212,7 +193,6 @@ export function CommentThreadCard({
   onClick,
   syntaxTheme,
 }: CommentThreadCardProps) {
-  const [isCopied, setIsCopied] = useState(false);
   const [isReplying, setIsReplying] = useState(false);
   const [isCollapsed, setIsCollapsed] = useState(false);
   const lineLabel = Array.isArray(thread.line)
@@ -222,18 +202,6 @@ export function CommentThreadCard({
   const toggleCollapsed = (e: React.MouseEvent) => {
     e.stopPropagation();
     setIsCollapsed((prev) => !prev);
-  };
-
-  const handleCopyThread = async (e: React.MouseEvent) => {
-    e.stopPropagation();
-    try {
-      const prompt = onGeneratePrompt(thread);
-      await copyTextToClipboard(prompt);
-      setIsCopied(true);
-      setTimeout(() => setIsCopied(false), 2000);
-    } catch (error) {
-      console.error('Failed to copy thread prompt:', error);
-    }
   };
 
   const rootMessage = thread.messages[0];
@@ -298,24 +266,19 @@ export function CommentThreadCard({
           )}
         </div>
         {!isCollapsed && (
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={handleCopyThread}
-              className="whitespace-nowrap rounded px-2 py-1 text-xs transition-all"
-              style={{
-                backgroundColor: 'var(--color-yellow-btn-bg)',
-                color: 'var(--color-yellow-btn-text)',
-                border: '1px solid var(--color-yellow-btn-border)',
-              }}
-              title="Copy thread prompt for AI coding agent"
-            >
-              <span className="inline-flex items-center gap-1">
-                <Copy size={12} />
-                {isCopied ? 'Copied!' : 'Copy Prompt'}
-              </span>
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onRemoveThread(thread.id);
+            }}
+            className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded border border-github-border bg-github-bg-primary px-2 py-1 text-xs font-medium text-github-accent transition-all hover:bg-github-bg-secondary"
+            title="Resolve thread"
+            aria-label="Resolve thread"
+          >
+            <Check size={12} />
+            Resolve
+          </button>
         )}
       </div>
 
@@ -323,15 +286,11 @@ export function CommentThreadCard({
         <div className="space-y-3">
           <ThreadMessageItem
             message={rootMessage}
-            isRootMessage={true}
             showAuthorBadge={showAuthorBadges}
             syntaxTheme={syntaxTheme}
             filename={thread.file}
             originalCode={thread.codeContent}
             onUpdate={(newBody) => onUpdateMessage(thread.id, rootMessage.id, newBody)}
-            onResolveOrDelete={() => onRemoveThread(thread.id)}
-            actionLabel="Resolve thread"
-            confirmPrompt={confirmRootAction ? 'Resolve?' : undefined}
           />
 
           {thread.messages.slice(1).map((message) => (
@@ -343,9 +302,7 @@ export function CommentThreadCard({
                 filename={thread.file}
                 originalCode={thread.codeContent}
                 onUpdate={(newBody) => onUpdateMessage(thread.id, message.id, newBody)}
-                onResolveOrDelete={() => onRemoveMessage(thread.id, message.id)}
-                actionLabel="Delete reply"
-                confirmPrompt="Delete?"
+                onDelete={() => onRemoveMessage(thread.id, message.id)}
               />
             </div>
           ))}
