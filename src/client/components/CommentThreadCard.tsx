@@ -3,6 +3,7 @@ import React, { useEffect, useRef, useState } from 'react';
 
 import { type CommentThread, type DiffCommentMessage } from '../../types/diff';
 import { useClickOutside } from '../hooks/useClickOutside';
+import { threadLocation, threadTurn } from '../utils/threadTurn';
 
 import { CommentBodyRenderer } from './CommentBodyRenderer';
 import { CommentForm } from './CommentForm';
@@ -195,9 +196,8 @@ export function CommentThreadCard({
 }: CommentThreadCardProps) {
   const [isReplying, setIsReplying] = useState(false);
   const [isCollapsed, setIsCollapsed] = useState(false);
-  const lineLabel = Array.isArray(thread.line)
-    ? `${thread.line[0]}-${thread.line[1]}`
-    : thread.line;
+  const [showAllReplies, setShowAllReplies] = useState(false);
+  const turn = threadTurn(thread);
 
   const toggleCollapsed = (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -206,6 +206,9 @@ export function CommentThreadCard({
 
   const rootMessage = thread.messages[0];
   if (!rootMessage) return null;
+  // A long thread shows its opening comment and latest two replies, so the current point stays in view.
+  const replies = thread.messages.slice(1);
+  const hiddenReplies = showAllReplies || replies.length <= 3 ? 0 : replies.length - 2;
 
   return (
     <div
@@ -234,7 +237,20 @@ export function CommentThreadCard({
               color: 'var(--color-yellow-path-text)',
             }}
           >
-            {thread.file}:{lineLabel}
+            {threadLocation(thread)}
+          </span>
+          <span
+            className={`inline-flex h-5 shrink-0 items-center gap-1.5 rounded-full px-2 text-[10px] font-medium ${
+              turn === 'you'
+                ? 'bg-github-accent/15 text-github-accent'
+                : 'border border-github-border text-github-text-muted'
+            }`}
+          >
+            <span
+              aria-hidden
+              className={`h-1.5 w-1.5 rounded-full ${turn === 'you' ? 'bg-github-accent' : 'bg-github-text-muted'}`}
+            />
+            {turn === 'you' ? 'Your turn' : 'Waiting on agent'}
           </span>
           {thread.isOutdated && (
             <span
@@ -293,7 +309,20 @@ export function CommentThreadCard({
             onUpdate={(newBody) => onUpdateMessage(thread.id, rootMessage.id, newBody)}
           />
 
-          {thread.messages.slice(1).map((message) => (
+          {hiddenReplies > 0 && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                setShowAllReplies(true);
+              }}
+              className="ml-4 border-l border-dashed border-github-border pl-3 text-xs text-github-accent hover:underline"
+            >
+              Show {hiddenReplies} earlier {hiddenReplies === 1 ? 'reply' : 'replies'}
+            </button>
+          )}
+
+          {replies.slice(hiddenReplies).map((message) => (
             <div key={message.id} className="ml-4 border-l border-github-border pl-3">
               <ThreadMessageItem
                 message={message}

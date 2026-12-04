@@ -5,6 +5,7 @@ import {
   PanelLeftClose,
   PanelLeft,
   Keyboard,
+  MessagesSquare,
   Shapes,
 } from 'lucide-react';
 import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
@@ -31,6 +32,7 @@ import {
 import { Checkbox } from './components/Checkbox';
 import { CommentsDropdown } from './components/CommentsDropdown';
 import { CommentsListModal } from './components/CommentsListModal';
+import { ConversationsPanel } from './components/ConversationsPanel';
 import { DiffQuickMenu } from './components/DiffQuickMenu';
 import { DiffViewer } from './components/DiffViewer';
 import { FileList } from './components/FileList';
@@ -55,6 +57,7 @@ import { hasMultipleCommentAuthors } from './utils/commentAuthors';
 import { copyTextToClipboard } from './utils/clipboard';
 import { getFileElementId } from './utils/domUtils';
 import { findCommentPosition } from './utils/navigation/positionHelpers';
+import { threadTurn } from './utils/threadTurn';
 import { resolveEventSourceUrl } from './utils/eventSourceUrl';
 import {
   EMPTY_MERGED_CHUNKS_STATE,
@@ -69,6 +72,7 @@ const EMPTY_MERGED_CHUNKS: MergedChunk[] = [];
 const DIFF_VIEW_MODE_STORAGE_KEY = 'difit.diffViewMode';
 const SIDEBAR_WIDTH_STORAGE_KEY = 'difit.sidebarWidth';
 const SIDEBAR_OPEN_STORAGE_KEY = 'difit.sidebarOpen';
+const CONVERSATIONS_OPEN_STORAGE_KEY = 'difit.conversationsOpen';
 const SIDEBAR_MIN_WIDTH = 200;
 const SIDEBAR_MAX_WIDTH = 600;
 const SIDEBAR_DEFAULT_WIDTH = 280;
@@ -152,6 +156,13 @@ function App() {
   const [showSparkles, setShowSparkles] = useState(false);
   const [hasTriggeredSparkles, setHasTriggeredSparkles] = useState(false);
   const [isCommentsListOpen, setIsCommentsListOpen] = useState(false);
+  const [isConversationsOpen, setIsConversationsOpen] = useState(
+    () => window.localStorage.getItem(CONVERSATIONS_OPEN_STORAGE_KEY) !== 'false',
+  );
+  const toggleConversations = (open: boolean) => {
+    setIsConversationsOpen(open);
+    window.localStorage.setItem(CONVERSATIONS_OPEN_STORAGE_KEY, String(open));
+  };
   const [isRevisionModalOpen, setIsRevisionModalOpen] = useState(false);
   const [collapsedFiles, setCollapsedFiles] = useState<Set<string>>(new Set());
   const collapsedInitializedRef = useRef(false);
@@ -539,6 +550,19 @@ function App() {
       })),
     [threads, fileLineIndexByPath],
   );
+  // Conversations follow the diff's file order, then line, so the panel reads top to bottom like the page.
+  const sortedConversationThreads = useMemo(() => {
+    const fileOrder = new Map(diffData?.files.map((file, index) => [file.path, index]));
+    const startLine = (thread: CommentThread) =>
+      Array.isArray(thread.line) ? thread.line[0] : thread.line;
+    return [...normalizedThreads].sort(
+      (a, b) =>
+        (fileOrder.get(a.file) ?? -1) - (fileOrder.get(b.file) ?? -1) ||
+        a.file.localeCompare(b.file) ||
+        startLine(a) - startLine(b),
+    );
+  }, [normalizedThreads, diffData]);
+  const yourTurnCount = normalizedThreads.filter((thread) => threadTurn(thread) === 'you').length;
   const showAuthorBadges = useMemo(
     () => hasMultipleCommentAuthors(normalizedThreads.flatMap((thread) => thread.messages)),
     [normalizedThreads],
@@ -1141,6 +1165,18 @@ function App() {
     }
   };
 
+  // Jumps to a thread from the conversations panel and flashes it, so the eye lands on it.
+  const handleSelectConversation = (thread: CommentThread) => {
+    handleNavigateToComment(thread);
+    window.setTimeout(() => {
+      const card = document.getElementById(`comment-thread-${thread.id}`);
+      if (!card) return;
+      card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      card.classList.add('ring-2', 'ring-github-accent');
+      window.setTimeout(() => card.classList.remove('ring-2', 'ring-github-accent'), 1500);
+    }, 50);
+  };
+
   const handleOpenInEditor = useCallback(
     async (filePath: string, lineNumber: number) => {
       try {
@@ -1344,6 +1380,24 @@ function App() {
                 isMobile ? 'gap-3' : 'gap-4'
               }`}
             >
+              {!isMobile && threads.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => toggleConversations(!isConversationsOpen)}
+                  aria-pressed={isConversationsOpen}
+                  title={isConversationsOpen ? 'Hide conversations' : 'Show conversations'}
+                  className="flex items-center gap-1.5 rounded border border-github-border px-2 py-1 text-xs text-github-text-secondary hover:bg-github-bg-tertiary hover:text-github-text-primary"
+                >
+                  <MessagesSquare size={14} />
+                  {yourTurnCount > 0 ? (
+                    <span className="font-medium text-github-accent">
+                      {yourTurnCount} your turn
+                    </span>
+                  ) : (
+                    'Conversations'
+                  )}
+                </button>
+              )}
               {!isMobile && threads.length > 0 && (
                 <CommentsDropdown
                   commentsCount={threads.length}
@@ -1633,6 +1687,14 @@ function App() {
               );
             })}
           </main>
+
+          {!isMobile && isConversationsOpen && normalizedThreads.length > 0 && (
+            <ConversationsPanel
+              threads={sortedConversationThreads}
+              onSelect={handleSelectConversation}
+              onClose={() => toggleConversations(false)}
+            />
+          )}
         </div>
 
         {showMobileCommentsBar && (
