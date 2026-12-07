@@ -5,6 +5,9 @@ import { ReviewOverview, type WidgetComments } from './ReviewOverview';
 
 vi.mock('./MermaidWidget', () => ({ MermaidWidget: () => <div>rendered diagram</div> }));
 
+const saveElementAsPng = vi.hoisted(() => vi.fn(() => Promise.resolve()));
+vi.mock('./saveElementAsPng', () => ({ saveElementAsPng }));
+
 const widgets = [
   { type: 'nope', title: 'Context map', source: 'A -> B' },
   { type: 'nope', source: 'C -> D' },
@@ -129,5 +132,24 @@ describe('ReviewOverview', () => {
         'new',
       ),
     );
+  });
+
+  it('saves the shown diagram as a PNG named after it, and only in diagram view', () => {
+    render(
+      <ReviewOverview
+        widgets={[{ type: 'mermaid', title: 'Part 2 after', source: 'flowchart LR\n  A --> B\n' }]}
+        files={[]}
+        onOpenFile={vi.fn()}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Save diagram as PNG' }));
+    expect(saveElementAsPng).toHaveBeenCalledWith(
+      expect.objectContaining({ textContent: 'rendered diagram' }),
+      'Part 2 after',
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /Source/ }));
+    expect(screen.queryByRole('button', { name: 'Save diagram as PNG' })).not.toBeInTheDocument();
   });
 });

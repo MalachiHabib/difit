@@ -70,6 +70,7 @@
     "diff": "^9.0.0",
     "express": "^5.1.0",
     "happy-dom": "^20.10.6",
+    "html-to-image": "^1.11.13",
     "js-yaml": "^4.3.0",
     "lucide-react": "^1.0.0",
     "mermaid": "^11.13.0",

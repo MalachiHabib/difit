@@ -1,5 +1,14 @@
-import { ChevronDown, ChevronRight, Code, Maximize2, Shapes, Workflow, X } from 'lucide-react';
-import { Fragment, useEffect, useState } from 'react';
+import {
+  ChevronDown,
+  ChevronRight,
+  Code,
+  ImageDown,
+  Maximize2,
+  Shapes,
+  Workflow,
+  X,
+} from 'lucide-react';
+import { Fragment, useEffect, useRef, useState, type RefObject } from 'react';
 
 import type { CommentThread, DiffFile, DiffSide, LineNumber, ReviewWidget } from '../../types/diff';
 import { CommentButton } from '../components/CommentButton';
@@ -8,6 +17,7 @@ import { CommentThreadCard } from '../components/CommentThreadCard';
 import type { AppearanceSettings } from '../components/SettingsModal';
 
 import { getWidgetComponent } from './registry';
+import { saveElementAsPng } from './saveElementAsPng';
 
 export const REVIEW_OVERVIEW_ID = 'review-overview';
 
@@ -46,6 +56,8 @@ export function ReviewOverview({ widgets, files, onOpenFile, comments }: ReviewO
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [selected, setSelected] = useState(0);
   const [view, setView] = useState<WidgetView>('diagram');
+  const inlineBodyRef = useRef<HTMLDivElement>(null);
+  const fullscreenBodyRef = useRef<HTMLDivElement>(null);
   const activeIndex = Math.min(selected, widgets.length - 1);
   const active = widgets[activeIndex];
   const Chevron = isOpen ? ChevronDown : ChevronRight;
@@ -75,6 +87,11 @@ export function ReviewOverview({ widgets, files, onOpenFile, comments }: ReviewO
   const viewToggle = getWidgetComponent(active.type) && (
     <ViewToggle view={view} onChange={setView} sourceComments={activeThreads.length} />
   );
+  const saveButton = (target: RefObject<HTMLDivElement | null>) =>
+    view === 'diagram' &&
+    getWidgetComponent(active.type) && (
+      <SaveImageButton target={target} fileName={widgetLabel(active, activeIndex)} />
+    );
   const body = (fullscreen?: boolean) =>
     view === 'source' ? (
       <WidgetSource
@@ -109,6 +126,7 @@ export function ReviewOverview({ widgets, files, onOpenFile, comments }: ReviewO
         {tabs}
         <div className="ml-auto flex items-center gap-2">
           {viewToggle}
+          {isOpen && saveButton(inlineBodyRef)}
           <button
             type="button"
             onClick={() => {
@@ -124,7 +142,7 @@ export function ReviewOverview({ widgets, files, onOpenFile, comments }: ReviewO
         </div>
       </header>
 
-      {isOpen && body()}
+      {isOpen && <div ref={inlineBodyRef}>{body()}</div>}
 
       {isFullscreen && (
         <div
@@ -146,6 +164,7 @@ export function ReviewOverview({ widgets, files, onOpenFile, comments }: ReviewO
               {tabs}
               <div className="ml-auto flex items-center gap-2">
                 {viewToggle}
+                {saveButton(fullscreenBodyRef)}
                 <button
                   type="button"
                   onClick={() => setIsFullscreen(false)}
@@ -157,11 +176,47 @@ export function ReviewOverview({ widgets, files, onOpenFile, comments }: ReviewO
                 </button>
               </div>
             </header>
-            <div className="min-h-0 flex-1">{body(true)}</div>
+            <div ref={fullscreenBodyRef} className="min-h-0 flex-1">
+              {body(true)}
+            </div>
           </div>
         </div>
       )}
     </section>
+  );
+}
+
+/** Downloads the diagram in the target element as a PNG named after the diagram. */
+function SaveImageButton({
+  target,
+  fileName,
+}: {
+  target: RefObject<HTMLDivElement | null>;
+  fileName: string;
+}) {
+  const [saving, setSaving] = useState(false);
+
+  async function save() {
+    if (!target.current) return;
+    setSaving(true);
+    try {
+      await saveElementAsPng(target.current, fileName);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <button
+      type="button"
+      onClick={() => void save()}
+      disabled={saving}
+      title="Save as PNG"
+      aria-label="Save diagram as PNG"
+      className="rounded p-1 text-github-text-secondary hover:bg-github-bg-tertiary hover:text-github-text-primary disabled:opacity-50"
+    >
+      <ImageDown size={16} />
+    </button>
   );
 }
 
