@@ -132,7 +132,7 @@ program
   )
   .option(
     '--widget-file <path>',
-    'attach diagrams from a file (repeatable, raw Mermaid .mmd/.mermaid, raw LikeC4 .c4/.likec4, or widget JSON)',
+    'attach diagrams from a file (repeatable, raw Mermaid .mmd/.mermaid, raw LikeC4 .c4/.likec4, a plan page .html, or widget JSON)',
     (value: string, previous: string[]) => [...previous, value],
     [],
   )

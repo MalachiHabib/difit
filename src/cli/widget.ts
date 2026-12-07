@@ -6,7 +6,7 @@ import { Command } from 'commander';
 import type { ReviewWidget } from '../types/diff.js';
 import { parseWidgetFile } from '../utils/widgets.js';
 
-/** Reads widgets from `.mmd`, `.mermaid` or JSON files. If a file is missing or invalid, throws an error naming it. */
+/** Reads widgets from `.mmd`, `.mermaid`, `.c4`, `.likec4`, `.html` or JSON files. If a file is missing or invalid, throws an error naming it. */
 export function loadWidgetFiles(paths: string[]): ReviewWidget[] {
   return paths.flatMap((path) => {
     try {
@@ -99,7 +99,7 @@ export function createWidgetCommand(): Command {
   widget
     .command('check')
     .description(
-      'Check widget files (.mmd, .mermaid, .c4, .likec4 or JSON) load and their Mermaid and LikeC4 diagrams parse',
+      'Check widget files (.mmd, .mermaid, .c4, .likec4, .html or JSON) load and their Mermaid and LikeC4 diagrams parse',
     )
     .argument('<files...>', 'widget files to check')
     .action(async (files: string[]) => {

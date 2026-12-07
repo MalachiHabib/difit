@@ -7,6 +7,7 @@ import {
   Keyboard,
   MessagesSquare,
   Shapes,
+  FileText,
 } from 'lucide-react';
 import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 
@@ -65,6 +66,7 @@ import {
   getMergedChunksForVersion,
 } from './utils/mergedChunks';
 import { buildFileLineIndex, isThreadOutdated } from './utils/outdatedComments';
+import { isPlanWidget, PlanModal } from './widgets/PlanModal';
 import { REVIEW_OVERVIEW_ID, ReviewOverview } from './widgets/ReviewOverview';
 
 const EMPTY_COMMENT_THREADS: CommentThread[] = [];
@@ -156,6 +158,7 @@ function App() {
   const [showSparkles, setShowSparkles] = useState(false);
   const [hasTriggeredSparkles, setHasTriggeredSparkles] = useState(false);
   const [isCommentsListOpen, setIsCommentsListOpen] = useState(false);
+  const [isPlanOpen, setIsPlanOpen] = useState(false);
   const [isConversationsOpen, setIsConversationsOpen] = useState(
     () => window.localStorage.getItem(CONVERSATIONS_OPEN_STORAGE_KEY) !== 'false',
   );
@@ -1263,7 +1266,9 @@ function App() {
     );
   }
 
-  const reviewWidgets = diffData.widgets ?? [];
+  const allWidgets = diffData.widgets ?? [];
+  const planWidgets = allWidgets.filter(isPlanWidget);
+  const reviewWidgets = allWidgets.filter((widget) => !isPlanWidget(widget));
 
   const canOpenInEditor =
     diffData.openInEditorAvailable !== false &&
@@ -1380,6 +1385,17 @@ function App() {
                 isMobile ? 'gap-3' : 'gap-4'
               }`}
             >
+              {planWidgets.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setIsPlanOpen(true)}
+                  title="Open the plan"
+                  className="flex items-center gap-1.5 rounded-md border border-github-accent bg-github-accent/10 px-2.5 py-1.5 text-xs font-semibold text-github-accent hover:bg-github-accent/20"
+                >
+                  <FileText size={14} />
+                  View plan
+                </button>
+              )}
               {!isMobile && threads.length > 0 && (
                 <button
                   type="button"
@@ -1724,6 +1740,8 @@ function App() {
         )}
 
         <HelpModal isOpen={isHelpOpen} onClose={() => setIsHelpOpen(false)} />
+
+        {isPlanOpen && <PlanModal plans={planWidgets} onClose={() => setIsPlanOpen(false)} />}
 
         <CommentsListModal
           isOpen={isCommentsListOpen}

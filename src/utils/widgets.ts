@@ -24,7 +24,12 @@ function normalizeWidget(value: unknown): ReviewWidget {
 
   const type = value.type.trim();
   const lifted = type === 'mermaid' ? liftFrontMatterTitle(value.source) : { source: value.source };
-  const ownTitle = type === 'likec4' ? likeC4IndexTitle(value.source) : lifted.title;
+  const ownTitle =
+    type === 'likec4'
+      ? likeC4IndexTitle(value.source)
+      : type === 'html'
+        ? htmlTitle(value.source)
+        : lifted.title;
   const title = isNonEmptyString(value.title) ? value.title.trim() : ownTitle;
 
   return { type, source: lifted.source, ...(title ? { title } : {}) };
@@ -33,6 +38,11 @@ function normalizeWidget(value: unknown): ReviewWidget {
 /** Reads the title of a LikeC4 model's `index` view, the view the widget opens on. If it has none, returns undefined. */
 function likeC4IndexTitle(source: string): string | undefined {
   return /\bview\s+index\s*\{\s*title\s+(['"])(.*?)\1/.exec(source)?.[2];
+}
+
+/** Reads the text of an HTML page's `<title>`. If it has none, returns undefined. */
+function htmlTitle(source: string): string | undefined {
+  return /<title[^>]*>([\s\S]*?)<\/title>/i.exec(source)?.[1]?.trim() || undefined;
 }
 
 /**
@@ -78,9 +88,10 @@ export function parseWidgetOptions(values: string[]): ReviewWidget[] {
 const RAW_WIDGET_TYPES: [RegExp, string, string][] = [
   [/\.(mmd|mermaid)$/i, 'mermaid', 'Mermaid'],
   [/\.(c4|likec4)$/i, 'likec4', 'LikeC4'],
+  [/\.html?$/i, 'html', 'HTML'],
 ];
 
-/** Parses a widget file's content: raw Mermaid for `.mmd` or `.mermaid`, raw LikeC4 for `.c4` or `.likec4`, otherwise widget JSON. If the content is invalid, throws. */
+/** Parses a widget file's content: raw Mermaid for `.mmd` or `.mermaid`, raw LikeC4 for `.c4` or `.likec4`, a plan page for `.html` or `.htm`, otherwise widget JSON. If the content is invalid, throws. */
 export function parseWidgetFile(path: string, content: string): ReviewWidget[] {
   const raw = RAW_WIDGET_TYPES.find(([pattern]) => pattern.test(path));
   if (raw) {

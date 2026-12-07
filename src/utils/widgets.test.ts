@@ -38,6 +38,20 @@ describe('parseWidgetOptions', () => {
     expect(() => parseWidgetFile('empty.mermaid', '  ')).toThrow('empty');
   });
 
+  it('reads .html files as plan pages titled by their <title>', () => {
+    const source = '<html><head><title> Profile changes </title></head><body>x</body></html>';
+    expect(parseWidgetFile('plan.html', source)).toEqual([
+      {
+        type: 'html',
+        title: 'Profile changes',
+        source,
+        file: { path: 'plan.html', content: source },
+      },
+    ]);
+    expect(parseWidgetFile('plan.htm', '<p>no title</p>')[0]).not.toHaveProperty('title');
+    expect(() => parseWidgetFile('plan.html', ' ')).toThrow('HTML file is empty');
+  });
+
   it('reads raw LikeC4 from .c4 and .likec4 files', () => {
     const source = 'model {\n  a = system "A"\n}';
     expect(parseWidgetFile('arch.c4', source)).toEqual([
