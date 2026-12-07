@@ -137,6 +137,7 @@ function normalizeCommentImportEntry(value: unknown): CommentImport {
   const normalized = {
     type: value.type,
     id: normalizeOptionalString(value.id, 'id'),
+    threadId: normalizeOptionalString(value.threadId, 'threadId'),
     filePath: value.filePath,
     position: normalizePosition(value.position),
     body: normalizeRequiredBody(value.body),
@@ -458,6 +459,7 @@ export function serializeCommentImports(commentImports: CommentImport[]): string
     commentImports.map((commentImport) => ({
       type: commentImport.type,
       id: commentImport.id,
+      threadId: commentImport.type === 'reply' ? commentImport.threadId : undefined,
       filePath: commentImport.filePath,
       position: {
         side: commentImport.position.side,
@@ -501,10 +503,11 @@ export function mergeCommentImports(
     }
 
     const targetThreads = threads
-      .filter(
-        (thread) =>
-          thread.filePath === commentImport.filePath &&
-          positionsMatch(thread.position, commentImport.position),
+      .filter((thread) =>
+        commentImport.threadId
+          ? thread.id === commentImport.threadId
+          : thread.filePath === commentImport.filePath &&
+            positionsMatch(thread.position, commentImport.position),
       )
       .sort(sortByNewestThread);
 

@@ -153,6 +153,8 @@ export interface ThreadCommentImport extends CommentImportBase {
 
 export interface ReplyCommentImport extends CommentImportBase {
   type: 'reply';
+  /** The thread to reply to, for when several threads share a position, such as general comments. */
+  threadId?: string;
 }
 
 export type CommentImport = ThreadCommentImport | ReplyCommentImport;

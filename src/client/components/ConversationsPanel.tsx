@@ -2,12 +2,18 @@ import { MessagesSquare, X } from 'lucide-react';
 import { useState, type MouseEvent as ReactMouseEvent } from 'react';
 
 import type { CommentThread } from '../../types/diff';
+import { GENERAL_THREAD_PATH } from '../../utils/commentFormatting';
 import { threadLocation, threadTurn, type ThreadTurn } from '../utils/threadTurn';
+import type { WidgetComments } from '../widgets/ReviewOverview';
+
+import { CommentThreadCard } from './CommentThreadCard';
 
 interface ConversationsPanelProps {
   threads: CommentThread[];
   onSelect: (thread: CommentThread) => void;
   onClose: () => void;
+  /** Thread actions, so the General box can add, reply to and resolve comments on the review as a whole. */
+  comments?: WidgetComments;
 }
 
 const WIDTH_STORAGE_KEY = 'difit.conversationsWidth';
@@ -37,7 +43,12 @@ function firstLine(body: string): string {
  * Lists every comment thread beside the diff, split into threads waiting on the user and threads
  * waiting on the agent, so a long back-and-forth review stays easy to follow.
  */
-export function ConversationsPanel({ threads, onSelect, onClose }: ConversationsPanelProps) {
+export function ConversationsPanel({
+  threads,
+  onSelect,
+  onClose,
+  comments,
+}: ConversationsPanelProps) {
   const [width, setWidth] = useState(storedWidth);
 
   // Dragging the left edge widens the panel as the pointer moves left.
@@ -89,6 +100,12 @@ export function ConversationsPanel({ threads, onSelect, onClose }: Conversations
           </button>
         </header>
         <div className="flex-1 overflow-y-auto">
+          {comments && (
+            <GeneralComments
+              threads={threads.filter((thread) => thread.file === GENERAL_THREAD_PATH)}
+              comments={comments}
+            />
+          )}
           {GROUPS.map(({ turn, label, empty }) => {
             const group = threads.filter((thread) => threadTurn(thread) === turn);
             return (
@@ -113,6 +130,58 @@ export function ConversationsPanel({ threads, onSelect, onClose }: Conversations
         </div>
       </aside>
     </>
+  );
+}
+
+/** Lists the comments on the review as a whole, with a box to add one. */
+function GeneralComments({
+  threads,
+  comments,
+}: {
+  threads: CommentThread[];
+  comments: WidgetComments;
+}) {
+  const [body, setBody] = useState('');
+
+  const add = async () => {
+    await comments.onAddComment(GENERAL_THREAD_PATH, 1, body.trim(), undefined, 'new');
+    setBody('');
+  };
+
+  return (
+    <section aria-label="General" className="space-y-2 border-b border-github-border p-3">
+      <h3 className="text-xs font-semibold uppercase tracking-wide text-github-text-secondary">
+        General
+      </h3>
+      {threads.map((thread) => (
+        <CommentThreadCard
+          key={thread.id}
+          thread={thread}
+          showAuthorBadges={comments.showAuthorBadges}
+          onRemoveThread={comments.onRemoveThread}
+          onReplyToThread={comments.onReplyToThread}
+          onRemoveMessage={comments.onRemoveMessage}
+          onUpdateMessage={comments.onUpdateMessage}
+          syntaxTheme={comments.syntaxTheme}
+        />
+      ))}
+      <textarea
+        aria-label="General comment"
+        value={body}
+        onChange={(event) => setBody(event.target.value)}
+        placeholder="Comment on the review as a whole..."
+        rows={2}
+        className="w-full resize-y rounded border border-github-border bg-github-bg-primary px-2 py-1.5 text-sm text-github-text-primary focus:border-blue-600 focus:outline-none"
+      />
+      <button
+        type="button"
+        onClick={() => void add()}
+        disabled={!body.trim()}
+        className="rounded border border-github-border bg-github-bg-tertiary px-3 py-1 text-xs font-medium text-github-text-primary hover:bg-github-bg-primary disabled:opacity-50"
+      >
+        Add
+      </button>
+    </section>
   );
 }
 

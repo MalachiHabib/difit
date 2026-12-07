@@ -22,6 +22,7 @@ import {
   type RevisionsResponse,
 } from '../types/diff';
 import { DEFAULT_DIFF_VIEW_MODE, normalizeDiffViewMode } from '../utils/diffMode';
+import { GENERAL_THREAD_PATH, isPlanThreadPath } from '../utils/commentFormatting';
 import { mergeCommentThreads } from '../utils/commentImports';
 import {
   createDiffSelection,
@@ -66,8 +67,8 @@ import {
   getMergedChunksForVersion,
 } from './utils/mergedChunks';
 import { buildFileLineIndex, isThreadOutdated } from './utils/outdatedComments';
-import { isPlanWidget, PlanModal } from './widgets/PlanModal';
-import { REVIEW_OVERVIEW_ID, ReviewOverview } from './widgets/ReviewOverview';
+import { isPlanWidget, PlanModal, planThreadPath, type PlanFocus } from './widgets/PlanModal';
+import { REVIEW_OVERVIEW_ID, ReviewOverview, type WidgetComments } from './widgets/ReviewOverview';
 
 const EMPTY_COMMENT_THREADS: CommentThread[] = [];
 const EMPTY_MERGED_CHUNKS: MergedChunk[] = [];
@@ -158,7 +159,7 @@ function App() {
   const [showSparkles, setShowSparkles] = useState(false);
   const [hasTriggeredSparkles, setHasTriggeredSparkles] = useState(false);
   const [isCommentsListOpen, setIsCommentsListOpen] = useState(false);
-  const [isPlanOpen, setIsPlanOpen] = useState(false);
+  const [planFocus, setPlanFocus] = useState<PlanFocus | null>(null);
   const [isConversationsOpen, setIsConversationsOpen] = useState(
     () => window.localStorage.getItem(CONVERSATIONS_OPEN_STORAGE_KEY) !== 'false',
   );
@@ -548,7 +549,11 @@ function App() {
         createdAt: thread.createdAt,
         updatedAt: thread.updatedAt,
         codeContent: thread.codeSnapshot?.content,
-        isOutdated: isThreadOutdated(thread, fileLineIndexByPath.get(thread.filePath)),
+        // Plan and general threads have no file in the diff, so they never go out of date.
+        isOutdated:
+          !isPlanThreadPath(thread.filePath) &&
+          thread.filePath !== GENERAL_THREAD_PATH &&
+          isThreadOutdated(thread, fileLineIndexByPath.get(thread.filePath)),
         messages: thread.messages,
       })),
     [threads, fileLineIndexByPath],
@@ -1170,6 +1175,14 @@ function App() {
 
   // Jumps to a thread from the conversations panel and flashes it, so the eye lands on it.
   const handleSelectConversation = (thread: CommentThread) => {
+    // A plan thread opens its page and scrolls to the block.
+    const page = (diffData?.widgets ?? [])
+      .filter(isPlanWidget)
+      .findIndex((plan, index) => planThreadPath(plan, index) === thread.file);
+    if (page >= 0) {
+      setPlanFocus({ page, line: Array.isArray(thread.line) ? thread.line[0] : thread.line });
+      return;
+    }
     handleNavigateToComment(thread);
     window.setTimeout(() => {
       const card = document.getElementById(`comment-thread-${thread.id}`);
@@ -1269,6 +1282,16 @@ function App() {
   const allWidgets = diffData.widgets ?? [];
   const planWidgets = allWidgets.filter(isPlanWidget);
   const reviewWidgets = allWidgets.filter((widget) => !isPlanWidget(widget));
+  const widgetComments: WidgetComments = {
+    threadsByFile,
+    showAuthorBadges,
+    syntaxTheme: settings.syntaxTheme,
+    onAddComment: handleAddComment,
+    onRemoveThread: removeThread,
+    onReplyToThread: handleReplyToThread,
+    onRemoveMessage: removeMessage,
+    onUpdateMessage: updateMessage,
+  };
 
   const canOpenInEditor =
     diffData.openInEditorAvailable !== false &&
@@ -1388,7 +1411,7 @@ function App() {
               {planWidgets.length > 0 && (
                 <button
                   type="button"
-                  onClick={() => setIsPlanOpen(true)}
+                  onClick={() => setPlanFocus({ page: 0 })}
                   title="Open the plan"
                   className="flex items-center gap-1.5 rounded-md border border-github-accent bg-github-accent/10 px-2.5 py-1.5 text-xs font-semibold text-github-accent hover:bg-github-accent/20"
                 >
@@ -1396,7 +1419,7 @@ function App() {
                   View plan
                 </button>
               )}
-              {!isMobile && threads.length > 0 && (
+              {!isMobile && (
                 <button
                   type="button"
                   onClick={() => toggleConversations(!isConversationsOpen)}
@@ -1607,16 +1630,7 @@ function App() {
                 widgets={reviewWidgets}
                 files={diffData.files}
                 onOpenFile={scrollFileIntoDiffContainer}
-                comments={{
-                  threadsByFile,
-                  showAuthorBadges,
-                  syntaxTheme: settings.syntaxTheme,
-                  onAddComment: handleAddComment,
-                  onRemoveThread: removeThread,
-                  onReplyToThread: handleReplyToThread,
-                  onRemoveMessage: removeMessage,
-                  onUpdateMessage: updateMessage,
-                }}
+                comments={widgetComments}
               />
             )}
             {diffData.files.map((file, fileIndex) => {
@@ -1704,11 +1718,12 @@ function App() {
             })}
           </main>
 
-          {!isMobile && isConversationsOpen && normalizedThreads.length > 0 && (
+          {!isMobile && isConversationsOpen && (
             <ConversationsPanel
               threads={sortedConversationThreads}
               onSelect={handleSelectConversation}
               onClose={() => toggleConversations(false)}
+              comments={widgetComments}
             />
           )}
         </div>
@@ -1741,7 +1756,28 @@ function App() {
 
         <HelpModal isOpen={isHelpOpen} onClose={() => setIsHelpOpen(false)} />
 
-        {isPlanOpen && <PlanModal plans={planWidgets} onClose={() => setIsPlanOpen(false)} />}
+        {planFocus && (
+          <PlanModal
+            plans={planWidgets}
+            focus={planFocus}
+            comments={widgetComments}
+            onClose={() => setPlanFocus(null)}
+            actions={
+              threads.length > 0 && (
+                <CommentsDropdown
+                  commentsCount={threads.length}
+                  isSent={isSentToAgent}
+                  isAgentWorking={isAgentWorking}
+                  onSend={() => void handleSendToAgent()}
+                  isCopiedAll={isCopiedAll}
+                  onCopyAll={handleCopyAllComments}
+                  onDeleteAll={clearAllComments}
+                  onViewAll={() => setIsCommentsListOpen(true)}
+                />
+              )
+            }
+          />
+        )}
 
         <CommentsListModal
           isOpen={isCommentsListOpen}

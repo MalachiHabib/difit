@@ -181,6 +181,8 @@ interface CommentThreadCardProps {
   onRemoveMessage: (threadId: string, messageId: string) => void;
   onUpdateMessage: (threadId: string, messageId: string, newBody: string) => void;
   onClick?: (e: React.MouseEvent) => void;
+  /** Replaces the file and line shown in the header. */
+  location?: string;
   syntaxTheme?: AppearanceSettings['syntaxTheme'];
 }
 
@@ -192,6 +194,7 @@ export function CommentThreadCard({
   onRemoveMessage,
   onUpdateMessage,
   onClick,
+  location,
   syntaxTheme,
 }: CommentThreadCardProps) {
   const [isReplying, setIsReplying] = useState(false);
@@ -237,7 +240,7 @@ export function CommentThreadCard({
               color: 'var(--color-yellow-path-text)',
             }}
           >
-            {threadLocation(thread)}
+            {location ?? threadLocation(thread)}
           </span>
           <span
             className={`inline-flex h-5 shrink-0 items-center gap-1.5 rounded-full px-2 text-[10px] font-medium ${

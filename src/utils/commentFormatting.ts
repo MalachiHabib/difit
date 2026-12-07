@@ -14,9 +14,29 @@ export interface CommentPromptDiffContext {
   resolvedTargetCommitish?: string;
 }
 
-function formatCommentLocation(file: string, line: number | number[], side?: DiffSide): string {
+/** The file path of a review comment that is not tied to any file. */
+export const GENERAL_THREAD_PATH = 'general';
+
+/** Returns true if the path belongs to a comment on a plan page, written as `plan:<page title>`. */
+export function isPlanThreadPath(path: string): boolean {
+  return path.startsWith('plan:');
+}
+
+/**
+ * Formats a comment's location as file and line. If it is on a plan page, adds the block's text
+ * below as a quote. If it is a general comment, returns "General".
+ */
+function formatCommentLocation(
+  file: string,
+  line: number | number[],
+  side?: DiffSide,
+  codeContent?: string,
+): string {
+  if (file === GENERAL_THREAD_PATH) return 'General';
   const filePath = file || '<unknown file>';
-  return `${filePath}:${getLineInfo(line)}${side === 'old' ? ' (old)' : ''}`;
+  const location = `${filePath}:${getLineInfo(line)}${side === 'old' ? ' (old)' : ''}`;
+  if (!isPlanThreadPath(filePath) || !codeContent) return location;
+  return `${location}\n${codeContent.replace(/^/gm, '> ')}`;
 }
 
 function isNonRangeCommitish(commitish: string): boolean {
@@ -110,7 +130,7 @@ export function formatCommentPrompt(
   codeContent?: string,
   side?: DiffSide,
 ): string {
-  return `${formatCommentLocation(file, line, side)}\n${formatCommentContent(body, codeContent)}`;
+  return `${formatCommentLocation(file, line, side, codeContent)}\n${formatCommentContent(body, codeContent)}`;
 }
 
 export function formatAllCommentsPrompt(comments: Comment[]): string {
@@ -130,7 +150,9 @@ export function formatAllCommentsPrompt(comments: Comment[]): string {
 }
 
 export function formatCommentThreadPrompt(thread: CommentThread): string {
-  const sections: string[] = [formatCommentLocation(thread.file, thread.line, thread.side)];
+  const sections: string[] = [
+    formatCommentLocation(thread.file, thread.line, thread.side, thread.codeContent),
+  ];
 
   thread.messages.forEach((message, index) => {
     if (index === 0) {

@@ -216,6 +216,36 @@ describe('commentImports', () => {
       expect(result.threads[1]?.messages[1]?.body).toBe('Imported reply');
     });
 
+    it('adds a reply to the thread named by threadId when several share a position', () => {
+      const first = createThread({ id: 'general-1', filePath: 'general', line: 1, body: 'One' });
+      const second = createThread({
+        id: 'general-2',
+        filePath: 'general',
+        line: 1,
+        body: 'Two',
+        updatedAt: '2024-01-02T00:00:00.000Z',
+      });
+
+      const result = mergeCommentImports(
+        [first, second],
+        parseCommentImportValue(
+          JSON.stringify({
+            type: 'reply',
+            threadId: 'general-1',
+            filePath: 'general',
+            position: { side: 'new', line: 1 },
+            body: 'Reply to one',
+          }),
+        ),
+      );
+
+      expect(result.threads[0]?.messages.map((message) => message.body)).toEqual([
+        'One',
+        'Reply to one',
+      ]);
+      expect(result.threads[1]?.messages).toHaveLength(1);
+    });
+
     it('skips a duplicate reply import', () => {
       const existing = createThread({ id: 'thread-1', body: 'Root' });
       existing.messages.push({

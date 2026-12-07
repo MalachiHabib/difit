@@ -62,4 +62,35 @@ describe('ConversationsPanel', () => {
     fireEvent.mouseUp(document);
     expect(window.localStorage.getItem('difit.conversationsWidth')).toBe('640');
   });
+
+  it('adds a general comment from the General box', async () => {
+    const onAddComment = vi.fn(() => Promise.resolve());
+    render(
+      <ConversationsPanel
+        threads={[{ ...thread('overall', ['User']), file: 'general', line: 1 }]}
+        onSelect={() => {}}
+        onClose={() => {}}
+        comments={{
+          threadsByFile: new Map(),
+          onAddComment,
+          onRemoveThread: vi.fn(),
+          onReplyToThread: vi.fn(),
+          onRemoveMessage: vi.fn(),
+          onUpdateMessage: vi.fn(),
+        }}
+      />,
+    );
+
+    const general = within(screen.getByRole('region', { name: 'General' }));
+    expect(general.getByText('overall message 0')).toBeInTheDocument();
+    expect(general.getByRole('button', { name: 'Add' })).toBeDisabled();
+
+    fireEvent.change(general.getByLabelText('General comment'), {
+      target: { value: '  Split this PR.  ' },
+    });
+    fireEvent.click(general.getByRole('button', { name: 'Add' }));
+
+    expect(onAddComment).toHaveBeenCalledWith('general', 1, 'Split this PR.', undefined, 'new');
+    await vi.waitFor(() => expect(general.getByLabelText('General comment')).toHaveValue(''));
+  });
 });
