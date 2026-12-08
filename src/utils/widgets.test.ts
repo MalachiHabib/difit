@@ -52,6 +52,20 @@ describe('parseWidgetOptions', () => {
     expect(() => parseWidgetFile('plan.html', ' ')).toThrow('HTML file is empty');
   });
 
+  it('reads .md files as markdown pages titled by their first heading', () => {
+    const source = 'Intro\n\n# Part 4 pseudocode\n\n```java\nport.publish(changed);\n```';
+    expect(parseWidgetFile('design.md', source)).toEqual([
+      {
+        type: 'markdown',
+        title: 'Part 4 pseudocode',
+        source,
+        file: { path: 'design.md', content: source },
+      },
+    ]);
+    expect(parseWidgetFile('notes.markdown', '## only h2')[0]).not.toHaveProperty('title');
+    expect(() => parseWidgetFile('empty.md', ' ')).toThrow('Markdown file is empty');
+  });
+
   it('reads raw LikeC4 from .c4 and .likec4 files', () => {
     const source = 'model {\n  a = system "A"\n}';
     expect(parseWidgetFile('arch.c4', source)).toEqual([

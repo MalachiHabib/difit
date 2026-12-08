@@ -47,8 +47,8 @@ const DEFAULT_SETTINGS: AppearanceSettings = {
   fontSize: 14,
   fontFamily:
     '-apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif',
-  theme: 'dark',
-  syntaxTheme: 'vsDark',
+  theme: 'light',
+  syntaxTheme: 'github',
   editor: {
     id: DEFAULT_EDITOR_OPTION.id,
     command: DEFAULT_EDITOR_OPTION.command,

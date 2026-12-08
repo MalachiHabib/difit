@@ -4,7 +4,9 @@ import { join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-import { checkWidgetFiles, loadWidgetFiles } from './widget';
+import { loadWidgetFiles } from '../server/widgetFiles';
+
+import { checkWidgetFiles } from './widget';
 
 const dir = mkdtempSync(join(tmpdir(), 'difit-widget-'));
 const file = (name: string, content: string) => {

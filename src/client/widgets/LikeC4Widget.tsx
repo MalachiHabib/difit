@@ -4,6 +4,9 @@ import { useEffect, useState } from 'react';
 
 import { getResolvedTheme, type ResolvedTheme } from '../utils/appearanceTheme';
 
+import { CommentForm } from '../components/CommentForm';
+
+import { describeSubject, findSourceLine, type DiagramSubject } from './likec4SourceLine';
 import type { WidgetProps } from './registry';
 
 type Layouted = Awaited<ReturnType<Awaited<ReturnType<typeof fromSource>>['layoutedModel']>>;
@@ -22,7 +25,10 @@ async function parse(source: string): Promise<Parsed> {
       };
     }
     const model = await likec4.layoutedModel();
-    const views = [...model.views()].map((view) => ({ id: view.id, title: view.title ?? view.id }));
+    const views = [...model.views()].map((view) => ({
+      id: view.id,
+      title: view.title ?? view.id,
+    }));
     const first = views.find((view) => view.id === 'index') ?? views[0];
     if (!first) return { errors: ['The model has no views.'] };
     return { model, views, viewId: first.id };
@@ -45,10 +51,11 @@ function useResolvedTheme(): ResolvedTheme {
   return theme;
 }
 
-/** Renders a LikeC4 model's views as an interactive diagram, starting at the `index` view. If the model has more than one view, shows a button per view. */
-export default function LikeC4Widget({ source, fullscreen }: WidgetProps) {
+/** Renders a LikeC4 model's views as an interactive diagram, starting at the `index` view. If the model has more than one view, shows a button per view. If comments are on, clicking a box or line opens a comment form instead of LikeC4's details dialogs. */
+export default function LikeC4Widget({ source, fullscreen, onComment }: WidgetProps) {
   const [parsed, setParsed] = useState<Parsed | null>(null);
   const [viewId, setViewId] = useState<string | null>(null);
+  const [subject, setSubject] = useState<DiagramSubject | null>(null);
   const theme = useResolvedTheme();
 
   useEffect(() => {
@@ -82,6 +89,11 @@ export default function LikeC4Widget({ source, fullscreen }: WidgetProps) {
   }
 
   const activeViewId = viewId ?? parsed.viewId;
+  const showView = (id: string) => {
+    setSubject(null);
+    setViewId(id);
+  };
+  const subjectLine = subject && findSourceLine(source, subject);
 
   return (
     <div className={`flex flex-col ${fullscreen ? 'h-full' : 'h-[60vh]'}`}>
@@ -96,7 +108,7 @@ export default function LikeC4Widget({ source, fullscreen }: WidgetProps) {
               key={view.id}
               type="button"
               aria-pressed={view.id === activeViewId}
-              onClick={() => setViewId(view.id)}
+              onClick={() => showView(view.id)}
               className={`rounded px-2 py-1 text-xs font-medium transition-colors ${
                 view.id === activeViewId
                   ? 'bg-github-bg-tertiary text-github-text-primary'
@@ -108,7 +120,8 @@ export default function LikeC4Widget({ source, fullscreen }: WidgetProps) {
           ))}
         </div>
       )}
-      <div className="min-h-0 flex-1">
+      {/* LikeC4 sets z-indexes up to about 1000 on its panels, so isolate keeps them below difit's overlays. */}
+      <div className="relative isolate min-h-0 flex-1">
         <LikeC4ModelProvider likec4model={parsed.model}>
           <ReactLikeC4
             viewId={activeViewId}
@@ -116,13 +129,51 @@ export default function LikeC4Widget({ source, fullscreen }: WidgetProps) {
             background="transparent"
             controls
             showNavigationButtons
-            enableElementDetails
-            enableRelationshipDetails
+            enableElementDetails={!onComment}
+            enableRelationshipDetails={!onComment}
+            enableRelationshipBrowser={!onComment}
             enableDynamicViewWalkthrough
-            onNavigateTo={setViewId}
+            onNavigateTo={showView}
+            onNodeClick={
+              onComment &&
+              ((node) =>
+                setSubject({
+                  kind: 'element',
+                  fqn: node.modelRef ?? node.deploymentRef ?? node.id,
+                }))
+            }
+            onEdgeClick={
+              onComment &&
+              ((edge) =>
+                setSubject({
+                  kind: 'relationship',
+                  source: edge.source,
+                  target: edge.target,
+                  label: edge.label,
+                }))
+            }
+            onCanvasClick={onComment && (() => setSubject(null))}
             style={{ width: '100%', height: '100%' }}
           />
         </LikeC4ModelProvider>
+        {onComment && subject && (
+          <div className="absolute bottom-4 left-1/2 z-10 w-[min(560px,calc(100%-2rem))] -translate-x-1/2 rounded-md border border-github-border bg-github-bg-primary shadow-lg">
+            <CommentForm
+              key={JSON.stringify(subject)}
+              title={`Comment on ${describeSubject(subject)}${
+                subjectLine ? ` (line ${String(subjectLine)})` : ''
+              }`}
+              onSubmit={async (body) => {
+                await onComment(
+                  subjectLine ?? 1,
+                  subjectLine ? body : `On \`${describeSubject(subject)}\`:\n\n${body}`,
+                );
+                setSubject(null);
+              }}
+              onCancel={() => setSubject(null)}
+            />
+          </div>
+        )}
       </div>
     </div>
   );

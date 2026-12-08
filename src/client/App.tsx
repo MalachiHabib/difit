@@ -33,12 +33,12 @@ import {
 
 import { Checkbox } from './components/Checkbox';
 import { CommentsDropdown } from './components/CommentsDropdown';
+import { CommitPanel } from './components/CommitPanel';
 import { CommentsListModal } from './components/CommentsListModal';
 import { ConversationsPanel } from './components/ConversationsPanel';
 import { DiffQuickMenu } from './components/DiffQuickMenu';
 import { DiffViewer } from './components/DiffViewer';
 import { FileList } from './components/FileList';
-import { GitHubIcon } from './components/GitHubIcon';
 import { HelpModal } from './components/HelpModal';
 import { Logo } from './components/Logo';
 import { ReloadButton } from './components/ReloadButton';
@@ -536,6 +536,11 @@ function App() {
     return map;
   }, [navigableFiles]);
 
+  const widgetFilePaths = useMemo(
+    () => new Set((diffData?.widgets ?? []).flatMap((widget) => widget.file?.path ?? [])),
+    [diffData],
+  );
+
   const normalizedThreads = useMemo<CommentThread[]>(
     () =>
       threads.map((thread) => ({
@@ -549,14 +554,17 @@ function App() {
         createdAt: thread.createdAt,
         updatedAt: thread.updatedAt,
         codeContent: thread.codeSnapshot?.content,
-        // Plan and general threads have no file in the diff, so they never go out of date.
+        // Plan, general and diagram source threads have no file in the diff, so they never go out of date.
         isOutdated:
           !isPlanThreadPath(thread.filePath) &&
           thread.filePath !== GENERAL_THREAD_PATH &&
+          !widgetFilePaths.has(thread.filePath) &&
           isThreadOutdated(thread, fileLineIndexByPath.get(thread.filePath)),
         messages: thread.messages,
+        category: thread.category,
+        tags: thread.tags,
       })),
-    [threads, fileLineIndexByPath],
+    [threads, fileLineIndexByPath, widgetFilePaths],
   );
   // Conversations follow the diff's file order, then line, so the panel reads top to bottom like the page.
   const sortedConversationThreads = useMemo(() => {
@@ -1437,6 +1445,7 @@ function App() {
                   )}
                 </button>
               )}
+              {!isMobile && <CommitPanel />}
               {!isMobile && threads.length > 0 && (
                 <CommentsDropdown
                   commentsCount={threads.length}
@@ -1595,16 +1604,6 @@ function App() {
                     <Keyboard size={16} />
                     <span className="text-sm">Shortcuts</span>
                   </button>
-                  <a
-                    href="https://github.com/yoshiko-pg/difit"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="flex items-center gap-2 text-github-text-secondary hover:text-github-text-primary transition-colors"
-                    title="View on GitHub"
-                  >
-                    <span className="text-sm">Star on GitHub</span>
-                    <GitHubIcon style={{ height: '18px', width: '18px' }} />
-                  </a>
                 </div>
               )}
             </aside>

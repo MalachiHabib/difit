@@ -29,7 +29,9 @@ function normalizeWidget(value: unknown): ReviewWidget {
       ? likeC4IndexTitle(value.source)
       : type === 'html'
         ? htmlTitle(value.source)
-        : lifted.title;
+        : type === 'markdown'
+          ? markdownTitle(value.source)
+          : lifted.title;
   const title = isNonEmptyString(value.title) ? value.title.trim() : ownTitle;
 
   return { type, source: lifted.source, ...(title ? { title } : {}) };
@@ -45,11 +47,19 @@ function htmlTitle(source: string): string | undefined {
   return /<title[^>]*>([\s\S]*?)<\/title>/i.exec(source)?.[1]?.trim() || undefined;
 }
 
+/** Reads the text of a markdown page's first level one heading. If it has none, returns undefined. */
+function markdownTitle(source: string): string | undefined {
+  return /^#[ \t]+(.+?)[ \t#]*$/m.exec(source)?.[1]?.trim() || undefined;
+}
+
 /**
  * Moves a Mermaid front matter `title:` out of the diagram text, so the overview tab shows it once.
  * If there is no front matter title, returns the source unchanged.
  */
-function liftFrontMatterTitle(source: string): { title?: string; source: string } {
+function liftFrontMatterTitle(source: string): {
+  title?: string;
+  source: string;
+} {
   const frontMatter = /^---\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n|$)/.exec(source);
   if (!frontMatter?.[1]) return { source };
 
@@ -89,9 +99,10 @@ const RAW_WIDGET_TYPES: [RegExp, string, string][] = [
   [/\.(mmd|mermaid)$/i, 'mermaid', 'Mermaid'],
   [/\.(c4|likec4)$/i, 'likec4', 'LikeC4'],
   [/\.html?$/i, 'html', 'HTML'],
+  [/\.(md|markdown)$/i, 'markdown', 'Markdown'],
 ];
 
-/** Parses a widget file's content: raw Mermaid for `.mmd` or `.mermaid`, raw LikeC4 for `.c4` or `.likec4`, a plan page for `.html` or `.htm`, otherwise widget JSON. If the content is invalid, throws. */
+/** Parses a widget file's content: raw Mermaid for `.mmd` or `.mermaid`, raw LikeC4 for `.c4` or `.likec4`, a plan page for `.html` or `.htm`, a markdown page for `.md` or `.markdown`, otherwise widget JSON. If the content is invalid, throws. */
 export function parseWidgetFile(path: string, content: string): ReviewWidget[] {
   const raw = RAW_WIDGET_TYPES.find(([pattern]) => pattern.test(path));
   if (raw) {
@@ -99,7 +110,12 @@ export function parseWidgetFile(path: string, content: string): ReviewWidget[] {
     if (!content.trim()) {
       throw new Error(`${name} file is empty`);
     }
-    return [{ ...normalizeWidget({ type, source: content }), file: { path, content } }];
+    return [
+      {
+        ...normalizeWidget({ type, source: content }),
+        file: { path, content },
+      },
+    ];
   }
   return parseWidgetJson(content);
 }

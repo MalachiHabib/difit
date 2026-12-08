@@ -5,8 +5,20 @@ import { ReviewOverview, type WidgetComments } from './ReviewOverview';
 
 vi.mock('./MermaidWidget', () => ({ MermaidWidget: () => <div>rendered diagram</div> }));
 
-const saveElementAsPng = vi.hoisted(() => vi.fn(() => Promise.resolve()));
-vi.mock('./saveElementAsPng', () => ({ saveElementAsPng }));
+const diagramImage = vi.hoisted(() => {
+  const capture = { image: {}, background: '#fff' };
+  const framed = { toDataURL: () => 'data:image/png;base64,' };
+  return {
+    captureDiagram: vi.fn(() => Promise.resolve(capture)),
+    frameDiagram: vi.fn(() => framed),
+    downloadCanvas: vi.fn(),
+    framed,
+  };
+});
+vi.mock('./diagramImage', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./diagramImage')>()),
+  ...diagramImage,
+}));
 
 const widgets = [
   { type: 'nope', title: 'Context map', source: 'A -> B' },
@@ -134,7 +146,7 @@ describe('ReviewOverview', () => {
     );
   });
 
-  it('saves the shown diagram as a PNG named after it, and only in diagram view', () => {
+  it('previews the shown diagram framed on the chosen background, and saves it named after the diagram', async () => {
     render(
       <ReviewOverview
         widgets={[{ type: 'mermaid', title: 'Part 2 after', source: 'flowchart LR\n  A --> B\n' }]}
@@ -144,10 +156,16 @@ describe('ReviewOverview', () => {
     );
 
     fireEvent.click(screen.getByRole('button', { name: 'Save diagram as PNG' }));
-    expect(saveElementAsPng).toHaveBeenCalledWith(
+    expect(diagramImage.captureDiagram).toHaveBeenCalledWith(
       expect.objectContaining({ textContent: 'rendered diagram' }),
-      'Part 2 after',
     );
+    fireEvent.click(await screen.findByRole('radio', { name: 'Mint' }));
+    expect(diagramImage.frameDiagram).toHaveBeenLastCalledWith(
+      expect.anything(),
+      expect.objectContaining({ id: 'mint' }),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Download PNG' }));
+    expect(diagramImage.downloadCanvas).toHaveBeenCalledWith(diagramImage.framed, 'Part 2 after');
 
     fireEvent.click(screen.getByRole('button', { name: /Source/ }));
     expect(screen.queryByRole('button', { name: 'Save diagram as PNG' })).not.toBeInTheDocument();

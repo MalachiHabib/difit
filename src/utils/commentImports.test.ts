@@ -45,6 +45,44 @@ function createThread({
 }
 
 describe('commentImports', () => {
+  describe('category and tags', () => {
+    const tagged = {
+      type: 'thread' as const,
+      filePath: 'src/example.ts',
+      position: { side: 'new' as const, line: 10 },
+      body: 'Review comment',
+    };
+
+    it('reads a thread category and trimmed tags', () => {
+      const [imported] = parseCommentImportValue(
+        JSON.stringify({ ...tagged, category: 'problem', tags: [' simpler ', 'high'] }),
+      );
+
+      expect(imported).toMatchObject({ category: 'problem', tags: ['simpler', 'high'] });
+    });
+
+    it('rejects an unknown category and a blank tag', () => {
+      expect(() => parseCommentImportValue(JSON.stringify({ ...tagged, category: 'bad' }))).toThrow(
+        'Invalid comment import field: category',
+      );
+      expect(() =>
+        parseCommentImportValue(JSON.stringify({ ...tagged, tags: ['ok', ' '] })),
+      ).toThrow('Invalid comment import field: tags');
+    });
+
+    it('fills in the category and tags of a thread imported again', () => {
+      const existing = [createThread({ id: 'thread-1', body: 'Review comment' })];
+
+      const result = mergeCommentImports(existing, [
+        { ...tagged, author: 'User', category: 'good', tags: ['standard'] },
+      ]);
+
+      expect(result.threads).toHaveLength(1);
+      expect(result.threads[0]).toMatchObject({ category: 'good', tags: ['standard'] });
+      expect(existing[0]?.category).toBeUndefined();
+    });
+  });
+
   describe('parseCommentImportValue', () => {
     it('parses a single thread import', () => {
       const imports = parseCommentImportValue(

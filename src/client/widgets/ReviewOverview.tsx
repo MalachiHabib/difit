@@ -1,13 +1,4 @@
-import {
-  ChevronDown,
-  ChevronRight,
-  Code,
-  ImageDown,
-  Maximize2,
-  Shapes,
-  Workflow,
-  X,
-} from 'lucide-react';
+import { ChevronDown, ChevronRight, Code, Maximize2, Shapes, Workflow, X } from 'lucide-react';
 import { Fragment, useEffect, useRef, useState, type RefObject } from 'react';
 
 import type { CommentThread, DiffFile, DiffSide, LineNumber, ReviewWidget } from '../../types/diff';
@@ -17,7 +8,7 @@ import { CommentThreadCard } from '../components/CommentThreadCard';
 import type { AppearanceSettings } from '../components/SettingsModal';
 
 import { getWidgetComponent } from './registry';
-import { saveElementAsPng } from './saveElementAsPng';
+import { SaveImageButton } from './SaveImageButton';
 
 export const REVIEW_OVERVIEW_ID = 'review-overview';
 
@@ -102,7 +93,13 @@ export function ReviewOverview({ widgets, files, onOpenFile, comments }: ReviewO
         fullscreen={fullscreen}
       />
     ) : (
-      <WidgetBody widget={active} files={files} onOpenFile={openFile} fullscreen={fullscreen} />
+      <WidgetBody
+        widget={active}
+        files={files}
+        onOpenFile={openFile}
+        fullscreen={fullscreen}
+        comments={comments}
+      />
     );
 
   return (
@@ -183,40 +180,6 @@ export function ReviewOverview({ widgets, files, onOpenFile, comments }: ReviewO
         </div>
       )}
     </section>
-  );
-}
-
-/** Downloads the diagram in the target element as a PNG named after the diagram. */
-function SaveImageButton({
-  target,
-  fileName,
-}: {
-  target: RefObject<HTMLDivElement | null>;
-  fileName: string;
-}) {
-  const [saving, setSaving] = useState(false);
-
-  async function save() {
-    if (!target.current) return;
-    setSaving(true);
-    try {
-      await saveElementAsPng(target.current, fileName);
-    } finally {
-      setSaving(false);
-    }
-  }
-
-  return (
-    <button
-      type="button"
-      onClick={() => void save()}
-      disabled={saving}
-      title="Save as PNG"
-      aria-label="Save diagram as PNG"
-      className="rounded p-1 text-github-text-secondary hover:bg-github-bg-tertiary hover:text-github-text-primary disabled:opacity-50"
-    >
-      <ImageDown size={16} />
-    </button>
   );
 }
 
@@ -397,13 +360,16 @@ function WidgetBody({
   files,
   onOpenFile,
   fullscreen,
+  comments,
 }: {
   widget: ReviewWidget;
   files: DiffFile[];
   onOpenFile: (path: string) => void;
   fullscreen?: boolean;
+  comments?: WidgetComments;
 }) {
   const Widget = getWidgetComponent(widget.type);
+  const filePath = widget.file?.path;
 
   if (!Widget) {
     return (
@@ -417,6 +383,17 @@ function WidgetBody({
   }
 
   return (
-    <Widget source={widget.source} files={files} onOpenFile={onOpenFile} fullscreen={fullscreen} />
+    <Widget
+      source={widget.source}
+      files={files}
+      onOpenFile={onOpenFile}
+      fullscreen={fullscreen}
+      syntaxTheme={comments?.syntaxTheme}
+      onComment={
+        comments && filePath
+          ? (line, body) => comments.onAddComment(filePath, line, body, undefined, 'new')
+          : undefined
+      }
+    />
   );
 }

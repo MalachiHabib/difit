@@ -8,6 +8,7 @@ import { threadLocation, threadTurn } from '../utils/threadTurn';
 import { CommentBodyRenderer } from './CommentBodyRenderer';
 import { CommentForm } from './CommentForm';
 import type { AppearanceSettings } from './SettingsModal';
+import { ThreadLabels } from './ThreadLabels';
 
 interface ThreadMessageItemProps {
   message: DiffCommentMessage;
@@ -255,6 +256,7 @@ export function CommentThreadCard({
             />
             {turn === 'you' ? 'Your turn' : 'Waiting on agent'}
           </span>
+          <ThreadLabels thread={thread} />
           {thread.isOutdated && (
             <span
               className="inline-flex h-5 shrink-0 items-center rounded-full border border-github-text-muted px-2 text-[10px] font-medium text-github-text-muted"

@@ -9,8 +9,9 @@ import open from 'open';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
-import { type DiffMode } from '../types/watch.js';
+import { DiffMode } from '../types/watch.js';
 import { formatCommentsOutput } from '../utils/commentFormatting.js';
+import { type CommitRequest, formatCommitRequest } from '../utils/commitRequest.js';
 import {
   mergeCommentImports,
   mergeCommentThreads,
@@ -26,6 +27,7 @@ import {
 import { getFileExtension } from '../utils/fileUtils.js';
 
 import { FileWatcherService } from './file-watcher.js';
+import { WidgetFiles } from './widgetFiles.js';
 import { GitDiffParser } from './git-diff.js';
 import { parseUserSettingsPatch, readUserConfig, updateUserClientSettings } from './user-config.js';
 
@@ -62,6 +64,8 @@ interface ServerOptions {
   contextLines?: number;
   title?: string;
   widgets?: ReviewWidget[];
+  /** Widget files, read again on each diff load so edits show without a relaunch. */
+  widgetFiles?: string[];
 }
 
 const GENERATED_STATUS_CACHE_TTL_MS = 60_000;
@@ -138,6 +142,12 @@ export async function startServer(
       : undefined;
   const parser = new GitDiffParser(repositoryPath);
   const fileWatcher = new FileWatcherService();
+  const widgetFiles = new WidgetFiles(options.widgetFiles ?? []);
+
+  function currentWidgets(): ReviewWidget[] | undefined {
+    const widgets = [...(options.widgets ?? []), ...widgetFiles.read()];
+    return widgets.length > 0 ? widgets : undefined;
+  }
   const generatedStatusCache = new Map<
     string,
     { value: GeneratedStatusResponse; expiresAt: number }
@@ -371,7 +381,7 @@ export async function startServer(
       title: options.title,
       commentImports: shouldIncludeCommentImports ? initialCommentImports : undefined,
       commentImportId: shouldIncludeCommentImports ? commentImportId : undefined,
-      widgets: isLaunchSelection ? options.widgets : undefined,
+      widgets: isLaunchSelection ? currentWidgets() : undefined,
     });
   });
 
@@ -621,6 +631,8 @@ export async function startServer(
       updatedAt: thread.updatedAt,
       codeContent: thread.codeSnapshot?.content,
       messages: thread.messages,
+      category: thread.category,
+      tags: thread.tags,
     };
   }
 
@@ -674,6 +686,8 @@ export async function startServer(
             }
           : undefined,
       messages,
+      category: thread.category,
+      tags: thread.tags,
     };
   }
 
@@ -825,12 +839,11 @@ export async function startServer(
     const session = getOrCreateCommentSession(selection);
     res.type('text/plain');
 
-    if (session.threads.length > 0) {
-      const output = formatCommentsOutput(session.threads.map(toCommentThread));
-      res.send(output);
-    } else {
-      res.send('');
-    }
+    const comments =
+      session.threads.length > 0 ? formatCommentsOutput(session.threads.map(toCommentThread)) : '';
+    const commit =
+      commitRequest?.send === reviewSubmissions ? formatCommitRequest(commitRequest) : '';
+    res.send([comments, commit].filter(Boolean).join('\n\n'));
   });
 
   // Counts how many times the reviewer pressed "Send to agent", so an agent can wait for the next one,
@@ -851,6 +864,59 @@ export async function startServer(
   app.post('/api/review-submissions/idle', (_req, res) => {
     agentWorking = false;
     res.json({ count: reviewSubmissions, working: agentWorking });
+  });
+
+  // The reviewer's request to commit and push. Asking and approving count as sends, so the agent
+  // waiting on the review wakes for them.
+  let commitRequest: CommitRequest | null = null;
+
+  const readText = (body: unknown, key: string): string | null => {
+    const value: unknown =
+      body && typeof body === 'object' ? (body as Record<string, unknown>)[key] : null;
+    return typeof value === 'string' ? value.trim() : null;
+  };
+
+  app.get('/api/commit', (_req, res) => {
+    res.json({ request: commitRequest });
+  });
+
+  app.post('/api/commit/request', (req, res) => {
+    const notes = readText(req.body, 'notes') ?? '';
+    const lastMessage = commitRequest?.status === 'proposed' ? commitRequest.message : '';
+    reviewSubmissions += 1;
+    agentWorking = true;
+    commitRequest = { status: 'requested', notes, message: lastMessage, send: reviewSubmissions };
+    res.json({ request: commitRequest });
+  });
+
+  app.post('/api/commit/proposal', (req, res) => {
+    const message = readText(req.body, 'message');
+    if (!message) {
+      res.status(400).json({ error: 'A commit message is required' });
+      return;
+    }
+    if (commitRequest?.status !== 'requested') {
+      res.status(409).json({ error: 'The reviewer has not asked for a commit' });
+      return;
+    }
+    commitRequest = { ...commitRequest, status: 'proposed', message };
+    res.json({ request: commitRequest });
+  });
+
+  app.post('/api/commit/approve', (req, res) => {
+    const message = readText(req.body, 'message');
+    if (!message) {
+      res.status(400).json({ error: 'A commit message is required' });
+      return;
+    }
+    if (commitRequest?.status !== 'proposed') {
+      res.status(409).json({ error: 'There is no proposal to approve' });
+      return;
+    }
+    reviewSubmissions += 1;
+    agentWorking = true;
+    commitRequest = { ...commitRequest, status: 'approved', message, send: reviewSubmissions };
+    res.json({ request: commitRequest });
   });
 
   app.get('/api/user-settings', async (_req, res) => {
@@ -1037,6 +1103,7 @@ export async function startServer(
 
           // Stop file watcher
           await fileWatcher.stop();
+          stopWatchingWidgets();
 
           outputFinalComments();
           process.exit(0);
@@ -1085,6 +1152,16 @@ export async function startServer(
     console.warn(`   Binding to: ${options.host}:${port}`);
     console.warn('   Make sure this is intended and your network is secure.\n');
   }
+
+  const stopWatchingWidgets = widgetFiles.watch(() => {
+    fileWatcher.broadcast({
+      type: 'reload',
+      diffMode: options.diffMode ?? DiffMode.SPECIFIC,
+      changeType: 'file',
+      timestamp: new Date().toISOString(),
+      message: 'A widget file changed',
+    });
+  });
 
   // Start file watcher
   if (options.diffMode) {

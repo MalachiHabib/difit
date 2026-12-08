@@ -21,8 +21,10 @@ import {
   readStdin,
 } from './utils.js';
 import { createCommentCommand } from './comment.js';
+import { createCommitCommand } from './commit.js';
 import { getPrPatch, getPrCommentImports } from './github.js';
-import { createWidgetCommand, loadWidgetFiles } from './widget.js';
+import { loadWidgetFiles } from '../server/widgetFiles.js';
+import { createWidgetCommand } from './widget.js';
 import {
   BACKGROUND_CHILD_ENV,
   emitBackgroundHandshake,
@@ -105,6 +107,7 @@ program
   .version(pkg.version, '-v, --version', 'output the version number')
   .enablePositionalOptions()
   .addCommand(createCommentCommand())
+  .addCommand(createCommitCommand())
   .addCommand(createWidgetCommand())
   .argument(
     '[commit-ish]',
@@ -132,7 +135,7 @@ program
   )
   .option(
     '--widget-file <path>',
-    'attach diagrams from a file (repeatable, raw Mermaid .mmd/.mermaid, raw LikeC4 .c4/.likec4, a plan page .html, or widget JSON)',
+    'attach diagrams from a file (repeatable, raw Mermaid .mmd/.mermaid, raw LikeC4 .c4/.likec4, a plan page .html, a markdown page .md, or widget JSON)',
     (value: string, previous: string[]) => [...previous, value],
     [],
   )
@@ -181,7 +184,9 @@ program
       }
 
       try {
-        widgets = [...parseWidgetOptions(options.widget), ...loadWidgetFiles(options.widgetFile)];
+        widgets = parseWidgetOptions(options.widget);
+        // Read now so a bad file fails the launch; the server reads them again on each load.
+        loadWidgetFiles(options.widgetFile);
       } catch (error) {
         console.error(
           `Error: ${error instanceof Error ? error.message : 'Invalid --widget value'}`,
@@ -266,6 +271,8 @@ program
           title: options.title,
           ...(commentImports.length > 0 ? { commentImports } : {}),
           ...(widgets.length > 0 ? { widgets } : {}),
+          ...(options.widgetFile.length > 0 ? { widgetFiles: options.widgetFile } : {}),
+          ...(options.widgetFile.length > 0 ? { widgetFiles: options.widgetFile } : {}),
         });
 
         if (backgroundMode) {
@@ -331,6 +338,7 @@ program
         title: options.title,
         ...(commentImports.length > 0 ? { commentImports } : {}),
         ...(widgets.length > 0 ? { widgets } : {}),
+        ...(options.widgetFile.length > 0 ? { widgetFiles: options.widgetFile } : {}),
       });
 
       if (backgroundMode) {

@@ -65,6 +65,8 @@ function normalizeThread(thread: DiffCommentThread): CommentThread {
     updatedAt: thread.updatedAt,
     codeContent: thread.codeSnapshot?.content,
     messages: thread.messages,
+    category: thread.category,
+    tags: thread.tags,
   };
 }
 

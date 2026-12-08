@@ -501,6 +501,29 @@ describe('Server Integration Tests', () => {
       expect(other.widgets).toBeUndefined();
     });
 
+    it('GET /api/diff reads widget files again on each load', async () => {
+      const dir = await fs.mkdtemp(join(tmpdir(), 'difit-widgets-'));
+      const path = join(dir, 'flow.mmd');
+      await fs.writeFile(path, 'graph LR; A-->B');
+      const result = await startServer({
+        selection: { targetCommitish: 'HEAD', baseCommitish: 'HEAD^' },
+        preferredPort: 9100,
+        widgetFiles: [path],
+      });
+      servers.push(result.server);
+      const widgetSource = async () =>
+        ((await (await fetch(`http://localhost:${result.port}/api/diff`)).json()) as any).widgets[0]
+          .source;
+
+      expect(await widgetSource()).toContain('A-->B');
+
+      await fs.writeFile(path, 'graph LR; A-->C');
+      expect(await widgetSource()).toContain('A-->C');
+
+      await fs.rm(path);
+      expect(await widgetSource()).toContain('A-->C');
+    });
+
     it('GET /api/diff returns a JSON 500 on parse failure and does not poison subsequent requests', async () => {
       const parser = parserInstances.at(-1);
       parser?.parseDiff.mockClear();

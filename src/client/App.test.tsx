@@ -738,7 +738,9 @@ describe('App Component - Diff Mode Persistence', () => {
 
     await waitFor(() => {
       // 4 calls: initial /api/diff, /api/revisions, initial /api/comments sync, and refresh /api/diff
-      const calls = mockGlobalFetch.mock.calls.filter(([url]) => url !== '/api/review-submissions');
+      const calls = mockGlobalFetch.mock.calls.filter(
+        ([url]) => url !== '/api/review-submissions' && url !== '/api/commit',
+      );
       expect(calls).toHaveLength(4);
     });
 

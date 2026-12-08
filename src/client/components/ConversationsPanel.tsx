@@ -1,12 +1,13 @@
 import { MessagesSquare, X } from 'lucide-react';
 import { useState, type MouseEvent as ReactMouseEvent } from 'react';
 
-import type { CommentThread } from '../../types/diff';
+import type { CommentCategory, CommentThread } from '../../types/diff';
 import { GENERAL_THREAD_PATH } from '../../utils/commentFormatting';
 import { threadLocation, threadTurn, type ThreadTurn } from '../utils/threadTurn';
 import type { WidgetComments } from '../widgets/ReviewOverview';
 
 import { CommentThreadCard } from './CommentThreadCard';
+import { CATEGORY_LABELS, CATEGORY_STYLES, ThreadLabels } from './ThreadLabels';
 
 interface ConversationsPanelProps {
   threads: CommentThread[];
@@ -34,6 +35,21 @@ const GROUPS: { turn: ThreadTurn; label: string; empty: string }[] = [
   { turn: 'agent', label: 'Waiting on agent', empty: 'Nothing waiting on the agent.' },
 ];
 
+interface ThreadFilter {
+  category?: CommentCategory;
+  tag?: string;
+}
+
+const CATEGORY_ORDER: CommentCategory[] = ['problem', 'good', 'general'];
+
+/** Whether a thread has the chosen category and tag. If none is chosen, returns true. */
+function matchesFilter(thread: CommentThread, filter: ThreadFilter): boolean {
+  return (
+    (!filter.category || thread.category === filter.category) &&
+    (!filter.tag || (thread.tags ?? []).includes(filter.tag))
+  );
+}
+
 /** The first line of a message, without markdown emphasis, for a one-line preview. */
 function firstLine(body: string): string {
   return (body.split('\n').find((line) => line.trim()) ?? '').replace(/[*_`]/g, '').trim();
@@ -50,6 +66,8 @@ export function ConversationsPanel({
   comments,
 }: ConversationsPanelProps) {
   const [width, setWidth] = useState(storedWidth);
+  const [filter, setFilter] = useState<ThreadFilter>({});
+  const shown = threads.filter((thread) => matchesFilter(thread, filter));
 
   // Dragging the left edge widens the panel as the pointer moves left.
   const startResize = (event: ReactMouseEvent) => {
@@ -88,7 +106,13 @@ export function ConversationsPanel({
         <header className="flex h-9 items-center gap-2 border-b border-github-border px-4 text-sm font-semibold text-github-text-primary">
           <MessagesSquare size={16} className="text-github-accent" />
           Conversations
-          <span className="font-normal text-github-text-muted">({threads.length})</span>
+          <span className="font-normal text-github-text-muted">
+            (
+            {shown.length === threads.length
+              ? threads.length
+              : `${shown.length} of ${threads.length}`}
+            )
+          </span>
           <button
             type="button"
             onClick={onClose}
@@ -99,15 +123,16 @@ export function ConversationsPanel({
             <X size={14} />
           </button>
         </header>
+        <FilterBar threads={threads} filter={filter} onChange={setFilter} />
         <div className="flex-1 overflow-y-auto">
           {comments && (
             <GeneralComments
-              threads={threads.filter((thread) => thread.file === GENERAL_THREAD_PATH)}
+              threads={shown.filter((thread) => thread.file === GENERAL_THREAD_PATH)}
               comments={comments}
             />
           )}
           {GROUPS.map(({ turn, label, empty }) => {
-            const group = threads.filter((thread) => threadTurn(thread) === turn);
+            const group = shown.filter((thread) => threadTurn(thread) === turn);
             return (
               <section key={turn} aria-label={label}>
                 <h3 className="sticky top-0 flex items-center gap-2 border-b border-github-border bg-github-bg-secondary px-4 py-2 text-xs font-semibold uppercase tracking-wide text-github-text-secondary">
@@ -130,6 +155,73 @@ export function ConversationsPanel({
         </div>
       </aside>
     </>
+  );
+}
+
+/**
+ * Shows a chip for each category and tag the threads carry, with a count, to narrow the list to one
+ * category and one tag. If no thread has a category or tag, shows nothing.
+ */
+function FilterBar({
+  threads,
+  filter,
+  onChange,
+}: {
+  threads: CommentThread[];
+  filter: ThreadFilter;
+  onChange: (filter: ThreadFilter) => void;
+}) {
+  const categories = CATEGORY_ORDER.map((category) => ({
+    category,
+    count: threads.filter((thread) => thread.category === category).length,
+  })).filter(({ count }) => count > 0);
+  const tags = [...new Set(threads.flatMap((thread) => thread.tags ?? []))].sort().map((tag) => ({
+    tag,
+    count: threads.filter((thread) => thread.tags?.includes(tag)).length,
+  }));
+
+  if (categories.length === 0 && tags.length === 0) return null;
+
+  const chip = 'inline-flex h-6 items-center gap-1 rounded-full px-2 text-xs font-medium';
+  const off = 'border border-github-border text-github-text-secondary hover:bg-github-bg-tertiary';
+
+  return (
+    <div
+      role="group"
+      aria-label="Filter conversations"
+      className="flex flex-wrap gap-1.5 border-b border-github-border px-4 py-2"
+    >
+      {categories.map(({ category, count }) => {
+        const pressed = filter.category === category;
+        return (
+          <button
+            key={category}
+            type="button"
+            aria-pressed={pressed}
+            onClick={() => onChange({ ...filter, category: pressed ? undefined : category })}
+            className={`${chip} ${pressed ? CATEGORY_STYLES[category] : off}`}
+          >
+            {CATEGORY_LABELS[category]}
+            <span className="font-normal opacity-75">{count}</span>
+          </button>
+        );
+      })}
+      {tags.map(({ tag, count }) => {
+        const pressed = filter.tag === tag;
+        return (
+          <button
+            key={tag}
+            type="button"
+            aria-pressed={pressed}
+            onClick={() => onChange({ ...filter, tag: pressed ? undefined : tag })}
+            className={`${chip} ${pressed ? 'bg-github-text-primary text-github-bg-primary' : off}`}
+          >
+            {tag}
+            <span className="font-normal opacity-75">{count}</span>
+          </button>
+        );
+      })}
+    </div>
   );
 }
 
@@ -213,7 +305,12 @@ function ConversationRow({
           </span>
         )}
       </div>
-      <div className="mt-1 truncate text-sm text-github-text-primary">{firstLine(root.body)}</div>
+      <div className="mt-1 flex min-w-0 items-center gap-2">
+        <ThreadLabels thread={thread} />
+        <span className="min-w-0 truncate text-sm text-github-text-primary">
+          {firstLine(root.body)}
+        </span>
+      </div>
       {last !== root && (
         <div className="mt-1 line-clamp-2 text-xs text-github-text-secondary">
           <span className="font-medium text-github-text-primary">{last.author || 'Agent'}:</span>{' '}

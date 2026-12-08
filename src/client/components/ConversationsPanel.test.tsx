@@ -21,6 +21,78 @@ const thread = (id: string, authors: (string | undefined)[]): CommentThread => (
 });
 
 describe('ConversationsPanel', () => {
+  it('narrows the list to one category and one tag, and clears a filter on a second click', () => {
+    render(
+      <ConversationsPanel
+        threads={[
+          { ...thread('simpler', ['Claude']), category: 'problem', tags: ['simpler', 'high'] },
+          { ...thread('standard', ['Claude']), category: 'problem', tags: ['standard'] },
+          { ...thread('strength', ['Claude']), category: 'good' },
+        ]}
+        onSelect={() => {}}
+        onClose={() => {}}
+      />,
+    );
+    const filters = within(screen.getByRole('group', { name: 'Filter conversations' }));
+    const yours = within(screen.getByRole('region', { name: 'Your turn' }));
+
+    fireEvent.click(filters.getByRole('button', { name: /Problem/ }));
+    expect(yours.queryByText('src/strength.ts:3')).not.toBeInTheDocument();
+    expect(yours.getByText('src/standard.ts:3')).toBeInTheDocument();
+
+    fireEvent.click(filters.getByRole('button', { name: /simpler/ }));
+    expect(yours.queryByText('src/standard.ts:3')).not.toBeInTheDocument();
+    expect(yours.getByText('src/simpler.ts:3')).toBeInTheDocument();
+
+    fireEvent.click(filters.getByRole('button', { name: /Problem/ }));
+    fireEvent.click(filters.getByRole('button', { name: /simpler/ }));
+    expect(yours.getByText('src/strength.ts:3')).toBeInTheDocument();
+  });
+
+  it('filters the General box and shows how many threads the filter leaves', () => {
+    render(
+      <ConversationsPanel
+        threads={[
+          { ...thread('question', ['Claude']), file: 'general', line: 1, tags: ['question'] },
+          { ...thread('risk', ['Claude']), file: 'general', line: 1, tags: ['risk'] },
+        ]}
+        onSelect={() => {}}
+        onClose={() => {}}
+        comments={{
+          threadsByFile: new Map(),
+          onAddComment: vi.fn(),
+          onRemoveThread: vi.fn(),
+          onReplyToThread: vi.fn(),
+          onRemoveMessage: vi.fn(),
+          onUpdateMessage: vi.fn(),
+        }}
+      />,
+    );
+    const general = within(screen.getByRole('region', { name: 'General' }));
+
+    fireEvent.click(
+      within(screen.getByRole('group', { name: 'Filter conversations' })).getByRole('button', {
+        name: /risk/,
+      }),
+    );
+
+    expect(general.getByText('risk message 0')).toBeInTheDocument();
+    expect(general.queryByText('question message 0')).not.toBeInTheDocument();
+    expect(screen.getByText('(1 of 2)')).toBeInTheDocument();
+  });
+
+  it('shows no filters when no thread has a category or tag', () => {
+    render(
+      <ConversationsPanel
+        threads={[thread('plain', ['Claude'])]}
+        onSelect={() => {}}
+        onClose={() => {}}
+      />,
+    );
+
+    expect(screen.queryByRole('group', { name: 'Filter conversations' })).not.toBeInTheDocument();
+  });
+
   it('splits threads by whose turn it is and jumps to one on click', () => {
     const onSelect = vi.fn();
     const answered = thread('answered', ['Claude', 'User']);

@@ -1,28 +1,7 @@
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
-
 import { Command } from 'commander';
 
+import { loadWidgetFiles } from '../server/widgetFiles.js';
 import type { ReviewWidget } from '../types/diff.js';
-import { parseWidgetFile } from '../utils/widgets.js';
-
-/** Reads widgets from `.mmd`, `.mermaid`, `.c4`, `.likec4`, `.html` or JSON files. If a file is missing or invalid, throws an error naming it. */
-export function loadWidgetFiles(paths: string[]): ReviewWidget[] {
-  return paths.flatMap((path) => {
-    try {
-      // An absolute path, so a comment on the diagram names a file the agent can open.
-      return parseWidgetFile(resolve(path), readFileSync(path, 'utf8'));
-    } catch (error) {
-      const reason =
-        error instanceof Error && 'code' in error && error.code === 'ENOENT'
-          ? 'file not found'
-          : error instanceof Error
-            ? error.message
-            : 'unreadable';
-      throw new Error(`${path}: ${reason}`);
-    }
-  });
-}
 
 type MermaidParser = (source: string) => Promise<unknown>;
 
@@ -99,7 +78,7 @@ export function createWidgetCommand(): Command {
   widget
     .command('check')
     .description(
-      'Check widget files (.mmd, .mermaid, .c4, .likec4, .html or JSON) load and their Mermaid and LikeC4 diagrams parse',
+      'Check widget files (.mmd, .mermaid, .c4, .likec4, .html, .md or JSON) load and their Mermaid and LikeC4 diagrams parse',
     )
     .argument('<files...>', 'widget files to check')
     .action(async (files: string[]) => {

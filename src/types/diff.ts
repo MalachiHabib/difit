@@ -134,7 +134,13 @@ export interface DiffCommentThread {
   codeSnapshot?: DiffCommentCodeSnapshot;
 
   messages: DiffCommentMessage[];
+
+  category?: CommentCategory;
+  tags?: string[];
 }
+
+/** What a thread is about: something done well, a problem, or a general note. */
+export type CommentCategory = 'good' | 'problem' | 'general';
 
 interface CommentImportBase {
   id?: string;
@@ -149,6 +155,8 @@ interface CommentImportBase {
 
 export interface ThreadCommentImport extends CommentImportBase {
   type: 'thread';
+  category?: CommentCategory;
+  tags?: string[];
 }
 
 export interface ReplyCommentImport extends CommentImportBase {
@@ -212,6 +220,8 @@ export interface CommentThread {
   codeContent?: string;
   isOutdated?: boolean;
   messages: DiffCommentMessage[];
+  category?: CommentCategory;
+  tags?: string[];
 }
 
 // Revision selector types
