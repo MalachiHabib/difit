@@ -82,16 +82,17 @@ const HUB_PAGE = `<!doctype html>
   #toggle { border: 1px solid var(--border); border-radius: 6px; background: transparent; color: var(--muted); font: inherit; width: 28px; height: 28px; cursor: pointer; }
   #toggle:hover { color: var(--text); }
   .mini { display: none; }
-  .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--border); }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--border); }
   .dot.working { background: var(--hue); }
   .dot.listening { background: #3fb950; }
   .dot.away { background: #d29922; }
   .dot.down { background: #f85149; }
-  .mini .you { font-size: 11px; font-weight: 600; color: #d29922; }
-  body.collapsed aside { width: 56px; }
-  body.collapsed aside header { padding: 10px 0; justify-content: center; }
+  .mini .you { font-size: 10px; font-weight: 600; color: #d29922; }
+  body.collapsed aside { width: 32px; }
+  body.collapsed aside header { padding: 8px 0; justify-content: center; }
+  body.collapsed #toggle { width: 22px; height: 22px; padding: 0; font-size: 12px; }
   body.collapsed .name, body.collapsed #count, body.collapsed .branch, body.collapsed .title, body.collapsed .desc, body.collapsed .badges, body.collapsed .meta { display: none; }
-  body.collapsed .card { padding: 12px 0; }
+  body.collapsed .card { padding: 10px 0; border-left-width: 4px; }
   body.collapsed .mini { display: flex; flex-direction: column; align-items: center; gap: 4px; }
   #list { overflow-y: auto; flex: 1; }
   .card { display: block; width: 100%; text-align: left; border: 0; border-bottom: 1px solid var(--border); border-left: 6px solid var(--hue); padding: 10px 12px; background: transparent; color: inherit; font: inherit; cursor: pointer; }
@@ -166,10 +167,16 @@ const HUB_PAGE = `<!doctype html>
   }
 
   // Every review loads up front, so its comments reach its server and switching is instant.
-  function ensureFrame(url) {
-    if (frameByUrl.has(url)) return;
+  // A review restarted on the same port gets a fresh frame, so the old page can't write its
+  // threads into the new run.
+  function ensureFrame(url, pid) {
+    const existing = frameByUrl.get(url);
+    if (existing && (pid === undefined || existing.dataset.pid === String(pid))) return;
+    existing?.remove();
     const frame = document.createElement('iframe');
     frame.src = url;
+    if (pid !== undefined) frame.dataset.pid = String(pid);
+    if (url === selected) frame.classList.add('shown');
     frames.appendChild(frame);
     frameByUrl.set(url, frame);
   }
@@ -233,7 +240,7 @@ const HUB_PAGE = `<!doctype html>
     count.textContent = sessions.length ? sessions.length + ' running' : '';
     empty.style.display = sessions.length ? 'none' : 'block';
     const urls = new Set(sessions.map((session) => session.url));
-    for (const url of urls) ensureFrame(url);
+    for (const session of sessions) ensureFrame(session.url, session.pid);
     for (const [url, frame] of frameByUrl) {
       if (!urls.has(url)) {
         frame.remove();
