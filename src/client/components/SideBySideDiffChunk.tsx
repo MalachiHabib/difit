@@ -851,6 +851,7 @@ export function SideBySideDiffChunk({
                               selectedCode={getSelectedCodeContent()}
                               syntaxTheme={syntaxTheme}
                               filename={filename}
+                              showAsks
                             />
                           </div>
                         </div>

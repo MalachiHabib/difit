@@ -24,6 +24,7 @@ import {
 import { DEFAULT_DIFF_VIEW_MODE, normalizeDiffViewMode } from '../utils/diffMode';
 import { GENERAL_THREAD_PATH, isPlanThreadPath } from '../utils/commentFormatting';
 import { mergeCommentThreads } from '../utils/commentImports';
+import { getReviewAskTag } from '../utils/reviewAsks';
 import {
   createDiffSelection,
   diffSelectionsEqual,
@@ -41,12 +42,14 @@ import { DiffViewer } from './components/DiffViewer';
 import { FileList } from './components/FileList';
 import { HelpModal } from './components/HelpModal';
 import { Logo } from './components/Logo';
+import { NoiseFilterButton } from './components/NoiseFilterButton';
 import { ReloadButton } from './components/ReloadButton';
 import { RevisionDetailModal } from './components/RevisionDetailModal';
 import { SettingsModal } from './components/SettingsModal';
 import { SparkleAnimation } from './components/SparkleAnimation';
 import { WordHighlightProvider } from './contexts/WordHighlightContext';
 import { useAppearanceSettings } from './hooks/useAppearanceSettings';
+import { useNoiseFilter } from './hooks/useNoiseFilter';
 import { useDiffComments } from './hooks/useDiffComments';
 import { useExpandedLines, type MergedChunk } from './hooks/useExpandedLines';
 import { useFileWatch } from './hooks/useFileWatch';
@@ -143,7 +146,9 @@ const getStoredSidebarOpen = (): boolean | null => {
 const getInitialFileTreeOpen = () => getStoredSidebarOpen() ?? true;
 
 function App() {
-  const [diffData, setDiffData] = useState<DiffResponse | null>(null);
+  const [rawDiffData, setDiffData] = useState<DiffResponse | null>(null);
+  const noise = useNoiseFilter(rawDiffData);
+  const diffData = noise.diff;
   const [diffDataVersion, setDiffDataVersion] = useState(0);
   const [diffMode, setDiffMode] = useState<DiffViewMode>(getInitialDiffViewMode);
   const [ignoreWhitespace, setIgnoreWhitespace] = useState(true);
@@ -1116,9 +1121,11 @@ function App() {
       codeContent?: string,
       side?: DiffSide,
     ): Promise<void> => {
+      const askTag = getReviewAskTag(body);
       addThread({
         filePath: file,
         body,
+        ...(askTag ? { tags: [askTag] } : {}),
         side: side || 'new',
         line: typeof line === 'number' ? line : { start: line[0], end: line[1] },
         codeSnapshot:
@@ -1402,6 +1409,7 @@ function App() {
                 label="Ignore Whitespace"
                 title={ignoreWhitespace ? 'Show whitespace changes' : 'Ignore whitespace changes'}
               />
+              <NoiseFilterButton noise={noise} />
               {/* File Watch Reload Button */}
               <ReloadButton
                 shouldReload={shouldReload}

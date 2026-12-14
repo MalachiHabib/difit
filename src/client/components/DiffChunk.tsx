@@ -557,6 +557,7 @@ export const DiffChunk = memo(function DiffChunk({
                               selectedCode={getSelectedCodeContent()}
                               syntaxTheme={syntaxTheme}
                               filename={filename}
+                              showAsks
                             />
                           </div>
                         </div>

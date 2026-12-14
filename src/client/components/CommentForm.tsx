@@ -1,5 +1,7 @@
 import React, { useRef, useState } from 'react';
 
+import { applyReviewAsk, REVIEW_ASKS, type ReviewAsk } from '../../utils/reviewAsks';
+
 import { CommentBodyRenderer, hasSuggestionInBody } from './CommentBodyRenderer';
 import type { AppearanceSettings } from './SettingsModal';
 import { SuggestionTemplateButton } from './SuggestionTemplateButton';
@@ -15,6 +17,8 @@ interface CommentFormProps {
   title?: string;
   submitLabel?: string;
   placeholder?: string;
+  /** Shows the What if, Diagram and Articles buttons, which start the comment with that ask. */
+  showAsks?: boolean;
 }
 
 type CommentFormMode = 'edit' | 'preview';
@@ -30,6 +34,7 @@ export function CommentForm({
   title = 'Add a comment',
   submitLabel = 'Submit',
   placeholder = 'Leave a comment...',
+  showAsks = false,
 }: CommentFormProps) {
   const [body, setBody] = useState(initialValue);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -53,6 +58,15 @@ export function CommentForm({
     } finally {
       setIsSubmitting(false);
     }
+  };
+
+  const handleAsk = (ask: ReviewAsk) => {
+    const next = applyReviewAsk(body, ask);
+    setBody(next);
+    requestAnimationFrame(() => {
+      textareaRef.current?.focus();
+      textareaRef.current?.setSelectionRange(next.length, next.length);
+    });
   };
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
@@ -104,12 +118,26 @@ export function CommentForm({
             </button>
           </div>
         ) : (
-          <SuggestionTemplateButton
-            selectedCode={selectedCode}
-            value={body}
-            onChange={setBody}
-            textareaRef={textareaRef}
-          />
+          <div className="flex items-center gap-1">
+            {showAsks &&
+              REVIEW_ASKS.map((ask) => (
+                <button
+                  key={ask.tag}
+                  type="button"
+                  onClick={() => handleAsk(ask)}
+                  className="text-xs px-2.5 py-1.5 bg-github-bg-tertiary text-github-text-primary border border-github-border rounded hover:opacity-80 transition-all"
+                  title={`Start with "${ask.prefix.trim()}"`}
+                >
+                  {ask.label}
+                </button>
+              ))}
+            <SuggestionTemplateButton
+              selectedCode={selectedCode}
+              value={body}
+              onChange={setBody}
+              textareaRef={textareaRef}
+            />
+          </div>
         )}
       </div>
 

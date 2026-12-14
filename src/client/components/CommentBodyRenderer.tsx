@@ -8,10 +8,14 @@ import { hasSuggestionBlock, parseSuggestionBlocks } from '../../utils/suggestio
 import { extractMarkdownText, isElementWithCodeProps, isSafeUrl } from '../utils/markdownUtils';
 
 import { DiffCodeLine } from './DiffCodeLine';
+import { MermaidDiagram } from './MermaidDiagram';
 import { PrismSyntaxHighlighter } from './PrismSyntaxHighlighter';
 import type { AppearanceSettings } from './SettingsModal';
 
 const COMMENT_REMARK_PLUGINS = [remarkGfm, remarkBreaks];
+
+const MERMAID_FRAME_CLASSES =
+  'my-2 overflow-x-auto rounded-md border border-github-border bg-github-bg-secondary p-3';
 
 const transformCommentUrl = (url: string) => (isSafeUrl(url) ? url : '');
 
@@ -166,6 +170,10 @@ const getCommentMarkdownComponents = (syntaxTheme?: AppearanceSettings['syntaxTh
 
     if (language === 'diff' && normalizedCodeText) {
       return <CommentDiffCodeBlock code={normalizedCodeText} />;
+    }
+
+    if (language === 'mermaid' && normalizedCodeText) {
+      return <MermaidDiagram chart={normalizedCodeText} className={MERMAID_FRAME_CLASSES} />;
     }
 
     if (!codeText.trim()) {
