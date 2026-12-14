@@ -76,9 +76,23 @@ const HUB_PAGE = `<!doctype html>
   @media (prefers-color-scheme: dark) { :root { --bg: #0d1117; --panel: #161b22; --border: #30363d; --text: #e6edf3; --muted: #8b949e; --accent: #4493f8; } }
   * { box-sizing: border-box; }
   body { margin: 0; height: 100vh; display: flex; font: 14px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background: var(--bg); color: var(--text); }
-  aside { width: 320px; flex-shrink: 0; display: flex; flex-direction: column; border-right: 1px solid var(--border); background: var(--panel); }
-  aside header { padding: 14px 16px; font-weight: 600; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; }
-  aside header span { color: var(--muted); font-weight: 400; }
+  aside { width: 320px; flex-shrink: 0; display: flex; flex-direction: column; border-right: 1px solid var(--border); background: var(--panel); transition: width 0.15s; }
+  aside header { padding: 10px 8px 10px 16px; font-weight: 600; border-bottom: 1px solid var(--border); display: flex; align-items: center; gap: 8px; }
+  #count { color: var(--muted); font-weight: 400; margin-left: auto; }
+  #toggle { border: 1px solid var(--border); border-radius: 6px; background: transparent; color: var(--muted); font: inherit; width: 28px; height: 28px; cursor: pointer; }
+  #toggle:hover { color: var(--text); }
+  .mini { display: none; }
+  .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--border); }
+  .dot.working { background: var(--hue); }
+  .dot.listening { background: #3fb950; }
+  .dot.away { background: #d29922; }
+  .dot.down { background: #f85149; }
+  .mini .you { font-size: 11px; font-weight: 600; color: #d29922; }
+  body.collapsed aside { width: 56px; }
+  body.collapsed aside header { padding: 10px 0; justify-content: center; }
+  body.collapsed .name, body.collapsed #count, body.collapsed .branch, body.collapsed .title, body.collapsed .desc, body.collapsed .badges, body.collapsed .meta { display: none; }
+  body.collapsed .card { padding: 12px 0; }
+  body.collapsed .mini { display: flex; flex-direction: column; align-items: center; gap: 4px; }
   #list { overflow-y: auto; flex: 1; }
   .card { display: block; width: 100%; text-align: left; border: 0; border-bottom: 1px solid var(--border); border-left: 6px solid var(--hue); padding: 10px 12px; background: transparent; color: inherit; font: inherit; cursor: pointer; }
   .card:hover { background: color-mix(in srgb, var(--hue) 8%, transparent); }
@@ -107,7 +121,7 @@ const HUB_PAGE = `<!doctype html>
 </head>
 <body>
 <aside>
-  <header>difit hub <span id="count"></span></header>
+  <header><span class="name">difit hub</span><span id="count"></span><button id="toggle"></button></header>
   <div id="list"></div>
 </aside>
 <main id="frames"><div class="empty" id="empty">No reviews running. Each <code>difit</code> review you start shows up here.</div></main>
@@ -118,6 +132,17 @@ const HUB_PAGE = `<!doctype html>
   const count = document.getElementById('count');
   const frameByUrl = new Map();
   let selected = decodeURIComponent(location.hash.slice(1)) || null;
+
+  // The sidebar collapses to a rail of colours and status dots, and remembers that.
+  const toggle = document.getElementById('toggle');
+  function setCollapsed(collapsed) {
+    document.body.classList.toggle('collapsed', collapsed);
+    toggle.textContent = collapsed ? '»' : '«';
+    toggle.title = collapsed ? 'Expand the list' : 'Collapse the list';
+    localStorage.setItem('difit-hub-collapsed', collapsed ? '1' : '');
+  }
+  setCollapsed(localStorage.getItem('difit-hub-collapsed') === '1');
+  toggle.addEventListener('click', () => setCollapsed(!document.body.classList.contains('collapsed')));
 
   // The same colour as the review's own banner.
   function hueOf(text) {
@@ -178,6 +203,13 @@ const HUB_PAGE = `<!doctype html>
     if (session.yourTurn) badges.append(el('span', 'badge you', session.yourTurn + ' your turn'));
     if (session.agentTurn) badges.append(el('span', 'badge', session.agentTurn + ' with agent'));
     button.append(badges);
+    const mini = el('div', 'mini');
+    mini.append(el('span', 'dot ' + (session.reachable ? session.agent : 'down')));
+    if (session.yourTurn) mini.append(el('span', 'you', String(session.yourTurn)));
+    button.append(mini);
+    button.title = [(session.repoName ? session.repoName + ' / ' : '') + (session.branch || ''), session.title]
+      .filter(Boolean)
+      .join(' · ');
     const meta = el('div', 'meta');
     meta.append(el('span', '', ':' + session.port + ' · ' + since(session.startedAt)));
     const open = el('a', '', 'open in tab ↗');
