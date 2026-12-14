@@ -72,7 +72,7 @@ interface ServerOptions {
 const WORKING_TREE_TARGETS = new Set(['working', 'staged', '.']);
 
 /** Gets the name of the branch under review. If the target is the working tree, returns the checked-out branch, or the target itself when that can't be read. */
-function branchLabel(repoPath: string, target: string | undefined): string | undefined {
+export function branchLabel(repoPath: string, target: string | undefined): string | undefined {
   if (!target || !WORKING_TREE_TARGETS.has(target)) return target;
   try {
     return execFileSync('git', ['rev-parse', '--abbrev-ref', 'HEAD'], {

@@ -4,7 +4,10 @@ import { Command } from 'commander';
 import { simpleGit, type SimpleGit } from 'simple-git';
 
 import pkg from '../../package.json' with { type: 'json' };
-import { startServer } from '../server/server.js';
+import { basename } from 'node:path';
+
+import { branchLabel, startServer } from '../server/server.js';
+import { registerSession } from '../server/sessionRegistry.js';
 import { type CommentImport, type DiffSelection, type ReviewWidget } from '../types/diff.js';
 import { createDiffSelection } from '../utils/diffSelection.js';
 import { parseWidgetOptions } from '../utils/widgets.js';
@@ -25,6 +28,7 @@ import { createCommitCommand } from './commit.js';
 import { getPrPatch, getPrCommentImports } from './github.js';
 import { loadWidgetFiles } from '../server/widgetFiles.js';
 import { createWidgetCommand } from './widget.js';
+import { createHubCommand } from './hub.js';
 import {
   BACKGROUND_CHILD_ENV,
   emitBackgroundHandshake,
@@ -110,6 +114,7 @@ program
   .addCommand(createCommentCommand())
   .addCommand(createCommitCommand())
   .addCommand(createWidgetCommand())
+  .addCommand(createHubCommand())
   .argument(
     '[commit-ish]',
     'Git commit, tag, branch, HEAD~n reference, or "working"/"staged"/"."',
@@ -276,6 +281,14 @@ program
           ...(widgets.length > 0 ? { widgets } : {}),
           ...(options.widgetFile.length > 0 ? { widgetFiles: options.widgetFile } : {}),
         });
+        registerSession({
+          pid: process.pid,
+          port,
+          url,
+          title: options.title,
+          description: options.description,
+          startedAt: new Date().toISOString(),
+        });
 
         if (backgroundMode) {
           emitBackgroundHandshake({ port, url, pid: process.pid });
@@ -342,6 +355,16 @@ program
         ...(commentImports.length > 0 ? { commentImports } : {}),
         ...(widgets.length > 0 ? { widgets } : {}),
         ...(options.widgetFile.length > 0 ? { widgetFiles: options.widgetFile } : {}),
+      });
+      registerSession({
+        pid: process.pid,
+        port,
+        url,
+        repoName: basename(repoPath ?? process.cwd()),
+        branch: branchLabel(repoPath ?? process.cwd(), selection.targetCommitish),
+        title: options.title,
+        description: options.description,
+        startedAt: new Date().toISOString(),
       });
 
       if (backgroundMode) {

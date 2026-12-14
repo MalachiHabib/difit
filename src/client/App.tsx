@@ -1081,6 +1081,8 @@ function App() {
 
   // Establish SSE connection for tab close detection
   useEffect(() => {
+    // Inside the hub's frame, closing the hub shouldn't stop the review.
+    if (window.self !== window.top) return;
     const eventSource = new EventSource(resolveEventSourceUrl('/api/heartbeat'));
 
     eventSource.onopen = () => {

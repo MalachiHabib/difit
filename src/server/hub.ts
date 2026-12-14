@@ -1,0 +1,198 @@
+import { type Server } from 'node:http';
+
+import express from 'express';
+
+import { listSessions, type ReviewSession } from './sessionRegistry.js';
+
+/** A running review with what's waiting in it. */
+export type SessionStatus = ReviewSession & {
+  /** Threads waiting on the reviewer. */
+  yourTurn: number;
+  /** Threads waiting on the agent. */
+  agentTurn: number;
+  /** True while the agent works on the reviewer's last send. */
+  working: boolean;
+  /** False when the review didn't answer. */
+  reachable: boolean;
+};
+
+type ThreadMessages = { messages?: { author?: string }[] };
+
+async function getJson<T>(url: string): Promise<T> {
+  const response = await fetch(url, { signal: AbortSignal.timeout(1500) });
+  if (!response.ok) throw new Error(`${url}: ${response.status}`);
+  return (await response.json()) as T;
+}
+
+/** Gets a review's thread counts and whether its agent is working. If the review doesn't answer, returns it as unreachable. */
+export async function getSessionStatus(session: ReviewSession): Promise<SessionStatus> {
+  try {
+    const [comments, submissions] = await Promise.all([
+      getJson<{ threads?: ThreadMessages[] }>(`${session.url}/api/comments-json`),
+      getJson<{ working?: boolean }>(`${session.url}/api/review-submissions`),
+    ]);
+    const threads = comments.threads ?? [];
+    const agentTurn = threads.filter((t) => t.messages?.at(-1)?.author?.trim() === 'User').length;
+    return {
+      ...session,
+      yourTurn: threads.length - agentTurn,
+      agentTurn,
+      working: submissions.working === true,
+      reachable: true,
+    };
+  } catch {
+    return { ...session, yourTurn: 0, agentTurn: 0, working: false, reachable: false };
+  }
+}
+
+/** Starts the hub page, which shows every running review in one window. */
+export function startHub(port: number, host: string): Promise<Server> {
+  const app = express();
+  app.get('/api/sessions', async (_req, res) => {
+    res.json(await Promise.all(listSessions().map(getSessionStatus)));
+  });
+  app.get('/', (_req, res) => {
+    res.type('html').send(HUB_PAGE);
+  });
+
+  return new Promise((resolve, reject) => {
+    const server = app.listen(port, host, (error?: Error) =>
+      error ? reject(error) : resolve(server),
+    );
+  });
+}
+
+const HUB_PAGE = `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>difit hub</title>
+<style>
+  :root { color-scheme: light dark; --bg: #ffffff; --panel: #f6f8fa; --border: #d0d7de; --text: #1f2328; --muted: #656d76; --accent: #0969da; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #0d1117; --panel: #161b22; --border: #30363d; --text: #e6edf3; --muted: #8b949e; --accent: #4493f8; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; height: 100vh; display: flex; font: 14px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background: var(--bg); color: var(--text); }
+  aside { width: 320px; flex-shrink: 0; display: flex; flex-direction: column; border-right: 1px solid var(--border); background: var(--panel); }
+  aside header { padding: 14px 16px; font-weight: 600; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; }
+  aside header span { color: var(--muted); font-weight: 400; }
+  #list { overflow-y: auto; flex: 1; }
+  .card { display: block; width: 100%; text-align: left; border: 0; border-bottom: 1px solid var(--border); border-left: 6px solid var(--hue); padding: 10px 12px; background: transparent; color: inherit; font: inherit; cursor: pointer; }
+  .card:hover { background: color-mix(in srgb, var(--hue) 8%, transparent); }
+  .card.selected { background: color-mix(in srgb, var(--hue) 18%, transparent); }
+  .branch { font-family: ui-monospace, Menlo, monospace; font-size: 12px; color: var(--muted); word-break: break-all; }
+  .branch b { color: var(--text); }
+  .title { font-weight: 600; margin-top: 3px; }
+  .desc { color: var(--muted); font-size: 12px; margin-top: 2px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .badges { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+  .badge { font-size: 11px; padding: 1px 7px; border-radius: 999px; border: 1px solid var(--border); color: var(--muted); }
+  .badge.you { border-color: #d29922; color: #d29922; }
+  .badge.working { border-color: var(--accent); color: var(--accent); }
+  .badge.down { border-color: #f85149; color: #f85149; }
+  .meta { display: flex; justify-content: space-between; color: var(--muted); font-size: 11px; margin-top: 6px; }
+  .meta a { color: var(--accent); text-decoration: none; }
+  main { flex: 1; position: relative; }
+  main iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; display: none; background: var(--bg); }
+  main iframe.shown { display: block; }
+  .empty { padding: 40px; color: var(--muted); }
+  .empty code { background: var(--panel); padding: 2px 6px; border-radius: 4px; }
+</style>
+</head>
+<body>
+<aside>
+  <header>difit hub <span id="count"></span></header>
+  <div id="list"></div>
+</aside>
+<main id="frames"><div class="empty" id="empty">No reviews running. Each <code>difit</code> review you start shows up here.</div></main>
+<script>
+  const list = document.getElementById('list');
+  const frames = document.getElementById('frames');
+  const empty = document.getElementById('empty');
+  const count = document.getElementById('count');
+  const frameByUrl = new Map();
+  let selected = decodeURIComponent(location.hash.slice(1)) || null;
+
+  // The same colour as the review's own banner.
+  function hueOf(text) {
+    let hash = 0;
+    for (const char of text) hash = (hash * 31 + char.charCodeAt(0)) | 0;
+    return Math.abs(hash) % 360;
+  }
+
+  function el(tag, className, text) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text !== undefined) node.textContent = text;
+    return node;
+  }
+
+  function since(iso) {
+    const minutes = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
+    return minutes < 60 ? minutes + 'm' : Math.round(minutes / 60) + 'h';
+  }
+
+  function select(url) {
+    selected = url;
+    location.hash = encodeURIComponent(url);
+    if (!frameByUrl.has(url)) {
+      const frame = document.createElement('iframe');
+      frame.src = url;
+      frames.appendChild(frame);
+      frameByUrl.set(url, frame);
+    }
+    for (const [frameUrl, frame] of frameByUrl) frame.classList.toggle('shown', frameUrl === url);
+    for (const card of list.children) card.classList.toggle('selected', card.dataset.url === url);
+  }
+
+  function card(session) {
+    const button = el('button', 'card');
+    button.dataset.url = session.url;
+    button.style.setProperty('--hue', 'hsl(' + hueOf((session.repoName || '') + ':' + (session.branch || session.title || '')) + ', 70%, 50%)');
+    const branch = el('div', 'branch');
+    if (session.repoName) branch.append(session.repoName + ' / ');
+    branch.append(el('b', '', session.branch || 'review'));
+    button.append(branch);
+    if (session.title) button.append(el('div', 'title', session.title));
+    if (session.description) button.append(el('div', 'desc', session.description));
+    const badges = el('div', 'badges');
+    if (!session.reachable) badges.append(el('span', 'badge down', 'not answering'));
+    if (session.working) badges.append(el('span', 'badge working', 'agent working'));
+    if (session.yourTurn) badges.append(el('span', 'badge you', session.yourTurn + ' your turn'));
+    if (session.agentTurn) badges.append(el('span', 'badge', session.agentTurn + ' with agent'));
+    button.append(badges);
+    const meta = el('div', 'meta');
+    meta.append(el('span', '', ':' + session.port + ' · ' + since(session.startedAt)));
+    const open = el('a', '', 'open in tab ↗');
+    open.href = session.url;
+    open.target = '_blank';
+    open.addEventListener('click', (event) => event.stopPropagation());
+    meta.append(open);
+    button.append(meta);
+    button.addEventListener('click', () => select(session.url));
+    return button;
+  }
+
+  async function refresh() {
+    let sessions = [];
+    try {
+      sessions = await (await fetch('/api/sessions')).json();
+    } catch {
+      return;
+    }
+    list.replaceChildren(...sessions.map(card));
+    count.textContent = sessions.length ? sessions.length + ' running' : '';
+    empty.style.display = sessions.length ? 'none' : 'block';
+    const urls = new Set(sessions.map((session) => session.url));
+    for (const [url, frame] of frameByUrl) {
+      if (!urls.has(url)) {
+        frame.remove();
+        frameByUrl.delete(url);
+      }
+    }
+    if (sessions.length) select(urls.has(selected) ? selected : sessions[0].url);
+  }
+
+  refresh();
+  setInterval(refresh, 3000);
+</script>
+</body>
+</html>`;

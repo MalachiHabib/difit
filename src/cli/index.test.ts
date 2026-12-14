@@ -7,6 +7,7 @@ import pkg from '../../package.json' with { type: 'json' };
 // Mock all external dependencies
 vi.mock('simple-git');
 vi.mock('../server/server.js');
+vi.mock('../server/sessionRegistry.js');
 vi.mock('./utils.js', async () => {
   const actual = await vi.importActual('./utils.js');
   return {
