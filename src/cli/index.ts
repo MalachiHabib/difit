@@ -97,6 +97,7 @@ interface CliOptions {
   context?: number;
   mergeBase?: boolean;
   title?: string;
+  description?: string;
 }
 
 const program = new Command();
@@ -150,6 +151,7 @@ program
     'resolve the base revision with git merge-base before diffing (Git revision mode only)',
   )
   .option('--title <title>', 'custom browser tab title for this review session')
+  .option('--description <text>', 'a short summary of the change, shown in the banner at the top')
   .action(async (commitish: string, compareWith: string | undefined, options: CliOptions) => {
     try {
       const isBackgroundChild = process.env[BACKGROUND_CHILD_ENV] === '1';
@@ -269,9 +271,9 @@ program
           clearComments: options.clean,
           keepAlive: options.keepAlive,
           title: options.title,
+          description: options.description,
           ...(commentImports.length > 0 ? { commentImports } : {}),
           ...(widgets.length > 0 ? { widgets } : {}),
-          ...(options.widgetFile.length > 0 ? { widgetFiles: options.widgetFile } : {}),
           ...(options.widgetFile.length > 0 ? { widgetFiles: options.widgetFile } : {}),
         });
 
@@ -336,6 +338,7 @@ program
         diffMode: determineDiffMode(selection, compareWith),
         repoPath,
         title: options.title,
+        description: options.description,
         ...(commentImports.length > 0 ? { commentImports } : {}),
         ...(widgets.length > 0 ? { widgets } : {}),
         ...(options.widgetFile.length > 0 ? { widgetFiles: options.widgetFile } : {}),

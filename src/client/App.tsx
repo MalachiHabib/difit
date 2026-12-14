@@ -44,6 +44,7 @@ import { HelpModal } from './components/HelpModal';
 import { Logo } from './components/Logo';
 import { NoiseFilterButton } from './components/NoiseFilterButton';
 import { ReloadButton } from './components/ReloadButton';
+import { ReviewBanner } from './components/ReviewBanner';
 import { RevisionDetailModal } from './components/RevisionDetailModal';
 import { SettingsModal } from './components/SettingsModal';
 import { SparkleAnimation } from './components/SparkleAnimation';
@@ -768,6 +769,7 @@ function App() {
         setDiffData(data);
         setDiffDataVersion((prev) => prev + 1);
         if (data.title) document.title = data.title;
+        else if (data.branch) document.title = `${data.branch} · difit`;
 
         // Update resolved revision state from server response
         setResolvedBaseRevision(
@@ -1317,6 +1319,12 @@ function App() {
   return (
     <WordHighlightProvider>
       <div className="h-screen flex flex-col" onClickCapture={handleGlobalClick}>
+        <ReviewBanner
+          repoName={diffData.repoName}
+          branch={diffData.branch}
+          title={diffData.title}
+          description={diffData.description}
+        />
         <header
           className={`bg-github-bg-secondary border-b border-github-border flex ${
             isMobile ? 'flex-col' : 'flex-row items-center'

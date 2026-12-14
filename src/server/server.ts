@@ -1,7 +1,7 @@
-import { spawn } from 'child_process';
+import { execFileSync, spawn } from 'child_process';
 import { createHash } from 'crypto';
 import { type Server } from 'http';
-import { join, dirname, isAbsolute, resolve, sep } from 'path';
+import { basename, join, dirname, isAbsolute, resolve, sep } from 'path';
 import { fileURLToPath } from 'url';
 
 import express, { type Express } from 'express';
@@ -63,9 +63,26 @@ interface ServerOptions {
   repoPath?: string;
   contextLines?: number;
   title?: string;
+  description?: string;
   widgets?: ReviewWidget[];
   /** Widget files, read again on each diff load so edits show without a relaunch. */
   widgetFiles?: string[];
+}
+
+const WORKING_TREE_TARGETS = new Set(['working', 'staged', '.']);
+
+/** Gets the name of the branch under review. If the target is the working tree, returns the checked-out branch, or the target itself when that can't be read. */
+function branchLabel(repoPath: string, target: string | undefined): string | undefined {
+  if (!target || !WORKING_TREE_TARGETS.has(target)) return target;
+  try {
+    return execFileSync('git', ['rev-parse', '--abbrev-ref', 'HEAD'], {
+      cwd: repoPath,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    }).trim();
+  } catch {
+    return target;
+  }
 }
 
 const GENERATED_STATUS_CACHE_TTL_MS = 60_000;
@@ -379,6 +396,9 @@ export async function startServer(
       clearComments: options.clearComments,
       repositoryId,
       title: options.title,
+      description: options.description,
+      repoName: options.stdinDiff ? undefined : basename(repositoryPath),
+      branch: options.stdinDiff ? undefined : branchLabel(repositoryPath, requestedTargetCommitish),
       commentImports: shouldIncludeCommentImports ? initialCommentImports : undefined,
       commentImportId: shouldIncludeCommentImports ? commentImportId : undefined,
       widgets: isLaunchSelection ? currentWidgets() : undefined,

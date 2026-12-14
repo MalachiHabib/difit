@@ -62,6 +62,12 @@ export interface DiffResponse {
   commentImports?: CommentImport[];
   commentImportId?: string;
   title?: string;
+  /** A short summary of the change, shown in the review banner. */
+  description?: string;
+  /** The repository folder's name. */
+  repoName?: string;
+  /** The branch or revision under review. */
+  branch?: string;
   widgets?: ReviewWidget[];
 }
 
