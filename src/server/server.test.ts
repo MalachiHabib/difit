@@ -897,6 +897,20 @@ describe('Server Integration Tests', () => {
       expect(await read()).toBe(false);
     });
 
+    it('reports when the agent started working and whether an agent is listening', async () => {
+      const url = `http://localhost:${port}/api/review-submissions`;
+      type State = { workingSince: string | null; agentListening: boolean };
+      const read = async (query = '') => (await (await fetch(url + query)).json()) as State;
+
+      await fetch(`${url}/idle`, { method: 'POST' });
+      expect((await read()).workingSince).toBeNull();
+      expect((await read()).agentListening).toBe(false);
+
+      expect((await read('?agent=1')).agentListening).toBe(true);
+      await fetch(url, { method: 'POST' });
+      expect((await read()).workingSince).toEqual(expect.any(String));
+    });
+
     it('GET /api/comments-output formats multi-line comments correctly', async () => {
       // Post comments with both single-line and multi-line formats
       const comments = [

@@ -1,10 +1,15 @@
 import { GitBranch } from 'lucide-react';
 
+import { type AgentState, formatElapsed } from '../../utils/agentStatus';
+
 type ReviewBannerProps = {
   repoName?: string;
   branch?: string;
   title?: string;
   description?: string;
+  agentState?: AgentState;
+  /** When the agent started on the current send, as an ISO time. */
+  workingSince?: string;
 };
 
 /** Gets a hue from 0 to 359 for a piece of text, the same every time. */
@@ -14,38 +19,105 @@ function hueOf(text: string): number {
   return Math.abs(hash) % 360;
 }
 
-/** Shows which repository and branch the review is for, with its title and description. If there is no branch or title, shows nothing. */
-export function ReviewBanner({ repoName, branch, title, description }: ReviewBannerProps) {
+/**
+ * Shows which repository and branch the review is for, with its title, description and what the
+ * agent is doing. If there is no branch or title, shows nothing.
+ */
+export function ReviewBanner({
+  repoName,
+  branch,
+  title,
+  description,
+  agentState,
+  workingSince,
+}: ReviewBannerProps) {
   if (!branch && !title) return null;
   const hue = hueOf(`${repoName ?? ''}:${branch ?? title ?? ''}`);
   const accent = `hsl(${hue}, 70%, 50%)`;
+  const working = agentState === 'working';
 
   return (
     <div
       role="banner"
       aria-label="Review"
-      className="flex items-center gap-4 border-b border-github-border px-5 py-3"
+      className="relative flex items-center gap-4 overflow-hidden border-b border-github-border px-5 py-3"
       style={{
         borderLeft: `10px solid ${accent}`,
-        backgroundColor: `hsla(${hue}, 70%, 50%, 0.14)`,
+        backgroundColor: `hsla(${hue}, 70%, 50%, ${working ? 0.24 : 0.14})`,
       }}
     >
       {branch && (
-        <span className="flex shrink-0 items-center gap-2 font-mono text-base">
-          <GitBranch size={20} style={{ color: accent }} />
-          {repoName && <span className="text-github-text-secondary">{repoName}</span>}
+        <span className="flex min-w-0 items-center gap-2 font-mono text-base">
+          <GitBranch size={20} className="shrink-0" style={{ color: accent }} />
+          {repoName && <span className="shrink-0 text-github-text-secondary">{repoName}</span>}
           {repoName && <span className="text-github-text-muted">/</span>}
-          <span className="font-bold text-github-text-primary">{branch}</span>
+          <span className="truncate font-bold text-github-text-primary">{branch}</span>
         </span>
       )}
       {title && (
-        <span className="shrink-0 text-base font-semibold text-github-text-primary">{title}</span>
+        <span className="min-w-0 truncate text-base font-semibold text-github-text-primary">
+          {title}
+        </span>
       )}
       {description && (
         <span className="min-w-0 truncate text-sm text-github-text-secondary" title={description}>
           {description}
         </span>
       )}
+      {agentState && <AgentStatus state={agentState} since={workingSince} accent={accent} />}
+      {working && (
+        <span
+          aria-hidden="true"
+          className="animate-agent-working absolute bottom-0 left-0 h-1 w-1/4 rounded-full"
+          style={{ backgroundColor: accent }}
+        />
+      )}
     </div>
+  );
+}
+
+const AWAY_HINT = 'Send to agent reaches no one until an agent runs `difit comment wait`.';
+
+function AgentStatus({
+  state,
+  since,
+  accent,
+}: {
+  state: AgentState;
+  since?: string;
+  accent: string;
+}) {
+  if (state === 'working') {
+    return (
+      <span
+        role="status"
+        className="ml-auto flex shrink-0 items-center gap-2 rounded-full px-3 py-1 text-sm font-semibold text-white"
+        style={{ backgroundColor: accent }}
+      >
+        <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-white" />
+        Agent working{since ? ` · ${formatElapsed(since)}` : ''}
+      </span>
+    );
+  }
+  if (state === 'listening') {
+    return (
+      <span
+        role="status"
+        className="ml-auto flex shrink-0 items-center gap-2 text-sm text-github-text-secondary"
+      >
+        <span className="h-2.5 w-2.5 rounded-full bg-green-500" />
+        Agent listening
+      </span>
+    );
+  }
+  return (
+    <span
+      role="status"
+      title={AWAY_HINT}
+      className="ml-auto flex shrink-0 items-center gap-2 rounded-full border border-yellow-500/60 px-3 py-1 text-sm text-yellow-600"
+    >
+      <span className="h-2.5 w-2.5 rounded-full bg-yellow-500" />
+      No agent listening
+    </span>
   );
 }

@@ -120,7 +120,7 @@ export function createCommentCommand(): Command {
     .action(async (opts: { port: number; after?: number; interval: number }) => {
       const base = `http://localhost:${opts.port}`;
       const readSends = async () => {
-        const response = await fetch(`${base}/api/review-submissions`);
+        const response = await fetch(`${base}/api/review-submissions?agent=1`);
         if (!response.ok) throw new Error('This difit server has no "Send to agent" support');
         return ((await response.json()) as { count: number }).count;
       };

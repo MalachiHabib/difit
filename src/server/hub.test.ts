@@ -27,13 +27,14 @@ describe('getSessionStatus', () => {
               { messages: [{ author: 'User' }, { author: 'Claude' }] },
             ],
           })
-        : reply({ working: true }),
+        : reply({ count: 1, working: true, workingSince: '2026-12-15T01:05:00.000Z' }),
     );
 
     expect(await getSessionStatus(session)).toMatchObject({
       yourTurn: 2,
       agentTurn: 1,
-      working: true,
+      agent: 'working',
+      workingSince: '2026-12-15T01:05:00.000Z',
       reachable: true,
     });
   });
@@ -41,6 +42,10 @@ describe('getSessionStatus', () => {
   it('marks a review that does not answer as unreachable', async () => {
     vi.mocked(fetch).mockRejectedValue(new Error('ECONNREFUSED'));
 
-    expect(await getSessionStatus(session)).toMatchObject({ reachable: false, yourTurn: 0 });
+    expect(await getSessionStatus(session)).toMatchObject({
+      reachable: false,
+      yourTurn: 0,
+      agent: 'away',
+    });
   });
 });

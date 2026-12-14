@@ -25,6 +25,7 @@ import { DEFAULT_DIFF_VIEW_MODE, normalizeDiffViewMode } from '../utils/diffMode
 import { GENERAL_THREAD_PATH, isPlanThreadPath } from '../utils/commentFormatting';
 import { mergeCommentThreads } from '../utils/commentImports';
 import { getReviewAskTag } from '../utils/reviewAsks';
+import { getAgentState, type ReviewSubmissions } from '../utils/agentStatus';
 import {
   createDiffSelection,
   diffSelectionsEqual,
@@ -158,6 +159,7 @@ function App() {
   const [isCopiedAll, setIsCopiedAll] = useState(false);
   const [isSentToAgent, setIsSentToAgent] = useState(false);
   const [isAgentWorking, setIsAgentWorking] = useState(false);
+  const [submissions, setSubmissions] = useState<ReviewSubmissions | null>(null);
   const [sidebarWidth, setSidebarWidth] = useState(getInitialSidebarWidth);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [isFileTreeOpen, setIsFileTreeOpen] = useState(getInitialFileTreeOpen);
@@ -1106,8 +1108,9 @@ function App() {
       try {
         const response = await fetch('/api/review-submissions');
         if (!response.ok) return;
-        const { working } = (await response.json()) as { working?: boolean };
-        setIsAgentWorking(working === true);
+        const data = (await response.json()) as ReviewSubmissions;
+        setSubmissions(data);
+        setIsAgentWorking(data.working === true);
       } catch {
         // The server is gone; the heartbeat already reports that.
       }
@@ -1326,6 +1329,10 @@ function App() {
           branch={diffData.branch}
           title={diffData.title}
           description={diffData.description}
+          agentState={
+            submissions ? getAgentState({ ...submissions, working: isAgentWorking }) : undefined
+          }
+          workingSince={submissions?.workingSince ?? undefined}
         />
         <header
           className={`bg-github-bg-secondary border-b border-github-border flex ${

@@ -24,6 +24,7 @@ import {
   NONE_EDITOR_ID,
   resolveEditorOption,
 } from '../utils/editorOptions.js';
+import { type ReviewSubmissions } from '../utils/agentStatus.js';
 import { getFileExtension } from '../utils/fileUtils.js';
 
 import { FileWatcherService } from './file-watcher.js';
@@ -84,6 +85,9 @@ export function branchLabel(repoPath: string, target: string | undefined): strin
     return target;
   }
 }
+
+// `comment wait` polls every 1.5s by default, so 5s without a poll means no agent is listening.
+const AGENT_LISTENING_GRACE_MS = 5000;
 
 const GENERATED_STATUS_CACHE_TTL_MS = 60_000;
 const MAX_DIFF_CACHE_ENTRIES = 8;
@@ -870,20 +874,36 @@ export async function startServer(
   // and tracks whether the agent is still working on the latest send.
   let reviewSubmissions = 0;
   let agentWorking = false;
+  let workingSince: string | null = null;
+  // `comment wait` polls with ?agent=1, so a recent poll means an agent is listening.
+  let lastAgentPollAt = 0;
 
-  app.get('/api/review-submissions', (_req, res) => {
-    res.json({ count: reviewSubmissions, working: agentWorking });
+  const markWorking = () => {
+    if (!agentWorking) workingSince = new Date().toISOString();
+    agentWorking = true;
+  };
+  const reviewSubmissionsState = (): ReviewSubmissions => ({
+    count: reviewSubmissions,
+    working: agentWorking,
+    workingSince,
+    agentListening: Date.now() - lastAgentPollAt < AGENT_LISTENING_GRACE_MS,
+  });
+
+  app.get('/api/review-submissions', (req, res) => {
+    if (req.query.agent === '1') lastAgentPollAt = Date.now();
+    res.json(reviewSubmissionsState());
   });
 
   app.post('/api/review-submissions', (_req, res) => {
     reviewSubmissions += 1;
-    agentWorking = true;
-    res.json({ count: reviewSubmissions, working: agentWorking });
+    markWorking();
+    res.json(reviewSubmissionsState());
   });
 
   app.post('/api/review-submissions/idle', (_req, res) => {
     agentWorking = false;
-    res.json({ count: reviewSubmissions, working: agentWorking });
+    workingSince = null;
+    res.json(reviewSubmissionsState());
   });
 
   // The reviewer's request to commit and push. Asking and approving count as sends, so the agent
@@ -904,7 +924,7 @@ export async function startServer(
     const notes = readText(req.body, 'notes') ?? '';
     const lastMessage = commitRequest?.status === 'proposed' ? commitRequest.message : '';
     reviewSubmissions += 1;
-    agentWorking = true;
+    markWorking();
     commitRequest = { status: 'requested', notes, message: lastMessage, send: reviewSubmissions };
     res.json({ request: commitRequest });
   });
@@ -934,7 +954,7 @@ export async function startServer(
       return;
     }
     reviewSubmissions += 1;
-    agentWorking = true;
+    markWorking();
     commitRequest = { ...commitRequest, status: 'approved', message, send: reviewSubmissions };
     res.json({ request: commitRequest });
   });

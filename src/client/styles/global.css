@@ -186,6 +186,20 @@ button {
   animation: sparkle-rise 0.8s ease-out both;
 }
 
+/* A bar that sweeps along the review banner while the agent works */
+@keyframes agent-working-sweep {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(400%);
+  }
+}
+
+.animate-agent-working {
+  animation: agent-working-sweep 1.6s ease-in-out infinite;
+}
+
 /* Add smooth transitions for theme changes only to elements that change colors */
 html,
 body,

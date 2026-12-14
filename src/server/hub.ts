@@ -2,6 +2,8 @@ import { type Server } from 'node:http';
 
 import express from 'express';
 
+import { type AgentState, getAgentState, type ReviewSubmissions } from '../utils/agentStatus.js';
+
 import { listSessions, type ReviewSession } from './sessionRegistry.js';
 
 /** A running review with what's waiting in it. */
@@ -10,8 +12,9 @@ export type SessionStatus = ReviewSession & {
   yourTurn: number;
   /** Threads waiting on the agent. */
   agentTurn: number;
-  /** True while the agent works on the reviewer's last send. */
-  working: boolean;
+  agent: AgentState;
+  /** When the agent started on the current send, as an ISO time. */
+  workingSince?: string;
   /** False when the review didn't answer. */
   reachable: boolean;
 };
@@ -29,7 +32,7 @@ export async function getSessionStatus(session: ReviewSession): Promise<SessionS
   try {
     const [comments, submissions] = await Promise.all([
       getJson<{ threads?: ThreadMessages[] }>(`${session.url}/api/comments-json`),
-      getJson<{ working?: boolean }>(`${session.url}/api/review-submissions`),
+      getJson<ReviewSubmissions>(`${session.url}/api/review-submissions`),
     ]);
     const threads = comments.threads ?? [];
     const agentTurn = threads.filter((t) => t.messages?.at(-1)?.author?.trim() === 'User').length;
@@ -37,11 +40,12 @@ export async function getSessionStatus(session: ReviewSession): Promise<SessionS
       ...session,
       yourTurn: threads.length - agentTurn,
       agentTurn,
-      working: submissions.working === true,
+      agent: getAgentState(submissions),
+      ...(submissions.workingSince ? { workingSince: submissions.workingSince } : {}),
       reachable: true,
     };
   } catch {
-    return { ...session, yourTurn: 0, agentTurn: 0, working: false, reachable: false };
+    return { ...session, yourTurn: 0, agentTurn: 0, agent: 'away', reachable: false };
   }
 }
 
@@ -86,7 +90,11 @@ const HUB_PAGE = `<!doctype html>
   .badges { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
   .badge { font-size: 11px; padding: 1px 7px; border-radius: 999px; border: 1px solid var(--border); color: var(--muted); }
   .badge.you { border-color: #d29922; color: #d29922; }
-  .badge.working { border-color: var(--accent); color: var(--accent); }
+  .badge.working { border-color: var(--hue); background: var(--hue); color: #fff; font-weight: 600; }
+  .badge.listening { border-color: #3fb950; color: #3fb950; }
+  .badge.away { border-color: #d29922; color: #d29922; }
+  .card.working { animation: working-glow 1.6s ease-in-out infinite; }
+  @keyframes working-glow { 0%, 100% { box-shadow: inset 0 0 0 2px transparent; } 50% { box-shadow: inset 0 0 0 2px var(--hue); } }
   .badge.down { border-color: #f85149; color: #f85149; }
   .meta { display: flex; justify-content: space-between; color: var(--muted); font-size: 11px; margin-top: 6px; }
   .meta a { color: var(--accent); text-decoration: none; }
@@ -126,19 +134,25 @@ const HUB_PAGE = `<!doctype html>
   }
 
   function since(iso) {
-    const minutes = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
+    const seconds = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 1000));
+    if (seconds < 60) return seconds + 's';
+    const minutes = Math.round(seconds / 60);
     return minutes < 60 ? minutes + 'm' : Math.round(minutes / 60) + 'h';
+  }
+
+  // Every review loads up front, so its comments reach its server and switching is instant.
+  function ensureFrame(url) {
+    if (frameByUrl.has(url)) return;
+    const frame = document.createElement('iframe');
+    frame.src = url;
+    frames.appendChild(frame);
+    frameByUrl.set(url, frame);
   }
 
   function select(url) {
     selected = url;
     location.hash = encodeURIComponent(url);
-    if (!frameByUrl.has(url)) {
-      const frame = document.createElement('iframe');
-      frame.src = url;
-      frames.appendChild(frame);
-      frameByUrl.set(url, frame);
-    }
+    ensureFrame(url);
     for (const [frameUrl, frame] of frameByUrl) frame.classList.toggle('shown', frameUrl === url);
     for (const card of list.children) card.classList.toggle('selected', card.dataset.url === url);
   }
@@ -155,7 +169,12 @@ const HUB_PAGE = `<!doctype html>
     if (session.description) button.append(el('div', 'desc', session.description));
     const badges = el('div', 'badges');
     if (!session.reachable) badges.append(el('span', 'badge down', 'not answering'));
-    if (session.working) badges.append(el('span', 'badge working', 'agent working'));
+    if (session.reachable && session.agent === 'working') {
+      button.classList.add('working');
+      badges.append(el('span', 'badge working', 'agent working' + (session.workingSince ? ' · ' + since(session.workingSince) : '')));
+    }
+    if (session.reachable && session.agent === 'listening') badges.append(el('span', 'badge listening', 'agent listening'));
+    if (session.reachable && session.agent === 'away') badges.append(el('span', 'badge away', 'no agent'));
     if (session.yourTurn) badges.append(el('span', 'badge you', session.yourTurn + ' your turn'));
     if (session.agentTurn) badges.append(el('span', 'badge', session.agentTurn + ' with agent'));
     button.append(badges);
@@ -182,6 +201,7 @@ const HUB_PAGE = `<!doctype html>
     count.textContent = sessions.length ? sessions.length + ' running' : '';
     empty.style.display = sessions.length ? 'none' : 'block';
     const urls = new Set(sessions.map((session) => session.url));
+    for (const url of urls) ensureFrame(url);
     for (const [url, frame] of frameByUrl) {
       if (!urls.has(url)) {
         frame.remove();

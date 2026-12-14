@@ -31,4 +31,16 @@ describe('ReviewBanner', () => {
     const { container } = render(<ReviewBanner />);
     expect(container).toBeEmptyDOMElement();
   });
+
+  it('shows the agent working, with how long for', () => {
+    render(
+      <ReviewBanner branch="b" agentState="working" workingSince={new Date().toISOString()} />,
+    );
+    expect(screen.getByRole('status')).toHaveTextContent(/Agent working · \d+s/);
+  });
+
+  it('warns when no agent is listening', () => {
+    render(<ReviewBanner branch="b" agentState="away" />);
+    expect(screen.getByRole('status')).toHaveTextContent('No agent listening');
+  });
 });
