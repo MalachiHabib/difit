@@ -23,9 +23,7 @@
     "**/dist/**",
     "**/build/**",
     "**/node_modules/**",
-    ".claude/**",
     "public/**",
-    "docs/syntax-sample/**",
     "pnpm-lock.yaml"
   ]
 }

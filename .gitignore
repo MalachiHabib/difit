@@ -44,14 +44,3 @@ temp/
 
 # kiro
 .kiro
-
-# Performance test results
-performance-results/
-
-# OpenSpec
-openspec/
-.claude/commands/openspec/
-
-# VS Code extension artifacts
-packages/vscode/*.vsix
-packages/vscode/.cache/

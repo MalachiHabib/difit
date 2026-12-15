@@ -1,16 +1,11 @@
-packages:
-  - .
-  - packages/*
 allowBuilds:
   '@parcel/watcher': true
-  '@vscode/vsce-sign': true
+  '@vscode/vsce-sign': set this to true or false
   esbuild: true
-  keytar: true
+  keytar: set this to true or false
   lefthook: true
 
 onlyBuiltDependencies:
   - '@parcel/watcher'
-  - '@vscode/vsce-sign'
   - esbuild
-  - keytar
   - lefthook
