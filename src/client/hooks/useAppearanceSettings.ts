@@ -30,6 +30,8 @@ const DEFAULT_SETTINGS: AppearanceSettings = {
   },
   colorVision: 'normal',
   autoViewedPatterns: [],
+  commentStyle: 'inbox',
+  showViewedProgress: false,
 };
 
 /**

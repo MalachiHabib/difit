@@ -24,6 +24,8 @@ interface DiffLineRowProps {
   onClick?: (e: React.MouseEvent<HTMLTableRowElement>) => void;
   filename?: string;
   diffSegments?: DiffSegment[];
+  /** Shown in the line number gutter, like a mark for done comments. */
+  gutterMarker?: React.ReactNode;
 }
 
 const getLineClass = (line: DiffLine | ExpandedLine) => {
@@ -58,6 +60,7 @@ export const DiffLineRow: React.FC<DiffLineRowProps> = React.memo(
     onClick,
     filename,
     diffSegments,
+    gutterMarker,
   }) => {
     const lineNumber = line.newLineNumber || line.oldLineNumber;
     const showLineActions = hoveredLineIndex === index && lineNumber;
@@ -78,7 +81,8 @@ export const DiffLineRow: React.FC<DiffLineRowProps> = React.memo(
           {line.oldLineNumber || ''}
         </td>
         <td className="w-[var(--line-number-width)] min-w-[var(--line-number-width)] max-w-[var(--line-number-width)] px-2 text-right text-github-text-muted bg-github-bg-secondary border-r border-github-border select-none align-top relative overflow-visible">
-          <span>{line.newLineNumber || ''}</span>
+          {gutterMarker}
+          <span className="relative">{line.newLineNumber || ''}</span>
           {showLineActions && (
             <>
               {onOpenInEditor && <OpenInEditorButton onClick={onOpenInEditor} />}

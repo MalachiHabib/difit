@@ -51,6 +51,25 @@ function renderWithUserReply(options: { onRemoveMessage?: () => void }) {
 }
 
 describe('CommentThreadCard', () => {
+  it('marks a thread and its messages added since the last send', () => {
+    render(
+      <CommentThreadCard
+        thread={{
+          ...mockThread,
+          isNew: true,
+          newMessageIds: ['message-2'],
+        }}
+        onRemoveThread={vi.fn()}
+        onReplyToThread={vi.fn().mockResolvedValue(undefined)}
+        onRemoveMessage={vi.fn()}
+        onUpdateMessage={vi.fn()}
+      />,
+    );
+
+    expect(screen.getAllByTitle('Added since you last sent comments')).toHaveLength(2);
+    expect(screen.getAllByText('New')).toHaveLength(2);
+  });
+
   it('does not show delete action for replies authored by someone else', () => {
     render(
       <CommentThreadCard

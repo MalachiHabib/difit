@@ -1,4 +1,4 @@
-import { Copy, Eraser, ChevronDown, Check, List, Send } from 'lucide-react';
+import { Copy, ChevronDown, Check, List, Send } from 'lucide-react';
 import { useState, useRef } from 'react';
 
 import { useClickOutside } from '../hooks/useClickOutside';
@@ -7,8 +7,6 @@ interface CommentsDropdownProps {
   commentsCount: number;
   isSent: boolean;
   isAgentWorking?: boolean;
-  /** Name the agent gave for itself, like "pi" or "claude". */
-  agentName?: string;
   onSend: () => void;
   isCopiedAll: boolean;
   onCopyAll: () => void;
@@ -31,7 +29,6 @@ export function CommentsDropdown({
   commentsCount,
   isSent,
   isAgentWorking = false,
-  agentName,
   onSend,
   isCopiedAll,
   onCopyAll,
@@ -61,7 +58,7 @@ export function CommentsDropdown({
           className="flex items-center gap-1.5 whitespace-nowrap text-xs text-github-text-secondary"
         >
           <span className="h-2 w-2 animate-pulse rounded-full bg-github-accent" />
-          {agentName ? `${agentName} working` : compact ? 'Working' : 'Agent working'}
+          Working
         </span>
       )}
       <div className="relative" ref={dropdownRef}>
@@ -113,8 +110,8 @@ export function CommentsDropdown({
               </button>
             )}
             <button onClick={closeAfter(onDeleteAll)} className={MENU_ITEM}>
-              <Eraser size={12} />
-              Cleanup All Prompt
+              <Check size={12} />
+              Resolve All Conversations
             </button>
           </div>
         )}

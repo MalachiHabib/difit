@@ -1,5 +1,5 @@
-import { Filter } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { Filter, SendHorizontal } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 
 import type { NoiseFilter } from '../hooks/useNoiseFilter';
 import { useClickOutside } from '../hooks/useClickOutside';
@@ -7,14 +7,35 @@ import { useClickOutside } from '../hooks/useClickOutside';
 import { Checkbox } from './Checkbox';
 
 /** Shows a button that opens the noise settings, with a count of the files and hunks they hide. */
-export function NoiseFilterButton({ noise }: { noise: NoiseFilter }) {
+export function NoiseFilterButton({
+  noise,
+  ignoreWhitespace,
+  onIgnoreWhitespaceChange,
+  onDescribe,
+}: {
+  noise: NoiseFilter;
+  ignoreWhitespace: boolean;
+  onIgnoreWhitespaceChange: (ignore: boolean) => void;
+  /** Asks the agent to hide what the reviewer described. */
+  onDescribe?: (description: string) => void;
+}) {
   const [isOpen, setIsOpen] = useState(false);
   const [draft, setDraft] = useState('');
+  const [description, setDescription] = useState('');
+  const [isSent, setIsSent] = useState(false);
+  const describe = () => {
+    const text = description.trim();
+    if (!text || !onDescribe) return;
+    onDescribe(text);
+    setDescription('');
+    setIsSent(true);
+  };
   const ref = useRef<HTMLDivElement>(null);
 
   const hiddenCount = noise.hiddenFiles + noise.hiddenHunks;
   const open = () => {
     setDraft(noise.hiddenPaths.join('\n'));
+    setIsSent(false);
     setIsOpen(true);
   };
   const savePatterns = () => {
@@ -29,6 +50,12 @@ export function NoiseFilterButton({ noise }: { noise: NoiseFilter }) {
     setIsOpen(false);
   };
   useClickOutside(ref, close, isOpen);
+
+  // Patterns the agent adds while the menu is open show up in the box, so closing keeps them.
+  const savedPatterns = noise.hiddenPaths.join('\n');
+  useEffect(() => {
+    setDraft(savedPatterns);
+  }, [savedPatterns]);
 
   return (
     <div ref={ref} className="relative">
@@ -48,7 +75,13 @@ export function NoiseFilterButton({ noise }: { noise: NoiseFilter }) {
         )}
       </button>
       {isOpen && (
-        <div className="absolute right-0 top-full z-50 mt-1 w-80 space-y-3 rounded-md border border-github-border bg-github-bg-secondary p-3 shadow-lg">
+        <div className="absolute left-0 top-full z-50 mt-1 w-80 space-y-3 rounded-md border border-github-border bg-github-bg-secondary p-3 shadow-lg">
+          <Checkbox
+            checked={ignoreWhitespace}
+            onChange={onIgnoreWhitespaceChange}
+            label="Ignore whitespace changes"
+            title="Hide changes that only touch spaces, tabs or line endings"
+          />
           <Checkbox
             checked={noise.hideImports}
             onChange={noise.setHideImports}
@@ -56,7 +89,7 @@ export function NoiseFilterButton({ noise }: { noise: NoiseFilter }) {
             title="Hide hunks that only change imports or package lines"
           />
           <label className="block space-y-1 text-xs text-github-text-primary">
-            <span>Hide files in this repo (one glob per line)</span>
+            <span>Hidden files</span>
             <textarea
               value={draft}
               onChange={(event) => setDraft(event.target.value)}
@@ -66,6 +99,40 @@ export function NoiseFilterButton({ noise }: { noise: NoiseFilter }) {
               className="w-full resize-y rounded border border-github-border bg-github-bg-primary px-2 py-1 font-mono text-xs text-github-text-primary focus:border-blue-600 focus:outline-none"
             />
           </label>
+          {onDescribe && (
+            <div className="space-y-1">
+              <div className="flex items-center gap-1.5">
+                <input
+                  aria-label="Describe what you don't want to see"
+                  value={description}
+                  onChange={(event) => setDescription(event.target.value)}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter') {
+                      event.preventDefault();
+                      describe();
+                    }
+                  }}
+                  placeholder="Or describe what you don't want to see"
+                  className="min-w-0 flex-1 rounded border border-github-border bg-github-bg-primary px-2 py-1 text-xs text-github-text-primary focus:border-github-accent focus:outline-none"
+                />
+                <button
+                  type="button"
+                  onClick={describe}
+                  disabled={!description.trim()}
+                  aria-label="Send to the agent"
+                  title="Send to the agent"
+                  className="rounded-full bg-github-accent p-1.5 text-white hover:opacity-90 disabled:opacity-40"
+                >
+                  <SendHorizontal size={12} />
+                </button>
+              </div>
+              {isSent && (
+                <p className="text-[11px] text-github-text-muted">
+                  Sent. The files go once the agent has picked them.
+                </p>
+              )}
+            </div>
+          )}
           <p className="text-xs text-github-text-secondary">
             {noise.hiddenFiles} file(s) and {noise.hiddenHunks} hunk(s) hidden
           </p>

@@ -17,21 +17,32 @@ describe('getSessionStatus', () => {
     vi.mocked(fetch).mockReset();
   });
 
-  it('counts whose turn each thread is and whether the agent is working', async () => {
+  it('counts the questions waiting on you, the threads with the agent, and whether it is working', async () => {
     vi.mocked(fetch).mockImplementation((url) =>
       String(url).endsWith('/api/comments-json')
         ? reply({
             threads: [
-              { messages: [{ author: 'Claude' }] },
-              { messages: [{ author: 'Claude' }, { author: 'User' }] },
-              { messages: [{ author: 'User' }, { author: 'Claude' }] },
+              { messages: [{ author: 'Claude', body: 'Keep it?\n\n- (a) yes\n- (b) no' }] },
+              { messages: [{ author: 'Claude', body: 'Start here.' }] },
+              {
+                messages: [
+                  { author: 'Claude', body: 'Which?' },
+                  { author: 'User', body: 'a' },
+                ],
+              },
+              {
+                messages: [
+                  { author: 'User', body: 'rename' },
+                  { author: 'Claude', body: 'Done.' },
+                ],
+              },
             ],
           })
         : reply({ count: 1, working: true, workingSince: '2026-12-15T01:05:00.000Z' }),
     );
 
     expect(await getSessionStatus(session)).toMatchObject({
-      yourTurn: 2,
+      yourTurn: 1,
       agentTurn: 1,
       agent: 'working',
       workingSince: '2026-12-15T01:05:00.000Z',

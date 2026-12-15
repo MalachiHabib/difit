@@ -14,7 +14,10 @@ interface FileWatchHook {
 export function useFileWatch(
   onReload?: () => Promise<void>,
   onCommentsChanged?: () => Promise<void>,
+  onNoiseChanged?: () => void,
 ): FileWatchHook {
+  const onNoiseChangedRef = useRef(onNoiseChanged);
+  onNoiseChangedRef.current = onNoiseChanged;
   const eventSourceRef = useRef<EventSource | null>(null);
   const reconnectTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const reconnectAttemptsRef = useRef(0);
@@ -86,6 +89,10 @@ export function useFileWatch(
               if (onCommentsChanged) {
                 void onCommentsChanged();
               }
+              break;
+
+            case 'noiseChanged':
+              onNoiseChangedRef.current?.();
               break;
           }
         } catch (parseError) {

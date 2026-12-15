@@ -24,13 +24,13 @@ describe('ConversationsPanel', () => {
   it('narrows the list to one category and one tag, and clears a filter on a second click', () => {
     render(
       <ConversationsPanel
+        isOpen
         threads={[
           { ...thread('simpler', ['Claude']), category: 'problem', tags: ['simpler', 'high'] },
           { ...thread('standard', ['Claude']), category: 'problem', tags: ['standard'] },
           { ...thread('strength', ['Claude']), category: 'good' },
         ]}
         onSelect={() => {}}
-        onClose={() => {}}
       />,
     );
     const filters = within(screen.getByRole('group', { name: 'Filter conversations' }));
@@ -49,45 +49,9 @@ describe('ConversationsPanel', () => {
     expect(yours.getByText('src/strength.ts:3')).toBeInTheDocument();
   });
 
-  it('filters the General box and shows how many threads the filter leaves', () => {
-    render(
-      <ConversationsPanel
-        threads={[
-          { ...thread('question', ['Claude']), file: 'general', line: 1, tags: ['question'] },
-          { ...thread('risk', ['Claude']), file: 'general', line: 1, tags: ['risk'] },
-        ]}
-        onSelect={() => {}}
-        onClose={() => {}}
-        comments={{
-          threadsByFile: new Map(),
-          onAddComment: vi.fn(),
-          onRemoveThread: vi.fn(),
-          onReplyToThread: vi.fn(),
-          onRemoveMessage: vi.fn(),
-          onUpdateMessage: vi.fn(),
-        }}
-      />,
-    );
-    const general = within(screen.getByRole('region', { name: 'General' }));
-
-    fireEvent.click(
-      within(screen.getByRole('group', { name: 'Filter conversations' })).getByRole('button', {
-        name: /risk/,
-      }),
-    );
-
-    expect(general.getByText('risk message 0')).toBeInTheDocument();
-    expect(general.queryByText('question message 0')).not.toBeInTheDocument();
-    expect(screen.getByText('(1 of 2)')).toBeInTheDocument();
-  });
-
   it('shows no filters when no thread has a category or tag', () => {
     render(
-      <ConversationsPanel
-        threads={[thread('plain', ['Claude'])]}
-        onSelect={() => {}}
-        onClose={() => {}}
-      />,
+      <ConversationsPanel isOpen threads={[thread('plain', ['Claude'])]} onSelect={() => {}} />,
     );
 
     expect(screen.queryByRole('group', { name: 'Filter conversations' })).not.toBeInTheDocument();
@@ -98,13 +62,13 @@ describe('ConversationsPanel', () => {
     const answered = thread('answered', ['Claude', 'User']);
     render(
       <ConversationsPanel
+        isOpen
         threads={[
           thread('question', ['Claude']),
           answered,
           thread('followUp', ['Claude', 'User', 'Claude']),
         ]}
         onSelect={onSelect}
-        onClose={() => {}}
       />,
     );
 
@@ -121,7 +85,7 @@ describe('ConversationsPanel', () => {
 
   it('widens when its left edge is dragged left, within limits, and remembers the width', () => {
     window.localStorage.removeItem('difit.conversationsWidth');
-    render(<ConversationsPanel threads={[]} onSelect={() => {}} onClose={() => {}} />);
+    render(<ConversationsPanel isOpen threads={[]} onSelect={() => {}} />);
     const panel = screen.getByRole('complementary', { name: 'Conversations' });
     const handle = screen.getByRole('separator', { name: 'Resize conversations' });
     expect(panel.style.width).toBe('320px');
@@ -135,13 +99,66 @@ describe('ConversationsPanel', () => {
     expect(window.localStorage.getItem('difit.conversationsWidth')).toBe('640');
   });
 
-  it('adds a general comment from the General box', async () => {
+  it('puts threads added since the last send in their own group', () => {
+    const fresh = {
+      ...thread('fresh', ['Claude']),
+      isNew: true,
+      newMessageIds: ['fresh-0'],
+    };
+    render(
+      <ConversationsPanel
+        isOpen
+        threads={[fresh, thread('older', ['Claude'])]}
+        onSelect={() => {}}
+      />,
+    );
+
+    const freshGroup = within(screen.getByRole('region', { name: 'New since your last send' }));
+    const yours = within(screen.getByRole('region', { name: 'Your turn' }));
+    expect(freshGroup.getByText('src/fresh.ts:3')).toBeInTheDocument();
+    expect(yours.queryByText('src/fresh.ts:3')).not.toBeInTheDocument();
+    expect(yours.getByText('src/older.ts:3')).toBeInTheDocument();
+  });
+
+  it('shows general comments as a chat and replies to the latest one', async () => {
+    const onReplyToThread = vi.fn(() => Promise.resolve());
+    render(
+      <ConversationsPanel
+        isOpen
+        threads={[{ ...thread('overall', ['User', 'Claude']), file: 'general', line: 1 }]}
+        onSelect={() => {}}
+        comments={{
+          threadsByFile: new Map(),
+          onAddComment: vi.fn(),
+          onRemoveThread: vi.fn(),
+          onReplyToThread,
+          onRemoveMessage: vi.fn(),
+          onUpdateMessage: vi.fn(),
+        }}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('tab', { name: /Chat/ }));
+    const chat = within(screen.getByRole('region', { name: 'Chat' }));
+    expect(chat.getByText('overall message 0')).toBeInTheDocument();
+    expect(chat.getByText('overall message 1')).toBeInTheDocument();
+
+    fireEvent.change(chat.getByLabelText('Chat message'), {
+      target: { value: ' Split this PR. ' },
+    });
+    fireEvent.keyDown(chat.getByLabelText('Chat message'), { key: 'Enter' });
+
+    expect(onReplyToThread).toHaveBeenCalledWith('overall', 'Split this PR.');
+    await vi.waitFor(() => expect(chat.getByLabelText('Chat message')).toHaveValue(''));
+  });
+
+  it('starts a general thread when there is none', () => {
     const onAddComment = vi.fn(() => Promise.resolve());
     render(
       <ConversationsPanel
-        threads={[{ ...thread('overall', ['User']), file: 'general', line: 1 }]}
+        isOpen
+        threads={[]}
         onSelect={() => {}}
-        onClose={() => {}}
         comments={{
           threadsByFile: new Map(),
           onAddComment,
@@ -153,16 +170,10 @@ describe('ConversationsPanel', () => {
       />,
     );
 
-    const general = within(screen.getByRole('region', { name: 'General' }));
-    expect(general.getByText('overall message 0')).toBeInTheDocument();
-    expect(general.getByRole('button', { name: 'Add' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('tab', { name: /Chat/ }));
+    fireEvent.change(screen.getByLabelText('Chat message'), { target: { value: 'Looks good' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Send message' }));
 
-    fireEvent.change(general.getByLabelText('General comment'), {
-      target: { value: '  Split this PR.  ' },
-    });
-    fireEvent.click(general.getByRole('button', { name: 'Add' }));
-
-    expect(onAddComment).toHaveBeenCalledWith('general', 1, 'Split this PR.', undefined, 'new');
-    await vi.waitFor(() => expect(general.getByLabelText('General comment')).toHaveValue(''));
+    expect(onAddComment).toHaveBeenCalledWith('general', 1, 'Looks good', undefined, 'new');
   });
 });

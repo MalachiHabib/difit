@@ -12,6 +12,19 @@ interface CommentImportResponse {
   warnings?: string[];
 }
 
+type AckThread = {
+  id: string;
+  filePath: string;
+  position: { side: 'old' | 'new'; line: number | { start: number; end: number } };
+};
+
+/** Formats a thread's place as file and end line, like "src/app.ts:L42". */
+function threadLocation(thread: AckThread): string {
+  const line =
+    typeof thread.position.line === 'number' ? thread.position.line : thread.position.line.end;
+  return `${thread.filePath}:L${line}`;
+}
+
 function handleCommandError(error: unknown, port: number): never {
   if (error instanceof TypeError && error.message.includes('fetch failed')) {
     console.error(`Error: Cannot connect to difit server on port ${port}. Is the server running?`);
@@ -75,6 +88,55 @@ export function createCommentCommand(): Command {
             count: result.count ?? imports.length,
             warnings: result.warnings ?? [],
           }),
+        );
+      } catch (error) {
+        handleCommandError(error, opts.port);
+      }
+    });
+
+  comment
+    .command('ack')
+    .description('Mark comment threads as seen without replying, by thread ID or file:Lline')
+    .argument('<threads...>', 'thread IDs or locations like src/app.ts:L42')
+    .requiredOption('--port <port>', 'port of the running difit server', parseInt)
+    .option('--author <name>', 'who acknowledges, shown as "Seen by <name>"', 'Agent')
+    .action(async (targets: string[], opts: { port: number; author: string }) => {
+      try {
+        const response = await fetchFromAgent(`http://localhost:${opts.port}/api/comments-json`);
+        if (!response.ok) throw new Error('Failed to retrieve comments');
+        const { threads = [] } = (await response.json()) as { threads?: AckThread[] };
+
+        const matched = targets.map((target) => ({
+          target,
+          thread: threads.find(
+            (thread) => thread.id === target || threadLocation(thread) === target,
+          ),
+        }));
+        const missing = matched.filter(({ thread }) => !thread).map(({ target }) => target);
+        if (missing.length > 0) throw new Error(`No thread found for: ${missing.join(', ')}`);
+
+        const imports = matched.flatMap(({ thread }) =>
+          thread
+            ? [
+                {
+                  type: 'reply' as const,
+                  threadId: thread.id,
+                  filePath: thread.filePath,
+                  position: thread.position,
+                  author: opts.author,
+                  body: '✓',
+                },
+              ]
+            : [],
+        );
+        const added = await fetchFromAgent(`http://localhost:${opts.port}/api/comment-imports`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(imports),
+        });
+        if (!added.ok) throw new Error('Failed to acknowledge comments');
+        console.log(
+          JSON.stringify({ success: true, acknowledged: imports.map((i) => i.threadId) }),
         );
       } catch (error) {
         handleCommandError(error, opts.port);

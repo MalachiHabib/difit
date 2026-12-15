@@ -251,20 +251,20 @@ describe('App Component - Clear Comments Functionality', () => {
         expect(global.fetch).toHaveBeenCalledWith('/api/review-submissions', { method: 'POST' });
       });
       expect(await screen.findByText('Sent to agent')).toBeInTheDocument();
-      expect(screen.getByRole('status')).toHaveTextContent('Agent working');
+      expect(screen.getByRole('status')).toHaveTextContent('Working');
     });
   });
 
-  describe('Cleanup All Prompt Button', () => {
+  describe('Resolve All Conversations Button', () => {
     it('should not show delete button when no comments exist', async () => {
       mockComments = [];
 
       renderApp();
 
       await waitFor(() => {
-        // Cleanup All Prompt should not be visible without comments (dropdown doesn't exist)
+        // Resolve All Conversations should not be visible without comments (dropdown doesn't exist)
         expect(screen.queryByText('Copy All Prompt')).not.toBeInTheDocument();
-        expect(screen.queryByText('Cleanup All Prompt')).not.toBeInTheDocument();
+        expect(screen.queryByText('Resolve All Conversations')).not.toBeInTheDocument();
       });
     });
 
@@ -282,7 +282,7 @@ describe('App Component - Clear Comments Functionality', () => {
       });
 
       await waitFor(() => {
-        expect(screen.getByText('Cleanup All Prompt')).toBeInTheDocument();
+        expect(screen.getByText('Resolve All Conversations')).toBeInTheDocument();
       });
     });
 
@@ -301,7 +301,7 @@ describe('App Component - Clear Comments Functionality', () => {
       });
 
       await waitFor(() => {
-        const deleteButton = screen.getByText('Cleanup All Prompt');
+        const deleteButton = screen.getByText('Resolve All Conversations');
         fireEvent.click(deleteButton);
       });
 
@@ -1022,7 +1022,8 @@ describe('App Component - Revision-aware refetching', () => {
       expect(String(diffCalls[1]?.[0])).toContain('target=HEAD%5E');
     });
 
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Ignore Whitespace' }));
+    fireEvent.click(screen.getByRole('button', { name: /Noise/ }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Ignore whitespace changes' }));
 
     await waitFor(() => {
       const diffCalls = vi

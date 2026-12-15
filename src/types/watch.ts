@@ -38,11 +38,17 @@ interface CommentsChangedWatchEvent {
   timestamp: string;
 }
 
+interface NoiseChangedWatchEvent {
+  type: 'noiseChanged';
+  timestamp: string;
+}
+
 export type WatchEvent =
   | ConnectedWatchEvent
   | ReloadWatchEvent
   | ErrorWatchEvent
-  | CommentsChangedWatchEvent;
+  | CommentsChangedWatchEvent
+  | NoiseChangedWatchEvent;
 
 export interface ClientWatchState {
   isWatchEnabled: boolean;

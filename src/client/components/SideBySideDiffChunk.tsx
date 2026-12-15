@@ -19,6 +19,7 @@ import { useFileLevelTokensLookup } from '../contexts/FileLevelTokensContext';
 import { CommentButton } from './CommentButton';
 import { CommentForm } from './CommentForm';
 import { CommentThreadCard } from './CommentThreadCard';
+import { DoneMarker, useDoneThreads } from './DoneMarker';
 import { EnhancedPrismSyntaxHighlighter } from './EnhancedPrismSyntaxHighlighter';
 import { OpenInEditorButton } from './OpenInEditorButton';
 import type { AppearanceSettings } from './SettingsModal';
@@ -338,6 +339,7 @@ export function SideBySideDiffChunk({
     [],
   );
 
+  const doneThreads = useDoneThreads();
   const getThreadsForLine = (lineNumber: number, side: DiffSide) => {
     return threads
       .filter((thread) => {
@@ -516,7 +518,9 @@ export function SideBySideDiffChunk({
             const newThreads = sideLine.newLineNumber
               ? getThreadsForLine(sideLine.newLineNumber, 'new')
               : [];
-            const allThreads = [...oldThreads, ...newThreads];
+            const allThreads = [...oldThreads, ...newThreads].filter(
+              (thread) => !doneThreads.isHidden(thread),
+            );
 
             // Use the stored original indices
             const oldLineOriginalIndex = sideLine.oldLineOriginalIndex ?? -1;
@@ -658,7 +662,8 @@ export function SideBySideDiffChunk({
                     id={oldLineNavId}
                     className={`w-[var(--line-number-width)] min-w-[var(--line-number-width)] max-w-[var(--line-number-width)] px-2 text-right text-github-text-muted bg-github-bg-secondary border-r border-github-border select-none align-top relative overflow-visible ${highlightOldCell ? cellHighlightClass : ''}`}
                   >
-                    <span>{sideLine.oldLineNumber || ''}</span>
+                    <DoneMarker threads={doneThreads.doneOn(oldThreads)} />
+                    <span className="relative">{sideLine.oldLineNumber || ''}</span>
                     {hoveredLine?.side === 'old' &&
                       hoveredLine?.lineNumber === sideLine.oldLineNumber && (
                         <>
@@ -720,7 +725,8 @@ export function SideBySideDiffChunk({
                     id={newLineNavId}
                     className={`w-[var(--line-number-width)] min-w-[var(--line-number-width)] max-w-[var(--line-number-width)] px-2 text-right text-github-text-muted bg-github-bg-secondary border-r border-github-border select-none align-top relative overflow-visible ${highlightNewCell ? cellHighlightClass : ''}`}
                   >
-                    <span>{sideLine.newLineNumber || ''}</span>
+                    <DoneMarker threads={doneThreads.doneOn(newThreads)} />
+                    <span className="relative">{sideLine.newLineNumber || ''}</span>
                     {hoveredLine?.side === 'new' &&
                       hoveredLine?.lineNumber === sideLine.newLineNumber && (
                         <>
@@ -806,6 +812,7 @@ export function SideBySideDiffChunk({
                               <div className="m-2 mx-3">
                                 <CommentThreadCard
                                   thread={thread}
+                                  startOpen
                                   showAuthorBadges={showAuthorBadges}
                                   onRemoveThread={onRemoveThread}
                                   onReplyToThread={onReplyToThread}

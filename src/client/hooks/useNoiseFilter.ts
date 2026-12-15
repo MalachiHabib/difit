@@ -14,6 +14,8 @@ export type NoiseFilter = NoiseFilterResult & {
   hiddenPaths: string[];
   setHideImports: (hide: boolean) => void;
   setHiddenPaths: (patterns: string[]) => void;
+  /** Reads the saved noise settings again. */
+  reload: () => void;
 };
 
 function parseNoiseSettings(value: unknown): NoiseSettings {
@@ -30,15 +32,15 @@ export function useNoiseFilter(rawDiff: DiffResponse | null): NoiseFilter {
   const [settings, setSettings] = useState<NoiseSettings>(DEFAULT_NOISE_SETTINGS);
   const repositoryId = rawDiff?.repositoryId ?? '';
 
-  useEffect(() => {
-    let cancelled = false;
+  const reload = useCallback(() => {
     void fetchClientSettings().then((client) => {
-      if (!cancelled && client) setSettings(parseNoiseSettings(client.noise));
+      if (client) setSettings(parseNoiseSettings(client.noise));
     });
-    return () => {
-      cancelled = true;
-    };
   }, []);
+
+  useEffect(() => {
+    reload();
+  }, [reload]);
 
   const update = useCallback((next: (current: NoiseSettings) => NoiseSettings) => {
     setSettings((current) => {
@@ -70,5 +72,6 @@ export function useNoiseFilter(rawDiff: DiffResponse | null): NoiseFilter {
     hiddenPaths: settings.hiddenPaths[repositoryId] ?? [],
     setHideImports,
     setHiddenPaths,
+    reload,
   };
 }

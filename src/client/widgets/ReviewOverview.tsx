@@ -10,7 +10,7 @@ import type { AppearanceSettings } from '../components/SettingsModal';
 import { getWidgetComponent } from './registry';
 import { SaveImageButton } from './SaveImageButton';
 
-export const REVIEW_OVERVIEW_ID = 'review-overview';
+const REVIEW_OVERVIEW_ID = 'review-overview';
 
 /** Comment threads and actions, so a widget read from a file takes comments on its source lines. */
 export type WidgetComments = {
@@ -35,6 +35,8 @@ type ReviewOverviewProps = {
   files: DiffFile[];
   onOpenFile: (path: string) => void;
   comments?: WidgetComments;
+  /** Fills its container as a page of its own, with no collapse or fullscreen. */
+  page?: boolean;
 };
 
 type WidgetView = 'diagram' | 'source';
@@ -42,7 +44,13 @@ type WidgetView = 'diagram' | 'source';
 const widgetLabel = (widget: ReviewWidget, index: number) => widget.title ?? `Diagram ${index + 1}`;
 
 /** Shows the review's widgets as a card above the changed files, one tab per widget. */
-export function ReviewOverview({ widgets, files, onOpenFile, comments }: ReviewOverviewProps) {
+export function ReviewOverview({
+  widgets,
+  files,
+  onOpenFile,
+  comments,
+  page = false,
+}: ReviewOverviewProps) {
   const [isOpen, setIsOpen] = useState(true);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [selected, setSelected] = useState(0);
@@ -101,6 +109,27 @@ export function ReviewOverview({ widgets, files, onOpenFile, comments }: ReviewO
         comments={comments}
       />
     );
+
+  if (page) {
+    return (
+      <section
+        id={REVIEW_OVERVIEW_ID}
+        aria-label="Review overview"
+        className="flex h-full flex-col bg-github-bg-primary"
+      >
+        <header className="flex flex-wrap items-center gap-3 border-b border-github-border bg-github-bg-secondary px-5 py-2">
+          {tabs}
+          <div className="ml-auto flex items-center gap-2">
+            {viewToggle}
+            {saveButton(inlineBodyRef)}
+          </div>
+        </header>
+        <div ref={inlineBodyRef} className="min-h-0 flex-1 overflow-auto">
+          {body(true)}
+        </div>
+      </section>
+    );
+  }
 
   return (
     <section

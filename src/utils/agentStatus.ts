@@ -7,6 +7,8 @@ export type ReviewSubmissions = {
   working: boolean;
   /** When the agent started on the current send, as an ISO time. */
   workingSince?: string | null;
+  /** When the reviewer last sent comments, as an ISO time. */
+  lastSubmittedAt?: string | null;
   agentListening?: boolean;
   /** The name the agent gave for itself, like "pi" or "claude". */
   agentName?: string | null;

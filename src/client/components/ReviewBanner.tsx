@@ -91,7 +91,7 @@ export function ReviewBanner({
 }
 
 const AWAY_HINT =
-  'An agent shows as working while it works, and as listening while it waits with `difit comment wait`.';
+  'Working while the agent works, Waiting while it waits for your send with `difit comment wait`.';
 
 function AgentStatus({
   state,
@@ -111,11 +111,12 @@ function AgentStatus({
     return (
       <span
         role="status"
+        title={who}
         className="ml-auto flex shrink-0 items-center gap-2 rounded-full px-3 py-1 text-sm font-semibold text-white"
         style={{ backgroundColor: accent }}
       >
         <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-white" />
-        {who} working{since ? ` · ${formatElapsed(since)}` : ''}
+        Working{since ? ` · ${formatElapsed(since)}` : ''}
       </span>
     );
   }
@@ -123,24 +124,22 @@ function AgentStatus({
     return (
       <span
         role="status"
+        title={`${who} is waiting for your next send`}
         className="ml-auto flex shrink-0 items-center gap-2 text-sm text-github-text-secondary"
       >
         <span className="h-2.5 w-2.5 rounded-full bg-green-500" />
-        {who} listening
+        Waiting
       </span>
     );
   }
-  const awayLabel = lastSeen
-    ? `${who} away · last seen ${formatElapsed(lastSeen)} ago`
-    : 'No agent active';
   return (
     <span
       role="status"
-      title={AWAY_HINT}
+      title={lastSeen ? `${who} last seen ${formatElapsed(lastSeen)} ago. ${AWAY_HINT}` : AWAY_HINT}
       className="ml-auto flex shrink-0 items-center gap-2 rounded-full border border-yellow-500/60 px-3 py-1 text-sm text-yellow-600"
     >
       <span className="h-2.5 w-2.5 rounded-full bg-yellow-500" />
-      {awayLabel}
+      Away
     </span>
   );
 }

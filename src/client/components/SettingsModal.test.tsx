@@ -30,6 +30,8 @@ const baseSettings = {
   },
   colorVision: 'normal' as const,
   autoViewedPatterns: [],
+  commentStyle: 'classic' as const,
+  showViewedProgress: true,
 };
 
 describe('SettingsModal', () => {

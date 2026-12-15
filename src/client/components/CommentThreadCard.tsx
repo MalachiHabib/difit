@@ -2,7 +2,20 @@ import { Check, ChevronDown, ChevronRight, Edit2, MessageSquare, Trash2 } from '
 import React, { useEffect, useRef, useState } from 'react';
 
 import { type CommentThread, type DiffCommentMessage } from '../../types/diff';
+import { useCommentStyle } from '../contexts/CommentStyleContext';
 import { useClickOutside } from '../hooks/useClickOutside';
+import {
+  chosenOption,
+  firstLine,
+  isAck,
+  isAnswerPending,
+  isSettled,
+  summaryOf,
+  optionAnswer,
+  threadState,
+  type OptionAnswer,
+  type ThreadState,
+} from '../../utils/threadState';
 import { threadLocation, threadTurn } from '../utils/threadTurn';
 
 import { CommentBodyRenderer } from './CommentBodyRenderer';
@@ -13,6 +26,7 @@ import { ThreadLabels } from './ThreadLabels';
 interface ThreadMessageItemProps {
   message: DiffCommentMessage;
   showAuthorBadge: boolean;
+  isNew?: boolean;
   syntaxTheme?: AppearanceSettings['syntaxTheme'];
   filename?: string;
   originalCode?: string;
@@ -24,6 +38,7 @@ interface ThreadMessageItemProps {
 function ThreadMessageItem({
   message,
   showAuthorBadge,
+  isNew = false,
   syntaxTheme,
   filename,
   originalCode,
@@ -81,11 +96,21 @@ function ThreadMessageItem({
       {!isEditing ? (
         <>
           <div className="min-w-0 flex-1">
-            {showAuthorHeader && (
+            {(showAuthorHeader || isNew) && (
               <div className="mb-2 flex min-w-0 items-center gap-2 pr-2 text-xs text-github-text-secondary">
-                <span className="inline-flex items-center rounded-full border border-github-border bg-github-bg-primary px-2 py-0.5 text-[11px] font-medium text-github-text-primary">
-                  {message.author}
-                </span>
+                {showAuthorHeader && (
+                  <span className="inline-flex items-center rounded-full border border-github-border bg-github-bg-primary px-2 py-0.5 text-[11px] font-medium text-github-text-primary">
+                    {message.author}
+                  </span>
+                )}
+                {isNew && (
+                  <span
+                    className="inline-flex items-center rounded-full bg-github-accent px-2 py-0.5 text-[11px] font-semibold text-white"
+                    title="Added since you last sent comments"
+                  >
+                    New
+                  </span>
+                )}
               </div>
             )}
 
@@ -185,6 +210,8 @@ interface CommentThreadCardProps {
   /** Replaces the file and line shown in the header. */
   location?: string;
   syntaxTheme?: AppearanceSettings['syntaxTheme'];
+  /** Opens the thread even if it is done. */
+  startOpen?: boolean;
 }
 
 export function CommentThreadCard({
@@ -197,11 +224,22 @@ export function CommentThreadCard({
   onClick,
   location,
   syntaxTheme,
+  startOpen = false,
 }: CommentThreadCardProps) {
+  const style = useCommentStyle();
+  const isClassic = style === 'classic';
+  const state = threadState(thread);
   const [isReplying, setIsReplying] = useState(false);
-  const [isCollapsed, setIsCollapsed] = useState(false);
+  // A thread folds away once it needs nothing from the reviewer: the agent acted on it, or, in
+  // Decisions, the reviewer picked an option.
+  const settled = isSettled(thread, style);
+  const [isCollapsed, setIsCollapsed] = useState(settled && !startOpen);
   const [showAllReplies, setShowAllReplies] = useState(false);
   const turn = threadTurn(thread);
+
+  useEffect(() => {
+    if (settled && !startOpen) setIsCollapsed(true);
+  }, [settled, startOpen]);
 
   const toggleCollapsed = (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -213,13 +251,29 @@ export function CommentThreadCard({
   // A long thread shows its opening comment and latest two replies, so the current point stays in view.
   const replies = thread.messages.slice(1);
   const hiddenReplies = showAllReplies || replies.length <= 3 ? 0 : replies.length - 2;
+  const lastMessage = thread.messages.at(-1) ?? rootMessage;
+  // Options stay pickable while the agent waits on an answer, and while a picked one is unsent.
+  const answer =
+    style === 'decisions' && (state === 'needs-you' || isAnswerPending(thread))
+      ? optionAnswer(thread)
+      : undefined;
+  const chosen = style === 'decisions' ? chosenOption(thread) : undefined;
+  const collapsedSummary =
+    chosen && state !== 'needs-you'
+      ? `You chose (${chosen.letter}) ${chosen.label}`
+      : state === 'done'
+        ? summaryOf(lastMessage.body)
+        : firstLine(rootMessage.body);
 
   return (
     <div
       id={`comment-thread-${thread.id}`}
-      className={`rounded-md border border-yellow-600/50 border-l-4 border-l-yellow-400 bg-github-bg-tertiary p-3 shadow-sm transition-all ${
-        onClick ? 'cursor-pointer hover:shadow-md' : ''
-      }`}
+      data-thread-state={isClassic ? undefined : state}
+      className={`rounded-md border p-3 shadow-sm transition-all ${
+        isClassic
+          ? 'border-yellow-600/50 border-l-4 border-l-yellow-400 bg-github-bg-tertiary'
+          : CARD_STYLES[state]
+      } ${onClick ? 'cursor-pointer hover:shadow-md' : ''}`}
       onClick={onClick}
     >
       <div className={`flex items-center justify-between gap-3 ${isCollapsed ? '' : 'mb-3'}`}>
@@ -243,20 +297,31 @@ export function CommentThreadCard({
           >
             {location ?? threadLocation(thread)}
           </span>
-          <span
-            className={`inline-flex h-5 shrink-0 items-center gap-1.5 rounded-full px-2 text-[10px] font-medium ${
-              turn === 'you'
-                ? 'bg-github-accent/15 text-github-accent'
-                : 'border border-github-border text-github-text-muted'
-            }`}
-          >
+          {!isClassic && <StatePill state={state} />}
+          {thread.isNew && (
             <span
-              aria-hidden
-              className={`h-1.5 w-1.5 rounded-full ${turn === 'you' ? 'bg-github-accent' : 'bg-github-text-muted'}`}
-            />
-            {turn === 'you' ? 'Your turn' : 'Waiting on agent'}
-          </span>
-          <ThreadLabels thread={thread} />
+              className="inline-flex h-5 shrink-0 items-center rounded-full bg-github-accent px-2 text-[10px] font-semibold text-white"
+              title="Added since you last sent comments"
+            >
+              New
+            </span>
+          )}
+          {isClassic && (
+            <span
+              className={`inline-flex h-5 shrink-0 items-center gap-1.5 rounded-full px-2 text-[10px] font-medium ${
+                turn === 'you'
+                  ? 'bg-github-accent/15 text-github-accent'
+                  : 'border border-github-border text-github-text-muted'
+              }`}
+            >
+              <span
+                aria-hidden
+                className={`h-1.5 w-1.5 rounded-full ${turn === 'you' ? 'bg-github-accent' : 'bg-github-text-muted'}`}
+              />
+              {turn === 'you' ? 'Your turn' : 'Waiting on agent'}
+            </span>
+          )}
+          {isClassic && <ThreadLabels thread={thread} />}
           {thread.isOutdated && (
             <span
               className="inline-flex h-5 shrink-0 items-center rounded-full border border-github-text-muted px-2 text-[10px] font-medium text-github-text-muted"
@@ -274,7 +339,7 @@ export function CommentThreadCard({
               title="Expand thread"
             >
               <span className="min-w-0 flex-1 truncate text-github-text-secondary">
-                {rootMessage.body.split('\n')[0]}
+                {isClassic ? rootMessage.body.split('\n')[0] : collapsedSummary}
               </span>
               <span
                 className="inline-flex shrink-0 items-center gap-1 text-github-text-muted"
@@ -308,6 +373,7 @@ export function CommentThreadCard({
           <ThreadMessageItem
             message={rootMessage}
             showAuthorBadge={showAuthorBadges}
+            isNew={thread.newMessageIds?.includes(rootMessage.id)}
             syntaxTheme={syntaxTheme}
             filename={thread.file}
             originalCode={thread.codeContent}
@@ -327,19 +393,41 @@ export function CommentThreadCard({
             </button>
           )}
 
-          {replies.slice(hiddenReplies).map((message) => (
-            <div key={message.id} className="ml-4 border-l border-github-border pl-3">
-              <ThreadMessageItem
-                message={message}
-                showAuthorBadge={showAuthorBadges}
-                syntaxTheme={syntaxTheme}
-                filename={thread.file}
-                originalCode={thread.codeContent}
-                onUpdate={(newBody) => onUpdateMessage(thread.id, message.id, newBody)}
-                onDelete={() => onRemoveMessage(thread.id, message.id)}
+          {replies.slice(hiddenReplies).map((message) =>
+            message.author?.trim() !== 'User' && isAck(message.body) ? (
+              <p
+                key={message.id}
+                className="ml-4 flex items-center gap-1 border-l border-github-border pl-3 text-xs text-github-text-muted"
+              >
+                <Check size={12} /> Acknowledged by {message.author || 'agent'}
+              </p>
+            ) : (
+              <div key={message.id} className="ml-4 border-l border-github-border pl-3">
+                <ThreadMessageItem
+                  message={message}
+                  showAuthorBadge={showAuthorBadges}
+                  isNew={thread.newMessageIds?.includes(message.id)}
+                  syntaxTheme={syntaxTheme}
+                  filename={thread.file}
+                  originalCode={thread.codeContent}
+                  onUpdate={(newBody) => onUpdateMessage(thread.id, message.id, newBody)}
+                  onDelete={() => onRemoveMessage(thread.id, message.id)}
+                />
+              </div>
+            ),
+          )}
+
+          {answer && (
+            <div className="ml-4 border-l border-github-border pl-3">
+              <OptionButtons
+                answer={answer}
+                onPick={(letter) =>
+                  pickOption(thread, answer, letter, onReplyToThread, onUpdateMessage)
+                }
+                onOther={() => setIsReplying(true)}
               />
             </div>
-          ))}
+          )}
 
           <div
             className="ml-4 border-l border-github-border pl-3"
@@ -373,6 +461,112 @@ export function CommentThreadCard({
             )}
           </div>
         </div>
+      )}
+    </div>
+  );
+}
+
+const CARD_STYLES: Record<ThreadState, string> = {
+  'needs-you': 'border-github-accent/60 border-l-4 border-l-github-accent bg-github-bg-tertiary',
+  'with-agent': 'border-github-border border-l-4 border-l-github-text-muted bg-github-bg-secondary',
+  note: 'border-github-border border-l-4 border-l-github-border bg-github-bg-secondary',
+  done: 'border-github-border border-l-4 border-l-green-600/60 bg-github-bg-secondary opacity-80',
+};
+
+const STATE_PILLS: Record<ThreadState, { label: string; className: string }> = {
+  'needs-you': { label: 'Needs you', className: 'bg-github-accent text-white' },
+  'with-agent': {
+    label: 'With agent',
+    className: 'border border-github-border text-github-text-muted',
+  },
+  note: { label: 'Note', className: 'border border-github-border text-github-text-secondary' },
+  done: { label: 'Done', className: 'bg-green-600/15 text-green-600' },
+};
+
+/** Shows where a thread stands as a small pill. */
+function StatePill({ state }: { state: ThreadState }) {
+  const pill = STATE_PILLS[state];
+  return (
+    <span
+      className={`inline-flex h-5 shrink-0 items-center gap-1 rounded-full px-2 text-[10px] font-semibold ${pill.className}`}
+    >
+      {state === 'done' && <Check size={10} />}
+      {pill.label}
+    </span>
+  );
+}
+
+/** Answers a thread's options with a letter. If the reviewer already picked one, changes that answer. */
+export function pickOption(
+  thread: CommentThread,
+  answer: OptionAnswer,
+  letter: string,
+  onReplyToThread: (threadId: string, body: string) => Promise<void>,
+  onUpdateMessage: (threadId: string, messageId: string, newBody: string) => void,
+) {
+  if (answer.chosen?.letter === letter) return;
+  if (answer.answerId) {
+    onUpdateMessage(thread.id, answer.answerId, letter);
+  } else {
+    void onReplyToThread(thread.id, letter);
+  }
+}
+
+/** Shows a thread's options as buttons, with the picked one filled in, and a button to write your own. */
+export function OptionButtons({
+  answer,
+  onPick,
+  onOther,
+  stacked = false,
+}: {
+  answer: OptionAnswer;
+  onPick: (letter: string) => void;
+  onOther: () => void;
+  stacked?: boolean;
+}) {
+  return (
+    <div
+      role="group"
+      aria-label="Answer"
+      className={`flex gap-1.5 ${stacked ? 'flex-col' : 'flex-wrap'}`}
+      onClick={(e) => e.stopPropagation()}
+    >
+      {answer.options.map((option, index) => {
+        const picked = answer.chosen?.letter === option.letter;
+        const recommended = !answer.chosen && index === 0;
+        return (
+          <button
+            key={option.letter}
+            type="button"
+            aria-pressed={picked}
+            onClick={() => onPick(option.letter)}
+            title={option.label}
+            className={`flex max-w-full items-center gap-1.5 truncate rounded-md border px-2.5 py-1.5 text-left text-xs font-medium transition-colors ${
+              picked
+                ? 'border-github-accent bg-github-accent text-white'
+                : recommended
+                  ? 'border-github-accent bg-github-bg-primary text-github-text-primary hover:bg-github-bg-secondary'
+                  : 'border-github-border bg-github-bg-primary text-github-text-primary hover:bg-github-bg-secondary'
+            }`}
+          >
+            {picked && <Check size={12} className="shrink-0" />}
+            <span className="truncate">
+              ({option.letter}) {option.label}
+            </span>
+          </button>
+        );
+      })}
+      <button
+        type="button"
+        onClick={onOther}
+        className="rounded-md border border-dashed border-github-border px-2.5 py-1.5 text-left text-xs text-github-text-secondary hover:bg-github-bg-secondary hover:text-github-text-primary"
+      >
+        Something else...
+      </button>
+      {answer.chosen && (
+        <span className="self-center text-[11px] text-github-text-muted">
+          Sends with your next send
+        </span>
       )}
     </div>
   );

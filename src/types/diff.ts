@@ -225,6 +225,12 @@ export interface CommentThread {
   updatedAt: string;
   codeContent?: string;
   isOutdated?: boolean;
+  /** True when the agent added a message since the reviewer last sent comments. */
+  isNew?: boolean;
+  /** The IDs of messages the agent added since the reviewer last sent comments. */
+  newMessageIds?: string[];
+  /** True when the reviewer's last message hasn't been sent to the agent yet. */
+  isUnsent?: boolean;
   messages: DiffCommentMessage[];
   category?: CommentCategory;
   tags?: string[];

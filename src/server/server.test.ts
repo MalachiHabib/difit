@@ -881,15 +881,25 @@ describe('Server Integration Tests', () => {
       const url = `http://localhost:${port}/api/review-submissions`;
       const before = ((await (await fetch(url)).json()) as { count: number }).count;
 
-      const sent = (await (await fetch(url, { method: 'POST' })).json()) as { count: number };
+      const sent = (await (await fetch(url, { method: 'POST' })).json()) as {
+        count: number;
+        lastSubmittedAt: string | null;
+      };
       expect(sent.count).toBe(before + 1);
-      expect(((await (await fetch(url)).json()) as { count: number }).count).toBe(before + 1);
+      expect(sent.lastSubmittedAt).toEqual(expect.any(String));
+      const after = (await (await fetch(url)).json()) as {
+        count: number;
+        lastSubmittedAt: string | null;
+      };
+      expect(after.count).toBe(before + 1);
+      expect(after.lastSubmittedAt).toBe(sent.lastSubmittedAt);
     });
 
-    it('marks the agent working on each send until it reports idle', async () => {
+    it('marks a listening agent working on each send until it reports idle', async () => {
       const url = `http://localhost:${port}/api/review-submissions`;
       const read = async () => ((await (await fetch(url)).json()) as { working: boolean }).working;
 
+      await fetch(`${url}?agent=1`);
       await fetch(url, { method: 'POST' });
       expect(await read()).toBe(true);
 
@@ -947,6 +957,7 @@ describe('Server Integration Tests', () => {
 
       vi.useFakeTimers({ toFake: ['Date'] });
       try {
+        await fetch(`${url}?agent=1`);
         await fetch(url, { method: 'POST' });
         expect((await read()).working).toBe(true);
 
@@ -955,6 +966,28 @@ describe('Server Integration Tests', () => {
         const state = await read();
         expect(state.working).toBe(false);
         expect(state.workingSince).toBeNull();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('does not mark the agent working on a send when no agent is listening', async () => {
+      const url = `http://localhost:${port}/api/review-submissions`;
+      type State = { working: boolean; agentListening: boolean; count: number };
+      const read = async () => (await (await fetch(url)).json()) as State;
+
+      vi.useFakeTimers({ toFake: ['Date'] });
+      try {
+        await fetch(`${url}/idle`, { method: 'POST' });
+        vi.setSystemTime(Date.now() + 10 * 60_000);
+        const before = (await read()).count;
+
+        await fetch(url, { method: 'POST' });
+
+        const state = await read();
+        expect(state.agentListening).toBe(false);
+        expect(state.working).toBe(false);
+        expect(state.count).toBe(before + 1);
       } finally {
         vi.useRealTimers();
       }
@@ -1222,6 +1255,29 @@ describe('Server Integration Tests', () => {
           process.env.DIFIT_CONFIG_DIR = originalConfigDir;
         }
         await fs.rm(configDir, { recursive: true, force: true });
+      });
+
+      it('POST /api/noise/hidden-paths adds globs to this repo once each', async () => {
+        const hide = (patterns: unknown) =>
+          fetch(`http://localhost:${port}/api/noise/hidden-paths`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ patterns }),
+          });
+
+        expect((await hide(['**/*.lock'])).ok).toBe(true);
+        const second = await hide(['**/*.lock', ' src/gen/** ']);
+        expect(await second.json()).toEqual({ patterns: ['**/*.lock', 'src/gen/**'] });
+
+        const settings = (await (
+          await fetch(`http://localhost:${port}/api/user-settings`)
+        ).json()) as { client: { noise: { hiddenPaths: Record<string, string[]> } } };
+        expect(Object.values(settings.client.noise.hiddenPaths)).toEqual([
+          ['**/*.lock', 'src/gen/**'],
+        ]);
+
+        expect((await hide([])).status).toBe(400);
+        expect((await hide(['ok', 3])).status).toBe(400);
       });
 
       it('GET /api/user-settings returns defaults when no config exists', async () => {

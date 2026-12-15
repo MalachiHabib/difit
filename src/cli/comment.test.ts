@@ -347,6 +347,70 @@ describe('comment subcommand integration', () => {
     });
   });
 
+  describe('ack', () => {
+    const threads = {
+      threads: [
+        { id: 'abc123', filePath: 'src/a.ts', position: { side: 'new', line: 42 } },
+        {
+          id: 'def456',
+          filePath: 'src/b.ts',
+          position: { side: 'new', line: { start: 3, end: 5 } },
+        },
+      ],
+    };
+
+    it('replies with a tick on threads found by ID or by file and end line', async () => {
+      mockFetch
+        .mockResolvedValueOnce(jsonResponse(threads))
+        .mockResolvedValueOnce(jsonResponse({ success: true }));
+
+      await createCommentCommand().parseAsync([
+        'node',
+        'difit',
+        'ack',
+        '--port',
+        '4966',
+        '--author',
+        'Claude',
+        'abc123',
+        'src/b.ts:L5',
+      ]);
+
+      const [url, init] = mockFetch.mock.calls[1] ?? [];
+      expect(url).toBe('http://localhost:4966/api/comment-imports');
+      expect(JSON.parse(String(init?.body))).toEqual([
+        {
+          type: 'reply',
+          threadId: 'abc123',
+          filePath: 'src/a.ts',
+          position: { side: 'new', line: 42 },
+          author: 'Claude',
+          body: '✓',
+        },
+        {
+          type: 'reply',
+          threadId: 'def456',
+          filePath: 'src/b.ts',
+          position: { side: 'new', line: { start: 3, end: 5 } },
+          author: 'Claude',
+          body: '✓',
+        },
+      ]);
+      expect(consoleOutput[0]).toBe(
+        JSON.stringify({ success: true, acknowledged: ['abc123', 'def456'] }),
+      );
+    });
+
+    it('exits with an error when a thread is not found', async () => {
+      mockFetch.mockResolvedValueOnce(jsonResponse(threads));
+
+      await createCommentCommand().parseAsync(['node', 'difit', 'ack', '--port', '4966', 'nope']);
+
+      expect(process.exit).toHaveBeenCalledWith(1);
+      expect(mockFetch).toHaveBeenCalledTimes(1);
+    });
+  });
+
   describe('resolve', () => {
     it('sends DELETE requests for each thread ID', async () => {
       mockFetch.mockResolvedValue(jsonResponse({ success: true, threadId: 'abc123', version: 2 }));

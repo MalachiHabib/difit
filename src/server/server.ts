@@ -199,6 +199,7 @@ export async function startServer(
   // Counts how many times the reviewer pressed "Send to agent", so an agent can wait for the next one,
   // and tracks whether the agent is still working on the latest send.
   let reviewSubmissions = 0;
+  let lastSubmittedAt: string | null = null;
   // An agent is working from a send, or a call it makes, until it reports idle or goes quiet for
   // the grace. So an agent that never runs `comment wait` still stops showing as working.
   let agentIdle = true;
@@ -218,6 +219,15 @@ export async function startServer(
     if (!isAgentWorking()) workingSince = new Date().toISOString();
     agentIdle = false;
     lastAgentActivityAt = Date.now();
+  };
+
+  const isAgentListening = () => Date.now() - lastAgentPollAt < AGENT_LISTENING_GRACE_MS;
+
+  // A send only sets the agent working if one is listening, since otherwise nothing picks it up.
+  const noteSend = () => {
+    reviewSubmissions += 1;
+    lastSubmittedAt = new Date().toISOString();
+    if (isAgentListening()) markWorking();
   };
 
   const noteAgent = (name: string | null) => {
@@ -242,7 +252,8 @@ export async function startServer(
       count: reviewSubmissions,
       working,
       workingSince: working ? workingSince : null,
-      agentListening: Date.now() - lastAgentPollAt < AGENT_LISTENING_GRACE_MS,
+      lastSubmittedAt,
+      agentListening: isAgentListening(),
       agentName: lastAgentName,
       agentLastSeen: lastAgentSeenAt ? new Date(lastAgentSeenAt).toISOString() : null,
     };
@@ -258,8 +269,7 @@ export async function startServer(
   });
 
   app.post('/api/review-submissions', (_req, res) => {
-    reviewSubmissions += 1;
-    markWorking();
+    noteSend();
     res.json(reviewSubmissionsState());
   });
 
@@ -963,8 +973,7 @@ export async function startServer(
   app.post('/api/commit/request', (req, res) => {
     const notes = readText(req.body, 'notes') ?? '';
     const lastMessage = commitRequest?.status === 'proposed' ? commitRequest.message : '';
-    reviewSubmissions += 1;
-    markWorking();
+    noteSend();
     commitRequest = { status: 'requested', notes, message: lastMessage, send: reviewSubmissions };
     res.json({ request: commitRequest });
   });
@@ -993,8 +1002,7 @@ export async function startServer(
       res.status(409).json({ error: 'There is no proposal to approve' });
       return;
     }
-    reviewSubmissions += 1;
-    markWorking();
+    noteSend();
     commitRequest = { ...commitRequest, status: 'approved', message, send: reviewSubmissions };
     res.json({ request: commitRequest });
   });
@@ -1024,6 +1032,38 @@ export async function startServer(
     } catch (error) {
       console.error('Error saving user settings:', error);
       res.status(500).json({ error: 'Failed to save user settings' });
+    }
+  });
+
+  // Adds file globs to this repo's hidden files, and tells open pages to read the noise settings again.
+  app.post('/api/noise/hidden-paths', async (req, res) => {
+    const raw: unknown = (req.body as { patterns?: unknown } | undefined)?.patterns;
+    const patterns = Array.isArray(raw)
+      ? raw.flatMap((pattern) =>
+          typeof pattern === 'string' && pattern.trim() ? [pattern.trim()] : [],
+        )
+      : [];
+    if (!Array.isArray(raw) || patterns.length === 0 || patterns.length !== raw.length) {
+      res.status(400).json({ error: 'Expected a non-empty list of glob patterns' });
+      return;
+    }
+
+    try {
+      const config = await readUserConfig();
+      const noise = (config.client.noise ?? {}) as {
+        hiddenPaths?: Record<string, string[]>;
+      };
+      const hiddenPaths = noise.hiddenPaths ?? {};
+      const current = hiddenPaths[repositoryId] ?? [];
+      const next = [...new Set([...current, ...patterns])];
+      await updateUserClientSettings({
+        noise: { ...noise, hiddenPaths: { ...hiddenPaths, [repositoryId]: next } },
+      });
+      fileWatcher.broadcast({ type: 'noiseChanged', timestamp: new Date().toISOString() });
+      res.json({ patterns: next });
+    } catch (error) {
+      console.error('Error saving noise settings:', error);
+      res.status(500).json({ error: 'Failed to save noise settings' });
     }
   });
 
