@@ -44,8 +44,16 @@ describe('ReviewBanner', () => {
     expect(screen.getByRole('status')).toHaveTextContent('pi listening');
   });
 
-  it('warns when no agent is listening', () => {
+  it('shows when the agent was last seen while it is away', () => {
+    const oneMinuteAgo = new Date(Date.now() - 60_000).toISOString();
+    render(
+      <ReviewBanner branch="b" agentState="away" agentName="pi" agentLastSeen={oneMinuteAgo} />,
+    );
+    expect(screen.getByRole('status')).toHaveTextContent(/pi away · last seen 1m ago/);
+  });
+
+  it('shows no active agent when it has never called difit', () => {
     render(<ReviewBanner branch="b" agentState="away" />);
-    expect(screen.getByRole('status')).toHaveTextContent('No agent listening');
+    expect(screen.getByRole('status')).toHaveTextContent('No agent active');
   });
 });

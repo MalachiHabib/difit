@@ -1334,6 +1334,7 @@ function App() {
           }
           workingSince={submissions?.workingSince ?? undefined}
           agentName={submissions?.agentName ?? undefined}
+          agentLastSeen={submissions?.agentLastSeen ?? undefined}
         />
         <header
           className={`bg-github-bg-secondary border-b border-github-border flex ${

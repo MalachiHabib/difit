@@ -8,9 +8,14 @@ export type ReviewSubmissions = {
   /** When the agent started on the current send, as an ISO time. */
   workingSince?: string | null;
   agentListening?: boolean;
-  /** The name the polling agent gave for itself, like "pi" or "claude". */
+  /** The name the agent gave for itself, like "pi" or "claude". */
   agentName?: string | null;
+  /** When the agent last called difit, as an ISO time. */
+  agentLastSeen?: string | null;
 };
+
+/** Header CLI calls carry when they come from an agent, named with the agent, like "pi". */
+export const AGENT_HEADER = 'x-difit-agent';
 
 /**
  * Name of the agent running this process, from `AI_AGENT` (pi sets "pi", Claude Code sets its own
@@ -23,6 +28,12 @@ export function detectAgentName(
   if (name) return name;
   if (env.CLAUDECODE || env.CLAUDE_CODE_ENTRYPOINT) return 'claude';
   return undefined;
+}
+
+/** Headers marking a CLI call as an agent's, named with `name` or this process's agent. */
+export function agentHeaders(name?: string): Record<string, string> {
+  const agent = name?.trim() || detectAgentName();
+  return agent ? { [AGENT_HEADER]: agent } : {};
 }
 
 /** Gets the agent's state from a review's submissions. Working wins over listening. */

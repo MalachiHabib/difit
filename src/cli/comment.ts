@@ -3,7 +3,7 @@ import { Command, Option } from 'commander';
 import { detectAgentName } from '../utils/agentStatus.js';
 import { parseCommentImportValue } from '../utils/commentImports.js';
 
-import { detectStdinSource, readStdin } from './utils.js';
+import { detectStdinSource, fetchFromAgent, readStdin } from './utils.js';
 
 interface CommentImportResponse {
   success?: boolean;
@@ -53,7 +53,7 @@ export function createCommentCommand(): Command {
         const input = await parseCommentAddInput(json);
         const imports = parseCommentImportValue(input);
 
-        const response = await fetch(`http://localhost:${opts.port}/api/comment-imports`, {
+        const response = await fetchFromAgent(`http://localhost:${opts.port}/api/comment-imports`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(imports),
@@ -91,7 +91,7 @@ export function createCommentCommand(): Command {
     .action(async (opts: { port: number; format: string }) => {
       try {
         const endpoint = opts.format === 'json' ? '/api/comments-json' : '/api/comments-output';
-        const response = await fetch(`http://localhost:${opts.port}${endpoint}`);
+        const response = await fetchFromAgent(`http://localhost:${opts.port}${endpoint}`);
 
         if (!response.ok) {
           console.error('Error: Failed to retrieve comments');
@@ -177,7 +177,7 @@ export function createCommentCommand(): Command {
               status: 'resolved' | 'notFound' | 'error';
               error?: string;
             }> => {
-              const response = await fetch(
+              const response = await fetchFromAgent(
                 `http://localhost:${opts.port}/api/comments/${encodeURIComponent(threadId)}`,
                 { method: 'DELETE' },
               );

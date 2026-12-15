@@ -49,6 +49,25 @@ describe('getSessionStatus', () => {
     expect(await getSessionStatus(session)).toMatchObject({ agent: 'listening', agentName: 'pi' });
   });
 
+  it('passes on when the agent was last seen', async () => {
+    vi.mocked(fetch).mockImplementation((url) =>
+      String(url).endsWith('/api/comments-json')
+        ? reply({ threads: [] })
+        : reply({
+            count: 1,
+            working: false,
+            agentListening: false,
+            agentName: 'pi',
+            agentLastSeen: '2026-12-15T01:02:00.000Z',
+          }),
+    );
+
+    expect(await getSessionStatus(session)).toMatchObject({
+      agent: 'away',
+      agentLastSeen: '2026-12-15T01:02:00.000Z',
+    });
+  });
+
   it('marks a review that does not answer as unreachable', async () => {
     vi.mocked(fetch).mockRejectedValue(new Error('ECONNREFUSED'));
 

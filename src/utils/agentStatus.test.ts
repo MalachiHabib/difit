@@ -1,6 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
-import { detectAgentName, formatElapsed, getAgentState } from './agentStatus';
+import { agentHeaders, detectAgentName, formatElapsed, getAgentState } from './agentStatus';
 
 describe('getAgentState', () => {
   it('is working while a send is being worked on, even if no agent is polling', () => {
@@ -37,5 +37,22 @@ describe('detectAgentName', () => {
 
   it('is undefined when nothing identifies the agent', () => {
     expect(detectAgentName({})).toBeUndefined();
+  });
+});
+
+describe('agentHeaders', () => {
+  it('names the agent when one is running this process', () => {
+    expect(agentHeaders('pi')).toEqual({ 'x-difit-agent': 'pi' });
+  });
+
+  it('is empty when nothing identifies the agent', () => {
+    vi.stubEnv('AI_AGENT', '');
+    vi.stubEnv('CLAUDECODE', '');
+    vi.stubEnv('CLAUDE_CODE_ENTRYPOINT', '');
+    try {
+      expect(agentHeaders()).toEqual({});
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 });

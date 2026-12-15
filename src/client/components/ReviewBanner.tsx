@@ -12,6 +12,8 @@ type ReviewBannerProps = {
   agentName?: string;
   /** When the agent started on the current send, as an ISO time. */
   workingSince?: string;
+  /** When the agent last called difit, as an ISO time. */
+  agentLastSeen?: string;
 };
 
 /** Gets a hue from 0 to 359 for a piece of text, the same every time. */
@@ -33,6 +35,7 @@ export function ReviewBanner({
   agentState,
   agentName,
   workingSince,
+  agentLastSeen,
 }: ReviewBannerProps) {
   if (!branch && !title) return null;
   const hue = hueOf(`${repoName ?? ''}:${branch ?? title ?? ''}`);
@@ -68,7 +71,13 @@ export function ReviewBanner({
         </span>
       )}
       {agentState && (
-        <AgentStatus state={agentState} name={agentName} since={workingSince} accent={accent} />
+        <AgentStatus
+          state={agentState}
+          name={agentName}
+          since={workingSince}
+          lastSeen={agentLastSeen}
+          accent={accent}
+        />
       )}
       {working && (
         <span
@@ -81,17 +90,20 @@ export function ReviewBanner({
   );
 }
 
-const AWAY_HINT = 'Send to agent reaches no one until an agent runs `difit comment wait`.';
+const AWAY_HINT =
+  'An agent shows as working while it works, and as listening while it waits with `difit comment wait`.';
 
 function AgentStatus({
   state,
   name,
   since,
+  lastSeen,
   accent,
 }: {
   state: AgentState;
   name?: string;
   since?: string;
+  lastSeen?: string;
   accent: string;
 }) {
   const who = name ?? 'Agent';
@@ -118,6 +130,9 @@ function AgentStatus({
       </span>
     );
   }
+  const awayLabel = lastSeen
+    ? `${who} away · last seen ${formatElapsed(lastSeen)} ago`
+    : 'No agent active';
   return (
     <span
       role="status"
@@ -125,7 +140,7 @@ function AgentStatus({
       className="ml-auto flex shrink-0 items-center gap-2 rounded-full border border-yellow-500/60 px-3 py-1 text-sm text-yellow-600"
     >
       <span className="h-2.5 w-2.5 rounded-full bg-yellow-500" />
-      No agent listening
+      {awayLabel}
     </span>
   );
 }

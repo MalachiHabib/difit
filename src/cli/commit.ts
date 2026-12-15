@@ -1,5 +1,7 @@
 import { Command } from 'commander';
 
+import { fetchFromAgent } from './utils.js';
+
 /** Creates the `commit` command, which an agent uses to propose a commit message to the reviewer. */
 export function createCommitCommand(): Command {
   const commit = new Command('commit').description(
@@ -13,7 +15,7 @@ export function createCommitCommand(): Command {
     .requiredOption('--message <message>', 'the proposed commit message')
     .action(async (opts: { port: number; message: string }) => {
       try {
-        const response = await fetch(`http://localhost:${opts.port}/api/commit/proposal`, {
+        const response = await fetchFromAgent(`http://localhost:${opts.port}/api/commit/proposal`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ message: opts.message }),

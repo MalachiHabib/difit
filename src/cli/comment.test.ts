@@ -97,6 +97,9 @@ describe('comment subcommand integration', () => {
   beforeEach(() => {
     mockFetch = vi.fn<typeof fetch>();
     globalThis.fetch = mockFetch;
+    vi.stubEnv('AI_AGENT', '');
+    vi.stubEnv('CLAUDECODE', '');
+    vi.stubEnv('CLAUDE_CODE_ENTRYPOINT', '');
 
     originalProcessExit = process.exit;
     process.exit = vi.fn() as any;
@@ -114,6 +117,7 @@ describe('comment subcommand integration', () => {
   afterEach(() => {
     globalThis.fetch = originalFetch;
     process.exit = originalProcessExit;
+    vi.unstubAllEnvs();
     vi.restoreAllMocks();
   });
 
@@ -319,6 +323,18 @@ describe('comment subcommand integration', () => {
 
       expect(consoleErrors[0]).toContain('Cannot connect');
       expect(process.exit).toHaveBeenCalledWith(1);
+    });
+
+    it('names the agent on the request when it runs inside one', async () => {
+      vi.stubEnv('AI_AGENT', 'pi');
+      mockFetch.mockResolvedValue(textResponse('Comments output text'));
+
+      const command = createCommentCommand();
+      await command.parseAsync(['node', 'difit', 'get', '--port', '4966']);
+
+      expect(mockFetch).toHaveBeenCalledWith('http://localhost:4966/api/comments-output', {
+        headers: { 'x-difit-agent': 'pi' },
+      });
     });
 
     it('handles empty text output silently', async () => {

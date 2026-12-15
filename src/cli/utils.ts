@@ -5,6 +5,7 @@ import { createInterface } from 'node:readline/promises';
 import type { SimpleGit } from 'simple-git';
 
 import type { CommentImport } from '../types/diff.js';
+import { agentHeaders } from '../utils/agentStatus.js';
 import { parseCommentImportValue } from '../utils/commentImports.js';
 
 type StdinStat = Pick<Stats, 'isFIFO' | 'isFile' | 'isSocket'>;
@@ -253,4 +254,19 @@ export async function readStdin(): Promise<string> {
     chunks.push(chunk as Buffer);
   }
   return Buffer.concat(chunks).toString('utf8');
+}
+
+/**
+ * Calls a difit server as an agent. When this process runs inside an agent, the call carries its
+ * name so the review can tell the agent is at work.
+ */
+export function fetchFromAgent(url: string, init: RequestInit = {}): Promise<Response> {
+  const agent = agentHeaders();
+  if (Object.keys(agent).length === 0) {
+    return Object.keys(init).length === 0 ? fetch(url) : fetch(url, init);
+  }
+  return fetch(url, {
+    ...init,
+    headers: { ...agent, ...(init.headers as Record<string, string>) },
+  });
 }

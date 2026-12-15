@@ -24,7 +24,7 @@ import {
   NONE_EDITOR_ID,
   resolveEditorOption,
 } from '../utils/editorOptions.js';
-import { type ReviewSubmissions } from '../utils/agentStatus.js';
+import { AGENT_HEADER, type ReviewSubmissions } from '../utils/agentStatus.js';
 import { getFileExtension } from '../utils/fileUtils.js';
 
 import { FileWatcherService } from './file-watcher.js';
@@ -88,6 +88,9 @@ export function branchLabel(repoPath: string, target: string | undefined): strin
 
 // `comment wait` polls every 1.5s by default, so 5s without a poll means no agent is listening.
 const AGENT_LISTENING_GRACE_MS = 5000;
+// An agent is working after a send while it keeps calling difit, and goes quiet when it stops.
+// Any agent works this way, with or without a `comment wait` running.
+const AGENT_WORKING_GRACE_MS = 3 * 60_000;
 
 const GENERATED_STATUS_CACHE_TTL_MS = 60_000;
 const MAX_DIFF_CACHE_ENTRIES = 8;
@@ -191,6 +194,79 @@ export async function startServer(
     res.header('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
     res.header('Access-Control-Allow-Headers', 'Origin, X-Requested-With, Content-Type, Accept');
     next();
+  });
+
+  // Counts how many times the reviewer pressed "Send to agent", so an agent can wait for the next one,
+  // and tracks whether the agent is still working on the latest send.
+  let reviewSubmissions = 0;
+  // An agent is working from a send, or a call it makes, until it reports idle or goes quiet for
+  // the grace. So an agent that never runs `comment wait` still stops showing as working.
+  let agentIdle = true;
+  let lastAgentActivityAt = 0;
+  let workingSince: string | null = null;
+  // When the agent last called difit at all, so the review can say how long ago it was seen.
+  let lastAgentSeenAt = 0;
+  // `comment wait` polls with ?agent=1, so a recent poll means an agent is listening.
+  let lastAgentPollAt = 0;
+  // The name the agent gave on its last call, so the page and hub can say which agent it is.
+  let lastAgentName: string | null = null;
+
+  const isAgentWorking = () =>
+    !agentIdle && Date.now() - lastAgentActivityAt < AGENT_WORKING_GRACE_MS;
+
+  const markWorking = () => {
+    if (!isAgentWorking()) workingSince = new Date().toISOString();
+    agentIdle = false;
+    lastAgentActivityAt = Date.now();
+  };
+
+  const noteAgent = (name: string | null) => {
+    lastAgentSeenAt = Date.now();
+    if (name) lastAgentName = name;
+  };
+
+  // Every CLI call an agent makes carries its name, so a comment or a commit proposal also shows
+  // the agent is at work, and no call for a while means it has stopped.
+  app.use((req, _res, next) => {
+    const name = req.get(AGENT_HEADER);
+    if (name !== undefined) {
+      noteAgent(name.trim().slice(0, 32) || null);
+      markWorking();
+    }
+    next();
+  });
+
+  const reviewSubmissionsState = (): ReviewSubmissions => {
+    const working = isAgentWorking();
+    return {
+      count: reviewSubmissions,
+      working,
+      workingSince: working ? workingSince : null,
+      agentListening: Date.now() - lastAgentPollAt < AGENT_LISTENING_GRACE_MS,
+      agentName: lastAgentName,
+      agentLastSeen: lastAgentSeenAt ? new Date(lastAgentSeenAt).toISOString() : null,
+    };
+  };
+
+  app.get('/api/review-submissions', (req, res) => {
+    if (req.query.agent === '1') {
+      lastAgentPollAt = Date.now();
+      const name = typeof req.query.name === 'string' ? req.query.name.trim().slice(0, 32) : '';
+      noteAgent(name || null);
+    }
+    res.json(reviewSubmissionsState());
+  });
+
+  app.post('/api/review-submissions', (_req, res) => {
+    reviewSubmissions += 1;
+    markWorking();
+    res.json(reviewSubmissionsState());
+  });
+
+  app.post('/api/review-submissions/idle', (_req, res) => {
+    agentIdle = true;
+    workingSince = null;
+    res.json(reviewSubmissionsState());
   });
 
   // Skip validation if using stdin diff
@@ -868,49 +944,6 @@ export async function startServer(
     const commit =
       commitRequest?.send === reviewSubmissions ? formatCommitRequest(commitRequest) : '';
     res.send([comments, commit].filter(Boolean).join('\n\n'));
-  });
-
-  // Counts how many times the reviewer pressed "Send to agent", so an agent can wait for the next one,
-  // and tracks whether the agent is still working on the latest send.
-  let reviewSubmissions = 0;
-  let agentWorking = false;
-  let workingSince: string | null = null;
-  // `comment wait` polls with ?agent=1, so a recent poll means an agent is listening.
-  let lastAgentPollAt = 0;
-  // The name the agent gave on its last poll, so the page and hub can say which agent it is.
-  let lastAgentName: string | null = null;
-
-  const markWorking = () => {
-    if (!agentWorking) workingSince = new Date().toISOString();
-    agentWorking = true;
-  };
-  const reviewSubmissionsState = (): ReviewSubmissions => ({
-    count: reviewSubmissions,
-    working: agentWorking,
-    workingSince,
-    agentListening: Date.now() - lastAgentPollAt < AGENT_LISTENING_GRACE_MS,
-    agentName: lastAgentName,
-  });
-
-  app.get('/api/review-submissions', (req, res) => {
-    if (req.query.agent === '1') {
-      lastAgentPollAt = Date.now();
-      const name = typeof req.query.name === 'string' ? req.query.name.trim().slice(0, 32) : '';
-      if (name) lastAgentName = name;
-    }
-    res.json(reviewSubmissionsState());
-  });
-
-  app.post('/api/review-submissions', (_req, res) => {
-    reviewSubmissions += 1;
-    markWorking();
-    res.json(reviewSubmissionsState());
-  });
-
-  app.post('/api/review-submissions/idle', (_req, res) => {
-    agentWorking = false;
-    workingSince = null;
-    res.json(reviewSubmissionsState());
   });
 
   // The reviewer's request to commit and push. Asking and approving count as sends, so the agent

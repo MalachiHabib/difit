@@ -17,6 +17,8 @@ export type SessionStatus = ReviewSession & {
   agentName?: string;
   /** When the agent started on the current send, as an ISO time. */
   workingSince?: string;
+  /** When the agent last called difit, as an ISO time. */
+  agentLastSeen?: string;
   /** False when the review didn't answer. */
   reachable: boolean;
 };
@@ -45,6 +47,7 @@ export async function getSessionStatus(session: ReviewSession): Promise<SessionS
       agent: getAgentState(submissions),
       ...(submissions.agentName ? { agentName: submissions.agentName } : {}),
       ...(submissions.workingSince ? { workingSince: submissions.workingSince } : {}),
+      ...(submissions.agentLastSeen ? { agentLastSeen: submissions.agentLastSeen } : {}),
       reachable: true,
     };
   } catch {
@@ -210,7 +213,10 @@ const HUB_PAGE = `<!doctype html>
       badges.append(el('span', 'badge working', agentName + ' working' + (session.workingSince ? ' · ' + since(session.workingSince) : '')));
     }
     if (session.reachable && session.agent === 'listening') badges.append(el('span', 'badge listening', agentName + ' listening'));
-    if (session.reachable && session.agent === 'away') badges.append(el('span', 'badge away', 'no agent'));
+    if (session.reachable && session.agent === 'away') {
+      const away = session.agentName ? session.agentName + ' away' + (session.agentLastSeen ? ' · seen ' + since(session.agentLastSeen) + ' ago' : '') : 'no agent';
+      badges.append(el('span', 'badge away', away));
+    }
     if (session.yourTurn) badges.append(el('span', 'badge you', session.yourTurn + ' your turn'));
     if (session.agentTurn) badges.append(el('span', 'badge', session.agentTurn + ' with agent'));
     button.append(badges);

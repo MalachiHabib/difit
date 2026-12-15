@@ -920,6 +920,46 @@ describe('Server Integration Tests', () => {
       expect((await read()).agentName).toBe('pi');
     });
 
+    it('marks the agent working on a call that names it, and remembers when it was last seen', async () => {
+      const url = `http://localhost:${port}/api/review-submissions`;
+      type State = {
+        working: boolean;
+        agentName: string | null;
+        agentLastSeen: string | null;
+      };
+      const read = async () => (await (await fetch(url)).json()) as State;
+
+      await fetch(`${url}/idle`, { method: 'POST' });
+      expect((await read()).working).toBe(false);
+
+      await fetch(url, { headers: { 'x-difit-agent': 'pi' } });
+
+      const state = await read();
+      expect(state.working).toBe(true);
+      expect(state.agentName).toBe('pi');
+      expect(state.agentLastSeen).toEqual(expect.any(String));
+    });
+
+    it('stops showing the agent working once it has been quiet for the grace', async () => {
+      const url = `http://localhost:${port}/api/review-submissions`;
+      type State = { working: boolean; workingSince: string | null };
+      const read = async () => (await (await fetch(url)).json()) as State;
+
+      vi.useFakeTimers({ toFake: ['Date'] });
+      try {
+        await fetch(url, { method: 'POST' });
+        expect((await read()).working).toBe(true);
+
+        vi.setSystemTime(Date.now() + 4 * 60_000);
+
+        const state = await read();
+        expect(state.working).toBe(false);
+        expect(state.workingSince).toBeNull();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
     it('GET /api/comments-output formats multi-line comments correctly', async () => {
       // Post comments with both single-line and multi-line formats
       const comments = [
