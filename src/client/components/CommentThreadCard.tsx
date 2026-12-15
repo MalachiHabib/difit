@@ -230,6 +230,7 @@ export function CommentThreadCard({
   const isClassic = style === 'classic';
   const state = threadState(thread);
   const [isReplying, setIsReplying] = useState(false);
+  const [isWritingOther, setIsWritingOther] = useState(false);
   // A thread folds away once it needs nothing from the reviewer: the agent acted on it, or, in
   // Decisions, the reviewer picked an option.
   const settled = isSettled(thread, style);
@@ -421,10 +422,16 @@ export function CommentThreadCard({
             <div className="ml-4 border-l border-github-border pl-3">
               <OptionButtons
                 answer={answer}
-                onPick={(letter) =>
-                  pickOption(thread, answer, letter, onReplyToThread, onUpdateMessage)
-                }
-                onOther={() => setIsReplying(true)}
+                onPick={(letter) => {
+                  setIsWritingOther(false);
+                  setIsReplying(false);
+                  pickOption(thread, answer, letter, onReplyToThread, onUpdateMessage);
+                }}
+                onOther={() => {
+                  setIsWritingOther(true);
+                  setIsReplying(true);
+                }}
+                isWritingOther={isWritingOther}
               />
             </div>
           )}
@@ -436,17 +443,25 @@ export function CommentThreadCard({
             {isReplying ? (
               <CommentForm
                 onSubmit={async (body) => {
-                  await onReplyToThread(thread.id, body);
+                  if (isWritingOther && answer) {
+                    await answerThread(thread, answer, body, onReplyToThread, onUpdateMessage);
+                  } else {
+                    await onReplyToThread(thread.id, body);
+                  }
                   setIsReplying(false);
+                  setIsWritingOther(false);
                 }}
-                onCancel={() => setIsReplying(false)}
+                onCancel={() => {
+                  setIsReplying(false);
+                  setIsWritingOther(false);
+                }}
                 selectedCode={thread.codeContent}
                 syntaxTheme={syntaxTheme}
                 filename={thread.file}
                 embedded={true}
                 title="Reply to thread"
                 submitLabel="Reply"
-                placeholder="Write a reply..."
+                placeholder={isWritingOther ? 'Write your own answer...' : 'Write a reply...'}
               />
             ) : (
               <button
@@ -504,12 +519,23 @@ export function pickOption(
   onReplyToThread: (threadId: string, body: string) => Promise<void>,
   onUpdateMessage: (threadId: string, messageId: string, newBody: string) => void,
 ) {
-  if (answer.chosen?.letter === letter) return;
-  if (answer.answerId) {
-    onUpdateMessage(thread.id, answer.answerId, letter);
-  } else {
-    void onReplyToThread(thread.id, letter);
+  if (answer.chosen?.letter === letter && answer.isPending) return;
+  void answerThread(thread, answer, letter, onReplyToThread, onUpdateMessage);
+}
+
+/** Answers a thread's options, changing the unsent answer if there is one. */
+export function answerThread(
+  thread: CommentThread,
+  answer: OptionAnswer,
+  body: string,
+  onReplyToThread: (threadId: string, body: string) => Promise<void>,
+  onUpdateMessage: (threadId: string, messageId: string, newBody: string) => void,
+): Promise<void> {
+  if (answer.answerId && answer.isPending) {
+    onUpdateMessage(thread.id, answer.answerId, body);
+    return Promise.resolve();
   }
+  return onReplyToThread(thread.id, body);
 }
 
 /** Shows a thread's options as buttons, with the picked one filled in, and a button to write your own. */
@@ -517,13 +543,16 @@ export function OptionButtons({
   answer,
   onPick,
   onOther,
+  isWritingOther = false,
   stacked = false,
 }: {
   answer: OptionAnswer;
   onPick: (letter: string) => void;
   onOther: () => void;
+  isWritingOther?: boolean;
   stacked?: boolean;
 }) {
+  const isOther = isWritingOther || (answer.answerId !== undefined && !answer.chosen);
   return (
     <div
       role="group"
@@ -532,8 +561,8 @@ export function OptionButtons({
       onClick={(e) => e.stopPropagation()}
     >
       {answer.options.map((option, index) => {
-        const picked = answer.chosen?.letter === option.letter;
-        const recommended = !answer.chosen && index === 0;
+        const picked = !isOther && answer.chosen?.letter === option.letter;
+        const recommended = !isOther && !answer.chosen && index === 0;
         return (
           <button
             key={option.letter}
@@ -547,7 +576,7 @@ export function OptionButtons({
                 : recommended
                   ? 'border-github-accent bg-github-bg-primary text-github-text-primary hover:bg-github-bg-secondary'
                   : 'border-github-border bg-github-bg-primary text-github-text-primary hover:bg-github-bg-secondary'
-            }`}
+            } ${isOther ? 'opacity-50 hover:opacity-100' : ''}`}
           >
             {picked && <Check size={12} className="shrink-0" />}
             <span className="truncate">
@@ -558,12 +587,17 @@ export function OptionButtons({
       })}
       <button
         type="button"
+        aria-pressed={isOther}
         onClick={onOther}
-        className="rounded-md border border-dashed border-github-border px-2.5 py-1.5 text-left text-xs text-github-text-secondary hover:bg-github-bg-secondary hover:text-github-text-primary"
+        className={`rounded-md border border-dashed px-2.5 py-1.5 text-left text-xs hover:bg-github-bg-secondary hover:text-github-text-primary ${
+          isOther
+            ? 'border-github-accent text-github-text-primary'
+            : 'border-github-border text-github-text-secondary'
+        }`}
       >
         Something else...
       </button>
-      {answer.chosen && (
+      {answer.isPending && (
         <span className="self-center text-[11px] text-github-text-muted">
           Sends with your next send
         </span>

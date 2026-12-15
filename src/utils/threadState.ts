@@ -25,6 +25,8 @@ export type OptionAnswer = {
   chosen?: ThreadOption;
   /** The ID of the reviewer's answer. */
   answerId?: string;
+  /** Whether the answer is the thread's last message and hasn't been sent yet. */
+  isPending: boolean;
 };
 
 const OPTION_LINE = /^\s*[-*]\s*\(([a-z])\)\s*(.+)$/;
@@ -67,13 +69,18 @@ export function optionAnswer(thread: ThreadMessages): OptionAnswer | undefined {
   const ask = thread.messages[askIndex];
   if (!ask) return undefined;
   const options = parseOptions(ask.body);
-  const answer = thread.messages.slice(askIndex + 1).find((message) => isUser(message.author));
+  const answer = thread.messages
+    .slice(askIndex + 1)
+    .filter((message) => isUser(message.author))
+    .at(-1);
   const letter = /^\(?([a-z])\)?(?:\W|$)/i.exec(answer?.body.trim() ?? '')?.[1]?.toLowerCase();
   return {
     ask: ask.body,
     options,
     chosen: options.find((option) => option.letter === letter),
     answerId: answer?.id,
+    isPending:
+      answer !== undefined && answer === thread.messages.at(-1) && thread.isUnsent === true,
   };
 }
 

@@ -8,7 +8,7 @@ describe('getReviewAskTag', () => {
   it('tags a comment by the ask it starts with', () => {
     expect(getReviewAskTag('What if this used a map?')).toBe('what-if');
     expect(getReviewAskTag('  diagram: the new flow')).toBe('diagram');
-    expect(getReviewAskTag('Articles: on outbox')).toBe('articles');
+    expect(getReviewAskTag('Articles: on outbox')).toBeUndefined();
   });
 
   it('leaves other comments untagged', () => {

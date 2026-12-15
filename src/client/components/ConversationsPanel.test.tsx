@@ -3,6 +3,8 @@ import { describe, expect, it, vi } from 'vitest';
 
 import type { CommentThread } from '../../types/diff';
 
+import { CommentStyleProvider } from '../contexts/CommentStyleContext';
+
 import { ConversationsPanel } from './ConversationsPanel';
 
 const thread = (id: string, authors: (string | undefined)[]): CommentThread => ({
@@ -150,6 +152,49 @@ describe('ConversationsPanel', () => {
 
     expect(onReplyToThread).toHaveBeenCalledWith('overall', 'Split this PR.');
     await vi.waitFor(() => expect(chat.getByLabelText('Chat message')).toHaveValue(''));
+  });
+
+  it('greys out the options and sends your own answer from the row', () => {
+    const onReplyToThread = vi.fn(() => Promise.resolve());
+    const onUpdateMessage = vi.fn();
+    const question: CommentThread = {
+      ...thread('ask', ['Claude', 'User']),
+      messages: [
+        { ...thread('ask', ['Claude']).messages[0]!, body: 'Which?\n\n- (a) one\n- (b) two' },
+        { ...thread('ask', ['User']).messages[0]!, id: 'ask-1', author: 'User', body: 'a' },
+      ],
+      isUnsent: true,
+    };
+    render(
+      <CommentStyleProvider value="decisions">
+        <ConversationsPanel
+          isOpen
+          threads={[question]}
+          onSelect={() => {}}
+          comments={{
+            threadsByFile: new Map(),
+            onAddComment: vi.fn(),
+            onRemoveThread: vi.fn(),
+            onReplyToThread,
+            onRemoveMessage: vi.fn(),
+            onUpdateMessage,
+          }}
+        />
+      </CommentStyleProvider>,
+    );
+
+    expect(screen.getByRole('button', { name: '(a) one' })).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(screen.getByRole('button', { name: 'Something else...' }));
+    expect(screen.getByRole('button', { name: '(a) one' })).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    );
+
+    fireEvent.change(screen.getByLabelText('Your own answer'), { target: { value: 'c, both' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Answer' }));
+
+    expect(onUpdateMessage).toHaveBeenCalledWith('ask', 'ask-1', 'c, both');
+    expect(onReplyToThread).not.toHaveBeenCalled();
   });
 
   it('starts a general thread when there is none', () => {

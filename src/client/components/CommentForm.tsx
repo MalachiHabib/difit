@@ -17,7 +17,7 @@ interface CommentFormProps {
   title?: string;
   submitLabel?: string;
   placeholder?: string;
-  /** Shows the What if, Diagram and Articles buttons, which start the comment with that ask. */
+  /** Shows the What if and Diagram buttons, which start the comment with that ask. */
   showAsks?: boolean;
 }
 

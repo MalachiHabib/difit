@@ -8,7 +8,6 @@ export type ReviewAsk = {
 export const REVIEW_ASKS: ReviewAsk[] = [
   { tag: 'what-if', label: 'What if', prefix: 'What if ' },
   { tag: 'diagram', label: 'Diagram', prefix: 'Diagram: ' },
-  { tag: 'articles', label: 'Articles', prefix: 'Articles: ' },
 ];
 
 const startsWithAsk = (body: string, ask: ReviewAsk) =>

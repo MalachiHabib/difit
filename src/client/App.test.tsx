@@ -251,7 +251,6 @@ describe('App Component - Clear Comments Functionality', () => {
         expect(global.fetch).toHaveBeenCalledWith('/api/review-submissions', { method: 'POST' });
       });
       expect(await screen.findByText('Sent to agent')).toBeInTheDocument();
-      expect(screen.getByRole('status')).toHaveTextContent('Working');
     });
   });
 

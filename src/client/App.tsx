@@ -1380,7 +1380,12 @@ function App() {
             title={diffData.title}
             description={diffData.description}
             agentState={
-              submissions ? getAgentState({ ...submissions, working: isAgentWorking }) : undefined
+              submissions || isAgentWorking
+                ? getAgentState({
+                    working: isAgentWorking,
+                    agentListening: submissions?.agentListening === true,
+                  })
+                : undefined
             }
             workingSince={submissions?.workingSince ?? undefined}
             agentLastSeen={submissions?.agentLastSeen ?? undefined}
@@ -1499,7 +1504,6 @@ function App() {
                   <CommentsDropdown
                     commentsCount={threads.length}
                     isSent={isSentToAgent}
-                    isAgentWorking={isAgentWorking}
                     onSend={() => void handleSendToAgent()}
                     isCopiedAll={isCopiedAll}
                     onCopyAll={handleCopyAllComments}
@@ -1806,7 +1810,6 @@ function App() {
               <CommentsDropdown
                 commentsCount={threads.length}
                 isSent={isSentToAgent}
-                isAgentWorking={isAgentWorking}
                 onSend={() => void handleSendToAgent()}
                 isCopiedAll={isCopiedAll}
                 onCopyAll={handleCopyAllComments}
@@ -1840,7 +1843,6 @@ function App() {
                   <CommentsDropdown
                     commentsCount={threads.length}
                     isSent={isSentToAgent}
-                    isAgentWorking={isAgentWorking}
                     onSend={() => void handleSendToAgent()}
                     isCopiedAll={isCopiedAll}
                     onCopyAll={handleCopyAllComments}

@@ -25,7 +25,7 @@ import { threadLocation, threadTurn, type ThreadTurn } from '../utils/threadTurn
 import type { WidgetComments } from '../widgets/ReviewOverview';
 
 import { CommentBodyRenderer } from './CommentBodyRenderer';
-import { OptionButtons, pickOption } from './CommentThreadCard';
+import { answerThread, OptionButtons, pickOption } from './CommentThreadCard';
 import { CATEGORY_LABELS, CATEGORY_STYLES, ThreadLabels } from './ThreadLabels';
 
 interface ConversationsPanelProps {
@@ -421,20 +421,6 @@ function GeneralChat({
             </div>
           );
         })}
-        {agentWorking && lastIsMine && (
-          <p className="flex items-center gap-1.5 px-1 text-xs text-github-text-muted">
-            <span className="flex gap-0.5">
-              {[0, 1, 2].map((dot) => (
-                <span
-                  key={dot}
-                  className="h-1.5 w-1.5 animate-pulse rounded-full bg-github-text-muted"
-                  style={{ animationDelay: `${dot * 200}ms` }}
-                />
-              ))}
-            </span>
-            Working
-          </p>
-        )}
         {!agentWorking && !agentListening && lastIsSent && (
           <p className="px-1 text-right text-[11px] text-github-text-muted">
             Sent. No agent is listening, so it will see this when it next checks.
@@ -699,7 +685,16 @@ function DecisionRow({
   comments?: WidgetComments;
 }) {
   const answer = optionAnswer(thread);
+  const [isWritingOther, setIsWritingOther] = useState(false);
+  const [draft, setDraft] = useState('');
   const ask = answer?.ask ?? thread.messages.at(-1)?.body ?? '';
+  const sendOther = () => {
+    const body = draft.trim();
+    if (!body || !answer || !comments) return;
+    void answerThread(thread, answer, body, comments.onReplyToThread, comments.onUpdateMessage);
+    setDraft('');
+    setIsWritingOther(false);
+  };
   const question = ask
     .split('\n')
     .filter((line) => line.trim() && parseOptions(line).length === 0)
@@ -725,11 +720,49 @@ function DecisionRow({
           <OptionButtons
             stacked
             answer={answer}
-            onPick={(letter) =>
-              pickOption(thread, answer, letter, comments.onReplyToThread, comments.onUpdateMessage)
-            }
-            onOther={() => onSelect(thread)}
+            onPick={(letter) => {
+              setIsWritingOther(false);
+              pickOption(
+                thread,
+                answer,
+                letter,
+                comments.onReplyToThread,
+                comments.onUpdateMessage,
+              );
+            }}
+            onOther={() => setIsWritingOther((open) => !open)}
+            isWritingOther={isWritingOther}
           />
+          {isWritingOther && (
+            <div className="mt-1.5 flex items-end gap-1.5">
+              <textarea
+                autoFocus
+                rows={2}
+                aria-label="Your own answer"
+                value={draft}
+                onChange={(event) => setDraft(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter' && !event.shiftKey) {
+                    event.preventDefault();
+                    sendOther();
+                  }
+                  if (event.key === 'Escape') setIsWritingOther(false);
+                }}
+                placeholder="Write your own answer..."
+                className="min-w-0 flex-1 resize-none rounded-md border border-github-border bg-github-bg-primary px-2 py-1.5 text-xs text-github-text-primary focus:border-github-accent focus:outline-none"
+              />
+              <button
+                type="button"
+                onClick={sendOther}
+                disabled={!draft.trim()}
+                aria-label="Answer"
+                title="Answer"
+                className="rounded-full bg-github-accent p-1.5 text-white hover:opacity-90 disabled:opacity-40"
+              >
+                <SendHorizontal size={12} />
+              </button>
+            </div>
+          )}
         </div>
       )}
     </div>

@@ -6,7 +6,6 @@ import { useClickOutside } from '../hooks/useClickOutside';
 interface CommentsDropdownProps {
   commentsCount: number;
   isSent: boolean;
-  isAgentWorking?: boolean;
   onSend: () => void;
   isCopiedAll: boolean;
   onCopyAll: () => void;
@@ -21,14 +20,10 @@ const MENU_ITEM =
 const ACTION_BUTTON =
   'text-xs py-1.5 transition-all flex items-center bg-github-accent text-white border border-github-accent hover:bg-github-accent/85';
 
-/**
- * Shows the "Send to agent" action for review comments, with copy, list and cleanup in a menu.
- * If the agent is working on a send, shows a pulsing "Agent working" status beside it.
- */
+/** Shows the "Send to agent" action for review comments, with copy, list and cleanup in a menu. */
 export function CommentsDropdown({
   commentsCount,
   isSent,
-  isAgentWorking = false,
   onSend,
   isCopiedAll,
   onCopyAll,
@@ -52,15 +47,6 @@ export function CommentsDropdown({
 
   return (
     <div className="flex items-center gap-3">
-      {isAgentWorking && (
-        <span
-          role="status"
-          className="flex items-center gap-1.5 whitespace-nowrap text-xs text-github-text-secondary"
-        >
-          <span className="h-2 w-2 animate-pulse rounded-full bg-github-accent" />
-          Working
-        </span>
-      )}
       <div className="relative" ref={dropdownRef}>
         <div className="flex">
           <button
