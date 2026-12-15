@@ -12,8 +12,20 @@ export type ReviewSession = {
   branch?: string;
   title?: string;
   description?: string;
+  /** The review's colour, as a hue from 0 to 359. */
+  hue?: number;
   startedAt: string;
 };
+
+/** Hues for reviews, ordered so that the first few are far apart. */
+const REVIEW_HUES = [215, 28, 140, 275, 330, 180, 0, 50, 245, 90, 300, 195];
+
+/** Picks a hue no running review uses. If all are taken, returns the one the fewest reviews use. */
+export function pickSessionHue(): number {
+  const used = listSessions().map((session) => session.hue);
+  const uses = (hue: number) => used.filter((other) => other === hue).length;
+  return REVIEW_HUES.reduce((best, hue) => (uses(hue) < uses(best) ? hue : best));
+}
 
 /** Gets the folder that holds one file per running review. */
 export function getSessionsDir(): string {

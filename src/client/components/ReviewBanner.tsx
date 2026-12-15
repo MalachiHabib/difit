@@ -14,6 +14,8 @@ type ReviewBannerProps = {
   workingSince?: string;
   /** When the agent last called difit, as an ISO time. */
   agentLastSeen?: string;
+  /** The review's colour, as a hue from 0 to 359. */
+  hue?: number;
 };
 
 /** Gets a hue from 0 to 359 for a piece of text, the same every time. */
@@ -36,9 +38,10 @@ export function ReviewBanner({
   agentName,
   workingSince,
   agentLastSeen,
+  hue: reviewHue,
 }: ReviewBannerProps) {
   if (!branch && !title) return null;
-  const hue = hueOf(`${repoName ?? ''}:${branch ?? title ?? ''}`);
+  const hue = reviewHue ?? hueOf(`${repoName ?? ''}:${branch ?? title ?? ''}`);
   const accent = `hsl(${hue}, 70%, 50%)`;
   const working = agentState === 'working';
 

@@ -275,7 +275,7 @@ const HUB_PAGE = `<!doctype html>
     button.type = 'button';
     button.dataset.url = session.url;
     const branchName = session.branch || session.title || 'review';
-    button.style.setProperty('--hue', 'hsl(' + hueOf((session.repoName || '') + ':' + branchName) + ', 70%, 50%)');
+    button.style.setProperty('--hue', 'hsl(' + (session.hue ?? hueOf((session.repoName || '') + ':' + branchName)) + ', 70%, 50%)');
     const status = statusOf(session);
 
     const full = el('div', 'full');

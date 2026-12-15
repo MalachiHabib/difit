@@ -270,7 +270,7 @@ program
 
       if (stdinDiff) {
         // Start server with stdin diff (including --pr patch)
-        const { url, port } = await startServer({
+        const { url, port, hue } = await startServer({
           stdinDiff,
           preferredPort: options.port,
           host: options.host,
@@ -289,6 +289,7 @@ program
           url,
           title: options.title,
           description: options.description,
+          hue,
           startedAt: new Date().toISOString(),
         });
 
@@ -342,7 +343,7 @@ program
         process.exit(1);
       }
 
-      const { url, port, isEmpty } = await startServer({
+      const { url, port, isEmpty, hue } = await startServer({
         selection,
         preferredPort: options.port,
         host: options.host,
@@ -366,6 +367,7 @@ program
         branch: branchLabel(repoPath ?? process.cwd(), selection.targetCommitish),
         title: options.title,
         description: options.description,
+        hue,
         startedAt: new Date().toISOString(),
       });
 

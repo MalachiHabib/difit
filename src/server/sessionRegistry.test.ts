@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   getSessionsDir,
   listSessions,
+  pickSessionHue,
   registerSession,
   type ReviewSession,
 } from './sessionRegistry';
@@ -47,6 +48,16 @@ describe('sessionRegistry', () => {
 
     expect(listSessions().map((s) => s.pid)).toEqual([process.pid]);
     expect(existsSync(stale)).toBe(false);
+  });
+
+  it('gives each running review a colour no other running review has', () => {
+    expect(pickSessionHue()).toBe(215);
+
+    registerSession({ ...session(process.pid, '2026-12-15T01:00:00.000Z'), hue: 215 });
+    expect(pickSessionHue()).toBe(28);
+
+    registerSession({ ...session(process.ppid, '2026-12-15T02:00:00.000Z'), hue: 28 });
+    expect(pickSessionHue()).toBe(140);
   });
 
   it('lists nothing when no review has run', () => {

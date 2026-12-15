@@ -30,6 +30,7 @@ import { getFileExtension } from '../utils/fileUtils.js';
 import { FileWatcherService } from './file-watcher.js';
 import { WidgetFiles } from './widgetFiles.js';
 import { GitDiffParser } from './git-diff.js';
+import { pickSessionHue } from './sessionRegistry.js';
 import { parseUserSettingsPatch, readUserConfig, updateUserClientSettings } from './user-config.js';
 
 import {
@@ -154,8 +155,9 @@ function createCommentSessionKey(selection: DiffSelection): string {
 
 export async function startServer(
   options: ServerOptions,
-): Promise<{ port: number; url: string; isEmpty?: boolean; server?: Server }> {
+): Promise<{ port: number; url: string; isEmpty?: boolean; server?: Server; hue: number }> {
   const app = express();
+  const hue = pickSessionHue();
   const repositoryPath = resolve(options.repoPath ?? process.cwd());
   const repositoryId = createHash('sha256').update(repositoryPath).digest('hex');
   const initialCommentImports = options.commentImports || [];
@@ -490,6 +492,7 @@ export async function startServer(
       description: options.description,
       repoName: options.stdinDiff ? undefined : basename(repositoryPath),
       branch: options.stdinDiff ? undefined : branchLabel(repositoryPath, requestedTargetCommitish),
+      hue,
       commentImports: shouldIncludeCommentImports ? initialCommentImports : undefined,
       commentImportId: shouldIncludeCommentImports ? commentImportId : undefined,
       widgets: isLaunchSelection ? currentWidgets() : undefined,
@@ -1305,7 +1308,7 @@ export async function startServer(
     }
   }
 
-  return { port, url, isEmpty: initialDiffData.isEmpty || false, server };
+  return { port, url, isEmpty: initialDiffData.isEmpty || false, server, hue };
 }
 
 async function startServerWithFallback(

@@ -68,6 +68,8 @@ export interface DiffResponse {
   repoName?: string;
   /** The branch or revision under review. */
   branch?: string;
+  /** The review's colour, as a hue from 0 to 359. */
+  hue?: number;
   widgets?: ReviewWidget[];
 }
 

@@ -1378,6 +1378,7 @@ function App() {
             repoName={diffData.repoName}
             branch={diffData.branch}
             title={diffData.title}
+            hue={diffData.hue}
             description={diffData.description}
             agentState={
               submissions || isAgentWorking
