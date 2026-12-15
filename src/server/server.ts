@@ -236,12 +236,13 @@ export async function startServer(
   };
 
   // Every CLI call an agent makes carries its name, so a comment or a commit proposal also shows
-  // the agent is at work, and no call for a while means it has stopped.
+  // the agent is at work, and no call for a while means it has stopped. A call made while its
+  // `comment wait` is listening doesn't count, since the agent is waiting on the reviewer.
   app.use((req, _res, next) => {
     const name = req.get(AGENT_HEADER);
     if (name !== undefined) {
       noteAgent(name.trim().slice(0, 32) || null);
-      markWorking();
+      if (!isAgentListening()) markWorking();
     }
     next();
   });

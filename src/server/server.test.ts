@@ -942,12 +942,32 @@ describe('Server Integration Tests', () => {
       await fetch(`${url}/idle`, { method: 'POST' });
       expect((await read()).working).toBe(false);
 
-      await fetch(url, { headers: { 'x-difit-agent': 'pi' } });
+      vi.useFakeTimers({ toFake: ['Date'] });
+      try {
+        vi.setSystemTime(Date.now() + 10_000);
+        await fetch(url, { headers: { 'x-difit-agent': 'pi' } });
+      } finally {
+        vi.useRealTimers();
+      }
 
       const state = await read();
       expect(state.working).toBe(true);
       expect(state.agentName).toBe('pi');
       expect(state.agentLastSeen).toEqual(expect.any(String));
+    });
+
+    it('does not mark the agent working on its own call while its wait is listening', async () => {
+      const url = `http://localhost:${port}/api/review-submissions`;
+      const read = async (query = '') =>
+        (await (await fetch(url + query)).json()) as { working: boolean };
+
+      await read('?agent=1');
+      await fetch(`${url}/idle`, { method: 'POST' });
+      await fetch(`http://localhost:${port}/api/comments-json`, {
+        headers: { 'x-difit-agent': 'pi' },
+      });
+
+      expect((await read()).working).toBe(false);
     });
 
     it('stops showing the agent working once it has been quiet for the grace', async () => {
