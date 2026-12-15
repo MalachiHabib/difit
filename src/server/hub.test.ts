@@ -39,6 +39,16 @@ describe('getSessionStatus', () => {
     });
   });
 
+  it('passes on the name the agent gave for itself', async () => {
+    vi.mocked(fetch).mockImplementation((url) =>
+      String(url).endsWith('/api/comments-json')
+        ? reply({ threads: [] })
+        : reply({ count: 1, working: false, agentListening: true, agentName: 'pi' }),
+    );
+
+    expect(await getSessionStatus(session)).toMatchObject({ agent: 'listening', agentName: 'pi' });
+  });
+
   it('marks a review that does not answer as unreachable', async () => {
     vi.mocked(fetch).mockRejectedValue(new Error('ECONNREFUSED'));
 

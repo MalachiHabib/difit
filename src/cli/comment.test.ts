@@ -244,6 +244,30 @@ describe('comment subcommand integration', () => {
       ]);
     });
 
+    it('names the agent on each poll when --agent is given', async () => {
+      mockFetch
+        .mockResolvedValueOnce(jsonResponse({ count: 0 }))
+        .mockResolvedValueOnce(jsonResponse({ count: 0, working: false }))
+        .mockRejectedValueOnce(new TypeError('fetch failed'));
+
+      await createCommentCommand().parseAsync([
+        'node',
+        'difit',
+        'wait',
+        '--port',
+        '4966',
+        '--agent',
+        'pi',
+        '--interval',
+        '0',
+      ]);
+
+      expect(mockFetch).toHaveBeenCalledWith(
+        'http://localhost:4966/api/review-submissions?agent=1&name=pi',
+      );
+      process.exitCode = undefined;
+    });
+
     it('exits with code 2 when the server stops while waiting', async () => {
       mockFetch
         .mockResolvedValueOnce(jsonResponse({ count: 0 }))

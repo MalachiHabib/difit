@@ -39,6 +39,11 @@ describe('ReviewBanner', () => {
     expect(screen.getByRole('status')).toHaveTextContent(/Agent working · \d+s/);
   });
 
+  it('names the agent when it gave a name', () => {
+    render(<ReviewBanner branch="b" agentState="listening" agentName="pi" />);
+    expect(screen.getByRole('status')).toHaveTextContent('pi listening');
+  });
+
   it('warns when no agent is listening', () => {
     render(<ReviewBanner branch="b" agentState="away" />);
     expect(screen.getByRole('status')).toHaveTextContent('No agent listening');

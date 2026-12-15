@@ -911,6 +911,15 @@ describe('Server Integration Tests', () => {
       expect((await read()).workingSince).toEqual(expect.any(String));
     });
 
+    it('remembers the name the agent gave on its poll', async () => {
+      const url = `http://localhost:${port}/api/review-submissions`;
+      type State = { agentName: string | null };
+      const read = async (query = '') => (await (await fetch(url + query)).json()) as State;
+
+      expect((await read('?agent=1&name=pi')).agentName).toBe('pi');
+      expect((await read()).agentName).toBe('pi');
+    });
+
     it('GET /api/comments-output formats multi-line comments correctly', async () => {
       // Post comments with both single-line and multi-line formats
       const comments = [

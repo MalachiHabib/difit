@@ -1,5 +1,6 @@
 import { Command, Option } from 'commander';
 
+import { detectAgentName } from '../utils/agentStatus.js';
 import { parseCommentImportValue } from '../utils/commentImports.js';
 
 import { detectStdinSource, readStdin } from './utils.js';
@@ -117,10 +118,15 @@ export function createCommentCommand(): Command {
     .requiredOption('--port <port>', 'port of the running difit server', parseInt)
     .option('--after <send>', 'wait for a send after this send number', parseInt)
     .option('--interval <ms>', 'how often to check, in milliseconds', parseInt, 1500)
-    .action(async (opts: { port: number; after?: number; interval: number }) => {
+    .option('--agent <name>', 'name to show as the agent, like "pi" (default: $AI_AGENT)')
+    .action(async (opts: { port: number; after?: number; interval: number; agent?: string }) => {
       const base = `http://localhost:${opts.port}`;
+      const agentName = opts.agent?.trim() || detectAgentName();
+      const submissionsUrl = `${base}/api/review-submissions?agent=1${
+        agentName ? `&name=${encodeURIComponent(agentName)}` : ''
+      }`;
       const readSends = async () => {
-        const response = await fetch(`${base}/api/review-submissions?agent=1`);
+        const response = await fetch(submissionsUrl);
         if (!response.ok) throw new Error('This difit server has no "Send to agent" support');
         return ((await response.json()) as { count: number }).count;
       };

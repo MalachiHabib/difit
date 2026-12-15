@@ -7,6 +7,8 @@ interface CommentsDropdownProps {
   commentsCount: number;
   isSent: boolean;
   isAgentWorking?: boolean;
+  /** Name the agent gave for itself, like "pi" or "claude". */
+  agentName?: string;
   onSend: () => void;
   isCopiedAll: boolean;
   onCopyAll: () => void;
@@ -29,6 +31,7 @@ export function CommentsDropdown({
   commentsCount,
   isSent,
   isAgentWorking = false,
+  agentName,
   onSend,
   isCopiedAll,
   onCopyAll,
@@ -58,7 +61,7 @@ export function CommentsDropdown({
           className="flex items-center gap-1.5 whitespace-nowrap text-xs text-github-text-secondary"
         >
           <span className="h-2 w-2 animate-pulse rounded-full bg-github-accent" />
-          {compact ? 'Working' : 'Agent working'}
+          {agentName ? `${agentName} working` : compact ? 'Working' : 'Agent working'}
         </span>
       )}
       <div className="relative" ref={dropdownRef}>

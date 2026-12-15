@@ -8,6 +8,8 @@ type ReviewBannerProps = {
   title?: string;
   description?: string;
   agentState?: AgentState;
+  /** Name the agent gave for itself, like "pi" or "claude". */
+  agentName?: string;
   /** When the agent started on the current send, as an ISO time. */
   workingSince?: string;
 };
@@ -29,6 +31,7 @@ export function ReviewBanner({
   title,
   description,
   agentState,
+  agentName,
   workingSince,
 }: ReviewBannerProps) {
   if (!branch && !title) return null;
@@ -64,7 +67,9 @@ export function ReviewBanner({
           {description}
         </span>
       )}
-      {agentState && <AgentStatus state={agentState} since={workingSince} accent={accent} />}
+      {agentState && (
+        <AgentStatus state={agentState} name={agentName} since={workingSince} accent={accent} />
+      )}
       {working && (
         <span
           aria-hidden="true"
@@ -80,13 +85,16 @@ const AWAY_HINT = 'Send to agent reaches no one until an agent runs `difit comme
 
 function AgentStatus({
   state,
+  name,
   since,
   accent,
 }: {
   state: AgentState;
+  name?: string;
   since?: string;
   accent: string;
 }) {
+  const who = name ?? 'Agent';
   if (state === 'working') {
     return (
       <span
@@ -95,7 +103,7 @@ function AgentStatus({
         style={{ backgroundColor: accent }}
       >
         <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-white" />
-        Agent working{since ? ` · ${formatElapsed(since)}` : ''}
+        {who} working{since ? ` · ${formatElapsed(since)}` : ''}
       </span>
     );
   }
@@ -106,7 +114,7 @@ function AgentStatus({
         className="ml-auto flex shrink-0 items-center gap-2 text-sm text-github-text-secondary"
       >
         <span className="h-2.5 w-2.5 rounded-full bg-green-500" />
-        Agent listening
+        {who} listening
       </span>
     );
   }

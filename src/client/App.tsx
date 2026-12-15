@@ -1333,6 +1333,7 @@ function App() {
             submissions ? getAgentState({ ...submissions, working: isAgentWorking }) : undefined
           }
           workingSince={submissions?.workingSince ?? undefined}
+          agentName={submissions?.agentName ?? undefined}
         />
         <header
           className={`bg-github-bg-secondary border-b border-github-border flex ${
@@ -1476,6 +1477,7 @@ function App() {
                   commentsCount={threads.length}
                   isSent={isSentToAgent}
                   isAgentWorking={isAgentWorking}
+                  agentName={submissions?.agentName ?? undefined}
                   onSend={() => void handleSendToAgent()}
                   isCopiedAll={isCopiedAll}
                   onCopyAll={handleCopyAllComments}
@@ -1758,6 +1760,7 @@ function App() {
               commentsCount={threads.length}
               isSent={isSentToAgent}
               isAgentWorking={isAgentWorking}
+              agentName={submissions?.agentName ?? undefined}
               onSend={() => void handleSendToAgent()}
               isCopiedAll={isCopiedAll}
               onCopyAll={handleCopyAllComments}
@@ -1792,6 +1795,7 @@ function App() {
                   commentsCount={threads.length}
                   isSent={isSentToAgent}
                   isAgentWorking={isAgentWorking}
+                  agentName={submissions?.agentName ?? undefined}
                   onSend={() => void handleSendToAgent()}
                   isCopiedAll={isCopiedAll}
                   onCopyAll={handleCopyAllComments}

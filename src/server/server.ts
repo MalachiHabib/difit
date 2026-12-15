@@ -877,6 +877,8 @@ export async function startServer(
   let workingSince: string | null = null;
   // `comment wait` polls with ?agent=1, so a recent poll means an agent is listening.
   let lastAgentPollAt = 0;
+  // The name the agent gave on its last poll, so the page and hub can say which agent it is.
+  let lastAgentName: string | null = null;
 
   const markWorking = () => {
     if (!agentWorking) workingSince = new Date().toISOString();
@@ -887,10 +889,15 @@ export async function startServer(
     working: agentWorking,
     workingSince,
     agentListening: Date.now() - lastAgentPollAt < AGENT_LISTENING_GRACE_MS,
+    agentName: lastAgentName,
   });
 
   app.get('/api/review-submissions', (req, res) => {
-    if (req.query.agent === '1') lastAgentPollAt = Date.now();
+    if (req.query.agent === '1') {
+      lastAgentPollAt = Date.now();
+      const name = typeof req.query.name === 'string' ? req.query.name.trim().slice(0, 32) : '';
+      if (name) lastAgentName = name;
+    }
     res.json(reviewSubmissionsState());
   });
 

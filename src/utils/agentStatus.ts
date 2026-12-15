@@ -8,7 +8,22 @@ export type ReviewSubmissions = {
   /** When the agent started on the current send, as an ISO time. */
   workingSince?: string | null;
   agentListening?: boolean;
+  /** The name the polling agent gave for itself, like "pi" or "claude". */
+  agentName?: string | null;
 };
+
+/**
+ * Name of the agent running this process, from `AI_AGENT` (pi sets "pi", Claude Code sets its own
+ * name), or "claude" when only `CLAUDECODE` is set.
+ */
+export function detectAgentName(
+  env: Record<string, string | undefined> = process.env,
+): string | undefined {
+  const name = env.AI_AGENT?.trim();
+  if (name) return name;
+  if (env.CLAUDECODE || env.CLAUDE_CODE_ENTRYPOINT) return 'claude';
+  return undefined;
+}
 
 /** Gets the agent's state from a review's submissions. Working wins over listening. */
 export function getAgentState(

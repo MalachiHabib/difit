@@ -13,6 +13,8 @@ export type SessionStatus = ReviewSession & {
   /** Threads waiting on the agent. */
   agentTurn: number;
   agent: AgentState;
+  /** Name the agent gave for itself, like "pi" or "claude". */
+  agentName?: string;
   /** When the agent started on the current send, as an ISO time. */
   workingSince?: string;
   /** False when the review didn't answer. */
@@ -41,6 +43,7 @@ export async function getSessionStatus(session: ReviewSession): Promise<SessionS
       yourTurn: threads.length - agentTurn,
       agentTurn,
       agent: getAgentState(submissions),
+      ...(submissions.agentName ? { agentName: submissions.agentName } : {}),
       ...(submissions.workingSince ? { workingSince: submissions.workingSince } : {}),
       reachable: true,
     };
@@ -190,6 +193,7 @@ const HUB_PAGE = `<!doctype html>
   }
 
   function card(session) {
+    const agentName = session.agentName || 'agent';
     const button = el('button', 'card');
     button.dataset.url = session.url;
     button.style.setProperty('--hue', 'hsl(' + hueOf((session.repoName || '') + ':' + (session.branch || session.title || '')) + ', 70%, 50%)');
@@ -203,9 +207,9 @@ const HUB_PAGE = `<!doctype html>
     if (!session.reachable) badges.append(el('span', 'badge down', 'not answering'));
     if (session.reachable && session.agent === 'working') {
       button.classList.add('working');
-      badges.append(el('span', 'badge working', 'agent working' + (session.workingSince ? ' · ' + since(session.workingSince) : '')));
+      badges.append(el('span', 'badge working', agentName + ' working' + (session.workingSince ? ' · ' + since(session.workingSince) : '')));
     }
-    if (session.reachable && session.agent === 'listening') badges.append(el('span', 'badge listening', 'agent listening'));
+    if (session.reachable && session.agent === 'listening') badges.append(el('span', 'badge listening', agentName + ' listening'));
     if (session.reachable && session.agent === 'away') badges.append(el('span', 'badge away', 'no agent'));
     if (session.yourTurn) badges.append(el('span', 'badge you', session.yourTurn + ' your turn'));
     if (session.agentTurn) badges.append(el('span', 'badge', session.agentTurn + ' with agent'));
