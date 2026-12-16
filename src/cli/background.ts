@@ -59,6 +59,7 @@ export async function startBackgroundProcess(spawnProcess: typeof spawn = spawn)
 
   const child = spawnProcess(process.execPath, [scriptPath, ...childArgs], {
     detached: true,
+    windowsHide: true,
     stdio: ['ignore', 'ignore', 'pipe', 'ipc'],
     env: {
       ...process.env,
