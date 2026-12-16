@@ -406,10 +406,8 @@ function GeneralChat({
                 {mine ? 'You' : message.author || 'Agent'} · {timeOf(message.createdAt)}
               </span>
               <div
-                className={`max-w-[90%] rounded-2xl px-3 py-2 text-sm ${
-                  mine
-                    ? 'rounded-tr-sm bg-github-accent text-white'
-                    : 'rounded-tl-sm border border-github-border bg-github-bg-secondary text-github-text-primary'
+                className={`text-sm leading-relaxed text-github-text-primary ${
+                  mine ? 'max-w-[85%] rounded-lg bg-github-bg-tertiary px-3 py-2' : 'w-full px-1'
                 }`}
               >
                 {mine ? (
@@ -449,7 +447,7 @@ function GeneralChat({
             disabled={!body.trim()}
             aria-label="Send message"
             title="Send to the agent"
-            className="rounded-full bg-github-accent p-2 text-white hover:opacity-90 disabled:opacity-40"
+            className="rounded-md p-2 text-github-text-secondary hover:bg-github-bg-tertiary hover:text-github-text-primary disabled:opacity-40"
           >
             <SendHorizontal size={14} />
           </button>
