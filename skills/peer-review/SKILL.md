@@ -1,13 +1,16 @@
 ---
 name: peer-review
-description: Review someone else's branch in difit (a local GitHub-style diff viewer). Two agents read the branch independently for over-complicated code and departures from standard practice, and their findings land as comments on the exact lines, so the user can talk each one through and fix what they agree with locally. Use when the user asks to review a teammate's or someone else's branch or PR, or runs /peer-review <branch>. For the user's own work use steer-review.
+description: Review someone else's branch in difit (a local GitHub-style diff viewer). Two agents read the branch independently for over-complicated code and departures from standard practice, and their findings land as comments on the exact lines, so the user can talk each one through and decide what to suggest to the author. Read-only: it never edits the branch. Use when the user asks to review a teammate's or someone else's branch or PR, or runs /peer-review <branch>. For the user's own work use steer-review.
 ---
 
 # Peer review
 
-Someone else wrote the branch; the user reviews it. You read, the user decides. Never draft
-comments for the author or post anywhere. Launch, hub link and the review loop work as in
-`steer-review`.
+Someone else wrote the branch and it's their PR; the user reviews it. You read, the user decides
+what to suggest. **Never change the branch:** no edits, no commits, no pushes. If the
+user wants it in an IDE, add a detached worktree (`git worktree add --detach`) for reading only,
+and remove it at the finish. Findings are suggestions for the author, not fixes you make. Never draft comments for
+the author or post anywhere. Launch, hub link and the wait
+loop work as in `steer-review`, except that nothing is ever applied.
 
 1. **Pick the diff:** `git diff <base>...<branch>`. The base is `main` unless the branch sits on
    another feature branch.
@@ -24,7 +27,8 @@ comments for the author or post anywhere. Launch, hub link and the review loop w
 
 3. **Merge and cut** to about twelve you have confirmed by reading the line. Main parts and
    strengths are notes; the first note starts with "Start here." Each finding is a decision:
-   the weight first, the alternative stated concretely, then options. The user often answers
+   the weight first, the problem, then options phrased as what to suggest to the author
+   ("suggest X", "ask the author to X", "skip it"), never as edits. The user often answers
    with their own idea instead, and that answer stands.
 
    ```json
@@ -32,20 +36,21 @@ comments for the author or post anywhere. Launch, hub link and the review loop w
      "type": "thread",
      "filePath": "src/service.ts",
      "position": { "side": "new", "line": 42 },
-     "body": "High: this wrapper has one caller; inline it into `load()`.\n\n- (a) inline it (recommended)\n- (b) leave it"
+     "body": "High: this wrapper has one caller, `load()`.\n\n- (a) suggest inlining it into `load()` (recommended)\n- (b) skip it"
    }
    ```
 
-4. **Launch** with `--merge-base`, so changes merged in from the base don't show as the author's,
-   and attach a module map for a large branch (steer-review's Widgets):
+4. **Launch** from the main checkout against the remote branch, never from a worktree of it, with
+   `--merge-base`, so changes merged in from the base don't show as the author's. Attach a module
+   map for a large branch (steer-review's Widgets):
 
    ```
-   difit <branch> <base> --merge-base --background --title "<branch> · peer review" \
+   difit origin/<branch> <base> --merge-base --background --title "<branch> · peer review" \
      --description "<one sentence>" --comment "$(cat <comments.json>)"
    ```
 
-5. **Discuss and fix** on each wake. When the user picks an option, make the change in the
-   working tree and ack the thread. Reply only to answer a question or when you did something
-   different. Don't commit or push unless asked.
-6. **Finish** when the user is done or the wait exits with code 2: list what changed locally,
-   stop difit, and delete `$TMPDIR/peer-review/<branch>/`, where the review files live.
+5. **Discuss** on each wake. When the user picks an option, record it as a suggestion and ack the
+   thread; don't touch the code. Reply only to answer a question.
+6. **Finish** when the user is done or the wait exits with code 2: list the suggestions the user
+   agreed with, one line each with `file:line`, for them to raise on the PR. Stop difit,
+   remove any reading worktree, and delete `$TMPDIR/peer-review/<branch>/`, where the review files live.

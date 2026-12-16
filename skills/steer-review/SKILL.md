@@ -57,24 +57,33 @@ The user reviews in difit and answers only what matters. You do the reading and 
 1. Run `difit comment wait --port <port>` in the background. It exits when the user presses
    **Send to agent** and prints their comments. A send only reaches you while it runs.
 2. Apply the answers on the branch the file belongs to, and rebase the branches above it.
-3. **Acknowledge, don't reply.** When you did what was asked, run
-   `difit comment ack --port <port> <path>:L<line> ...`. The thread folds away. Reply
-   (`difit comment add`, `"type":"reply"`) only when you did something different, need a
-   decision, or were asked a question.
+3. **Mark each change as actioned.** When you did what was asked, run
+   `difit comment ack --port <port> <path>:L<line> ...` on the user's thread. difit shows it as
+   actioned on that line, which is how the user sees the change is done, so the thread must
+   survive: keep the edits in the working tree during the review (see Relaunching) rather than
+   rewriting the reviewed commit. Reply (`difit comment add`, `"type":"reply"`) only when you did
+   something different, need a decision, or were asked a question.
 4. **Chat** (general threads) always gets a reply; add its `threadId` from
    `difit comment get --format json`. A chat message starting `Hide from the diff:` asks you to
    hide files: run `difit noise hide --port <port> '<glob>' ...` with globs checked against
    `git diff --name-only <base>`, then ack it.
-5. Remove a thread (`difit comment remove`) only when its lines or question are gone. Never
+5. **Say what changed.** When a change is done, add one general comment listing what changed,
+   one short line per change, no explanation. Post it after any relaunch so it isn't lost.
+6. Remove a thread (`difit comment remove`) only when its lines or question are gone. Never
    restate an old comment.
-6. Wait again with `--after <n>`, the send number from the last line of the output.
+7. Wait again with `--after <n>`, the send number from the last line of the output.
 
 **Asks.** What if and Diagram threads are questions; don't change code for them. What if: a
 verdict, the alternative as a `diff` block, and the trade-off in two bullets. Diagram: a
 `mermaid` block, checked with `difit widget check`.
 
-**Relaunching** loses the comments, so do it only when the base moves. Add `--clean` and re-add
-the open threads with `--comment`. Widget files reload in place; a new one needs a relaunch.
+**Relaunching** loses the comments and the actioned marks, so do it only when the base moves.
+Review a commit slice as `difit . <base>`, not `difit <commit> <base>`: edits then show up live
+and the threads keep their marks. Leave review edits uncommitted, and fold them into the right
+commits only on approval. If you must relaunch, add `--clean` and re-add the open threads with
+`--comment`. Re-add the user's threads with `"author": "User"`, then ack the actioned ones: difit
+only counts a thread as done, hidden behind a purple dot on the line, when a user message is
+followed by the agent's reply. Widget files reload in place; a new one needs a relaunch.
 
 ## Approve and push
 
@@ -97,6 +106,19 @@ reload in place; adding one needs a relaunch. The types:
   `#` heading is the tab name, and its Source view takes line comments.
 - **Plan page** (`.html`): a static page, with no scripts, explaining which module calls which.
   It opens from a **View plan** button in the top bar.
+
+For a satac Central branch, generate the module map from the compiled code rather than drawing it:
+
+```
+~/dev/modulith-c4/central.sh <module>,<module> > <review-dir>/module-map.c4
+```
+
+Name the modules the change touches and their neighbours by Spring Modulith identifier
+(`profile`, `correspondence.template`), or pass none for all of Central. It draws each module, its
+`@NamedInterface` API packages and its real dependencies, with an overview and one view per
+module. It compiles Central first, so it takes about a minute. To mark what the change did,
+append the `specification` and `global` blocks below and tag modules with
+`model { extend profile { #changed } }`.
 
 Each diagram shows one state. If the wiring changes, draw `1-before.c4` and `2-after.c4` with the
 same names and layout. For anything else, read `src/client/widgets/` in the difit repo.
