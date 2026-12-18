@@ -35,6 +35,23 @@ async function getAvailablePort(preferredPort: number): Promise<number> {
 }
 
 // Mock GitDiffParser
+// Keep reviews in memory, so tests don't write into the repository they run in.
+vi.mock('./reviewStore.js', () => {
+  const reviews = new Map<string, unknown>();
+  return {
+    ReviewStore: class {
+      read(key: string) {
+        return structuredClone(reviews.get(key)) ?? { threads: [], rounds: [] };
+      }
+      write() {}
+      clear() {}
+      snapshot() {
+        return undefined;
+      }
+    },
+  };
+});
+
 vi.mock('./git-diff.js', () => {
   class GitDiffParserMock {
     constructor() {

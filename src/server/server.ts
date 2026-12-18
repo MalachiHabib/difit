@@ -31,7 +31,9 @@ import { getFileExtension } from '../utils/fileUtils.js';
 import { FileWatcherService } from './file-watcher.js';
 import { WidgetFiles } from './widgetFiles.js';
 import { GitDiffParser } from './git-diff.js';
+import { ReviewStore, type ReviewRound } from './reviewStore.js';
 import { pickSessionHue } from './sessionRegistry.js';
+import { parseChanges, patchBetween, snapshotWorkingTree } from './snapshot.js';
 import { parseUserSettingsPatch, readUserConfig, updateUserClientSettings } from './user-config.js';
 
 import {
@@ -148,6 +150,7 @@ function setCachedDiffResponse(cache: Map<string, DiffResponse>, key: string, va
 interface CommentSessionState {
   threads: DiffCommentThread[];
   version: number;
+  rounds: ReviewRound[];
 }
 
 function createResolvedCommentSelection(
@@ -187,6 +190,8 @@ export async function startServer(
   const parser = new GitDiffParser(repositoryPath);
   const fileWatcher = new FileWatcherService();
   const widgetFiles = new WidgetFiles(options.widgetFiles ?? []);
+  // A diff piped in on stdin has no repository to keep the review in.
+  const reviewStore = options.stdinDiff ? undefined : new ReviewStore(repositoryPath);
 
   function currentWidgets(): ReviewWidget[] | undefined {
     const widgets = [...(options.widgets ?? []), ...widgetFiles.read()];
@@ -247,6 +252,7 @@ export async function startServer(
   const noteSend = () => {
     reviewSubmissions += 1;
     lastSubmittedAt = new Date().toISOString();
+    recordRound(reviewSubmissions, lastSubmittedAt);
     if (isAgentListening()) markWorking();
   };
 
@@ -388,11 +394,43 @@ export async function startServer(
   }
 
   const commentSessions = new Map<string, CommentSessionState>();
-  const initialCommentThreads = mergeCommentImports([], initialCommentImports).threads;
-  if (initialCommentThreads.length > 0) {
-    commentSessions.set(createCommentSessionKey(currentCommentSelection), {
-      threads: initialCommentThreads,
-      version: 1,
+  {
+    // A relaunch picks up the review where it left off, unless --clean asks for a fresh one.
+    const key = createCommentSessionKey(currentCommentSelection);
+    if (options.clearComments) reviewStore?.clear(key);
+    const stored = reviewStore?.read(key) ?? { threads: [], rounds: [] };
+    const threads = mergeCommentImports(stored.threads, initialCommentImports).threads;
+    commentSessions.set(key, {
+      threads,
+      version: threads.length > 0 ? 1 : 0,
+      rounds: stored.rounds,
+    });
+    reviewStore?.write(key, { threads, rounds: stored.rounds });
+    const lastRound = stored.rounds.at(-1);
+    if (lastRound) {
+      reviewSubmissions = lastRound.n;
+      lastSubmittedAt = lastRound.sentAt;
+    }
+  }
+
+  function saveCommentSession(selection: DiffSelection, session: CommentSessionState) {
+    reviewStore?.write(createCommentSessionKey(selection), {
+      threads: session.threads,
+      rounds: session.rounds,
+    });
+  }
+
+  // Each send records the working tree, so the review can show what changed since.
+  function recordRound(n: number, sentAt: string) {
+    const session = getOrCreateCommentSession(currentCommentSelection);
+    const key = createCommentSessionKey(currentCommentSelection);
+    const snapshot = reviewStore?.snapshot(key, n);
+    session.rounds = [...session.rounds.filter((round) => round.n !== n), { n, sentAt, snapshot }];
+    saveCommentSession(currentCommentSelection, session);
+    fileWatcher.broadcast({
+      type: 'commentsChanged',
+      version: session.version,
+      timestamp: sentAt,
     });
   }
 
@@ -423,9 +461,11 @@ export async function startServer(
       return existing;
     }
 
+    const stored = reviewStore?.read(key) ?? { threads: [], rounds: [] };
     const nextSession: CommentSessionState = {
-      threads: [],
+      threads: stored.threads,
       version: 0,
+      rounds: stored.rounds,
     };
     commentSessions.set(key, nextSession);
     return nextSession;
@@ -876,6 +916,7 @@ export async function startServer(
     }
 
     session.version += 1;
+    saveCommentSession(selection, session);
     fileWatcher.broadcast({
       type: 'commentsChanged',
       version: session.version,
@@ -956,6 +997,33 @@ export async function startServer(
       threadId,
       version: session.version,
     });
+  });
+
+  app.get('/api/rounds', (req, res) => {
+    const session = getOrCreateCommentSession(
+      getCommentSelectionFromQuery(req.query as Record<string, unknown>),
+    );
+    res.json({ rounds: session.rounds });
+  });
+
+  // What changed in the working tree since a send: the files, the new-side lines, and the patch.
+  app.get('/api/rounds/:n/changes', (req, res) => {
+    const session = getOrCreateCommentSession(
+      getCommentSelectionFromQuery(req.query as Record<string, unknown>),
+    );
+    const round = session.rounds.find((r) => r.n === Number(req.params.n));
+    if (!round?.snapshot) {
+      res.status(404).json({ error: `No snapshot for send ${req.params.n}` });
+      return;
+    }
+    const now = reviewStore ? snapshotWorkingTree(repositoryPath) : undefined;
+    if (!now) {
+      res.status(500).json({ error: 'Could not read the working tree' });
+      return;
+    }
+    const paths = typeof req.query.path === 'string' ? [req.query.path] : [];
+    const patch = patchBetween(repositoryPath, round.snapshot, now, paths);
+    res.json({ round, files: parseChanges(patch), patch });
   });
 
   app.get('/api/comments-json', (req, res) => {
