@@ -16,7 +16,7 @@ type ViewOption = { id: string; title: string };
 type Parsed = { model: Layouted; views: ViewOption[]; viewId: string } | { errors: string[] };
 
 /** Parses LikeC4 text and lays out its views. If the text has errors or no views, returns the messages. */
-async function parse(source: string): Promise<Parsed> {
+export async function parse(source: string): Promise<Parsed> {
   const likec4 = await fromSource(source);
   try {
     if (likec4.hasErrors()) {
@@ -38,7 +38,7 @@ async function parse(source: string): Promise<Parsed> {
 }
 
 /** Follows difit's light or dark theme as it changes. */
-function useResolvedTheme(): ResolvedTheme {
+export function useResolvedTheme(): ResolvedTheme {
   const [theme, setTheme] = useState(getResolvedTheme);
   useEffect(() => {
     const observer = new MutationObserver(() => setTheme(getResolvedTheme()));

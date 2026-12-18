@@ -4,20 +4,12 @@ import { describe, expect, it } from 'vitest';
 import { ReviewBanner } from './ReviewBanner';
 
 describe('ReviewBanner', () => {
-  it('shows the repository, branch, title and description', () => {
-    render(
-      <ReviewBanner
-        repoName="petclinic"
-        branch="steer/cancel-visit"
-        title="Cancel a visit"
-        description="Owners can cancel a scheduled visit"
-      />,
-    );
+  it('shows only the branch', () => {
+    render(<ReviewBanner repoName="petclinic" branch="steer/cancel-visit" />);
 
-    const banner = screen.getByRole('banner', { name: 'Review' });
-    expect(banner).toHaveTextContent('petclinic/steer/cancel-visit');
-    expect(banner).toHaveTextContent('Cancel a visit');
-    expect(banner).toHaveTextContent('Owners can cancel a scheduled visit');
+    expect(screen.getByRole('banner', { name: 'Review' })).toHaveTextContent(
+      /^steer\/cancel-visit$/,
+    );
   });
 
   it('gives different branches different colours', () => {
@@ -27,7 +19,7 @@ describe('ReviewBanner', () => {
     expect(screen.getByRole('banner').style.borderLeft).not.toBe(first);
   });
 
-  it('shows nothing without a branch or title', () => {
+  it('shows nothing without a branch', () => {
     const { container } = render(<ReviewBanner />);
     expect(container).toBeEmptyDOMElement();
   });

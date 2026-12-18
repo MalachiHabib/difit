@@ -71,6 +71,7 @@ export const DiffLineRow: React.FC<DiffLineRowProps> = React.memo(
       <tr
         id={lineId}
         data-diff-line-row="true"
+        data-new-line={line.newLineNumber || undefined}
         className={`group ${getLineClass(line)} relative ${selectedLineStyle} ${highlightClass} cursor-pointer`}
         onMouseEnter={onMouseEnter}
         onMouseLeave={onMouseLeave}

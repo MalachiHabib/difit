@@ -1,6 +1,6 @@
 import type { DiffViewMode } from '../types/diff.js';
 
-export const DEFAULT_DIFF_VIEW_MODE: DiffViewMode = 'split';
+export const DEFAULT_DIFF_VIEW_MODE: DiffViewMode = 'unified';
 
 export function normalizeDiffViewMode(mode?: string | null): DiffViewMode {
   switch (mode) {

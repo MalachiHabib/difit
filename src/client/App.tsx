@@ -11,7 +11,7 @@ import {
   FileText,
   FileCode,
 } from 'lucide-react';
-import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
+import { useState, useEffect, useCallback, useRef, useMemo, lazy, Suspense } from 'react';
 
 import {
   type DiffCommentThread,
@@ -79,6 +79,9 @@ import { buildFileLineIndex, isThreadOutdated } from './utils/outdatedComments';
 import { isPlanWidget, PlanModal, planThreadPath, type PlanFocus } from './widgets/PlanModal';
 import { ReviewOverview, type WidgetComments } from './widgets/ReviewOverview';
 import { NOISE_REQUEST_PREFIX } from '../utils/reviewProtocol';
+
+// The lens brings LikeC4, so it loads only when a review has a diagram linked to its code.
+const CodeLens = lazy(() => import('./widgets/CodeLens'));
 
 const EMPTY_COMMENT_THREADS: CommentThread[] = [];
 const EMPTY_MERGED_CHUNKS: MergedChunk[] = [];
@@ -1345,6 +1348,10 @@ function App() {
   }
 
   const allWidgets = diffData.widgets ?? [];
+  const lensWidget = allWidgets.find(
+    (widget) => widget.type === 'likec4' && /^\s*\/\/\s*lens\s/m.test(widget.source),
+  );
+  const lensFilePath = lensWidget?.file?.path;
   const planWidgets = allWidgets.filter(isPlanWidget);
   const reviewWidgets = allWidgets.filter((widget) => !isPlanWidget(widget));
   const widgetComments: WidgetComments = {
@@ -1377,9 +1384,7 @@ function App() {
           <ReviewBanner
             repoName={diffData.repoName}
             branch={diffData.branch}
-            title={diffData.title}
             hue={diffData.hue}
-            description={diffData.description}
             agentState={
               submissions || isAgentWorking
                 ? getAgentState({
@@ -1793,6 +1798,19 @@ function App() {
               </main>
             </div>
 
+            {!isMobile && lensWidget && activeView !== 'overview' && (
+              <Suspense fallback={null}>
+                <CodeLens
+                  source={lensWidget.source}
+                  scrollRef={diffScrollContainerRef}
+                  onComment={
+                    lensFilePath
+                      ? (line, body) => handleAddComment(lensFilePath, line, body, undefined, 'new')
+                      : undefined
+                  }
+                />
+              </Suspense>
+            )}
             {!isMobile && (
               <ConversationsPanel
                 isOpen={isConversationsOpen}

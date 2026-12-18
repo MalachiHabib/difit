@@ -1,161 +1,115 @@
 ---
 name: steer-review
-description: Open a branch or PR slice in difit (a local GitHub-style diff viewer) with the agent's questions pre-loaded on the exact lines that need a decision, so the user can steer with short inline answers. Use when the user asks to open, review, inspect or look at a branch, slice, part or PR in difit or "the review", or after finishing a large change set they will want to check.
+description: Open a branch or PR slice in difit (a local GitHub-style diff viewer) so the user can review it and steer the code through inline comments. Use when the user asks to open, review, inspect or look at a branch, slice, part or PR in difit or "the review", or after finishing a large change set they will want to check.
 ---
 
 # Steer review
 
-The user reviews in difit and answers only what matters. You do the reading and point at the lines.
-Follow the repo's conventions for base branch, diagrams, commits and pushing (see the `difit` skill).
+The user reads the diff in difit. Their comments are how they change the code: each one is an
+instruction or a question, and you act on it. Your own comments are rare. The user can read the
+diff; don't narrate it. Follow the repo's conventions for base branch, diagrams, commits and
+pushing; the `difit` skill lists the commands.
 
-## Open the review
+## Comment only when it earns its place
 
-1. **Close your previous review** by its pid, never with `pkill -f difit`.
-2. **Pick the diff.** A slice in a chain is compared to the branch below it, not to the default
-   branch.
-   Launch from the worktree that has the branch checked out, with `.` as the target, so commits
-   and edits show up without a relaunch. Run `git add -N` on new files first, or they're missing.
-3. **If the repo has rules for code comments**, check the comments the diff adds against them
-   (`git diff <base> | grep -E '^\+\s*(/\*\*|\*|//|#)'`).
-4. **Write about ten review comments** to a JSON array in the review directory. Line numbers are
-   on the new side.
-   - 3 to 6 notes on where the change happens. The first starts with "Start here." and names
-     the files safe to skim.
-   - Questions only where the answer changes the code, with lettered options, recommended
-     first. The user often answers with their own idea instead, and that answer stands.
-   - Risks worth a manual check, each with one concrete check or fix.
+Before launching, ask of every comment you want to add: would the user be worse off without it?
+Most changes need none. Add one only for:
 
-   difit sorts threads by what they ask: options or a `?` waits on the user, anything else is a
-   note. Keep `?` out of notes. Keep each comment to a line or two, the point first.
+- **A decision you can't make alone:** the answer changes the code. Ask it plainly, give your
+  pick and why in one line. Offer lettered options only when there are real alternatives.
+- **A risk you couldn't verify:** say what to check.
 
-   ```json
-   {
-     "type": "thread",
-     "filePath": "src/foo.ts",
-     "position": { "side": "new", "line": 42 },
-     "body": "Should X do Y?\n\n- (a) ... (recommended)\n- (b) ..."
-   }
-   ```
+No tours, no "start here", no praise, no summaries of what a file does. One or two lines each,
+the point first. If nothing clears the bar, launch with no comments.
 
-5. **Draw the shape** of a large change if it helps (see Widgets), then make sure the hub is up
-   and launch in the background:
+```json
+{
+  "type": "thread",
+  "filePath": "src/foo.ts",
+  "position": { "side": "new", "line": 42 },
+  "body": "Retry here or fail fast? I'd fail fast: the caller already retries."
+}
+```
+
+Line numbers are on the new side. If the repo has rules for code comments, check the comments the
+diff adds against them (`git diff <base> | grep -E '^\+\s*(/\*\*|\*|//|#)'`).
+
+## Launch
+
+1. Stop your previous review by its pid, never `pkill -f difit`.
+2. Launch from the worktree that has the branch checked out, with `.` as the target, so edits
+   show up live. A slice in a chain is compared to the branch below it, not the default branch.
+   Run `git add -N` on new files first.
 
    ```
    difit hub --ensure
-   difit . <base> --background --title "<branch> · steer review" \
-     --description "<one sentence>" --comment "$(cat <comments.json>)" \
-     [--widget-file <review-dir>/<diagram>]
+   difit . <base> --background --title "<branch>" --description "<one sentence>" \
+     --comment "$(cat <comments.json>)" --widget-file <review-dir>/discuss.c4
    ```
 
-   One hub shows every review, so run as many reviews as you like. Give the user only the
-   `hubUrl` from the launch output and the pid, never the review's own URL.
+   Always attach `discuss.c4`, even as an empty model with one `index` view. Widget files reload
+   in place, but a file added later needs a relaunch, and a relaunch loses comments.
 
-## Review loop
+3. Give the user only the `hubUrl` from the launch output and the pid.
 
-1. Run `difit comment wait --port <port>` in the background. It exits when the user presses
-   **Send to agent** and prints their comments. A send only reaches you while it runs.
-2. Apply the answers on the branch the file belongs to, and rebase the branches above it.
-3. **Mark each change as actioned.** When you did what was asked, run
-   `difit comment ack --port <port> <path>:L<line> ...` on the user's thread. difit shows it as
-   actioned on that line, which is how the user sees the change is done, so the thread must
-   survive: keep the edits in the working tree during the review (see Relaunching) rather than
-   rewriting the reviewed commit. Reply (`difit comment add`, `"type":"reply"`) only when you did
-   something different, need a decision, or were asked a question.
-4. **Chat** (general threads) always gets a reply; add its `threadId` from
-   `difit comment get --format json`. A chat message starting `Hide from the diff:` asks you to
-   hide files: run `difit noise hide --port <port> '<glob>' ...` with globs checked against
-   `git diff --name-only <base>`, then ack it.
-5. **Say what changed.** When a change is done, add one general comment listing what changed,
-   one short line per change, no explanation. Post it after any relaunch so it isn't lost.
-6. Remove a thread (`difit comment remove`) only when its lines or question are gone. Never
-   restate an old comment.
-7. Wait again with `--after <n>`, the send number from the last line of the output.
+## Loop
 
-**Asks.** What if and Diagram threads are questions; don't change code for them. What if: a
-verdict, the alternative as a `diff` block, and the trade-off in two bullets. Diagram: a
-`mermaid` block, checked with `difit widget check`.
+1. Run `difit comment wait --port <port>` in the background. It exits when the user sends and
+   prints their comments.
+2. Handle each comment by its lane:
+   - **Instruction** ("make this package private"): do it, ack it. No reply.
+   - **Discussion** ("this dependency seems weird", "can I see this?"): talk it through before
+     changing code, usually with a diagram (below). Change code only once the user has said what
+     they want, or when the change is small and obviously what they're after; say which you did.
+     Leave their other comments alone.
+   - **Approach** (a general comment that questions the whole change): answer with a plan, not
+     code: verdict, before/after diagram, what it keeps, drops and adds, and what happens to their
+     open comments. Build it only once they choose it.
 
-**Relaunching** loses the comments and the actioned marks, so do it only when the base moves.
-Review a commit slice as `difit . <base>`, not `difit <commit> <base>`: edits then show up live
-and the threads keep their marks. Leave review edits uncommitted, and fold them into the right
-commits only on approval. If you must relaunch, add `--clean` and re-add the open threads with
-`--comment`. Re-add the user's threads with `"author": "User"`, then ack the actioned ones: difit
-only counts a thread as done, hidden behind a purple dot on the line, when a user message is
-followed by the agent's reply. Widget files reload in place; a new one needs a relaunch.
+   Work on the branch the file belongs to and rebase the branches above it. The user's answer
+   stands even when it isn't one of your options.
+
+3. Ack each done comment with `difit comment ack --port <port> <path>:L<line> ...`. Reply
+   (`difit comment add`, `"type":"reply"`) only when you did something different, need a
+   decision, or were asked a question. A general (chat) comment always gets a reply.
+4. A chat message starting `Hide from the diff:` means run
+   `difit noise hide --port <port> '<glob>' ...`, then ack it.
+5. Wait again with `--after <n>` (the send number from the last output line).
+
+Keep review edits uncommitted so they show live and acks stay on their lines. Relaunch only when
+the base moves; then add `--clean` and re-add the open threads (the user's with
+`"author": "User"`).
+
+## Diagrams
+
+When the user asks to see something, write it into `discuss.c4` (LikeC4). It reloads live, so
+their comments stay put. Check it with `difit widget check` until `OK`, then reply on their
+thread naming the diagram. Draw so they can drill down: the modules involved, with the relation
+under discussion styled (`include a -> b with { color red line dashed }`); the method or flow in
+question; and optionally one alternative as a `dynamic view`.
+
+Link each view to the code so it opens from a **◇ Diagram** chip on that code, and so hovering
+the diagram lights up the diff. Add comment lines at the top of the file:
+
+```
+// lens <view>: <file>:<from>-<to>             the code the view explains; the chip sits on <from>
+// lines <a> -> <b> @ <file>:<n>,<n>           the lines behind an arrow
+// files <element> @ <file>, <file>            the files behind a box
+```
+
+The user comments on a box or arrow by clicking it; the comment points at its `.c4` line. A
+change they ask for on the diagram is a change to the code: update both. If the repo's
+conventions name a command that generates a module map, start from its output.
 
 ## Approve
 
-On approval, test and commit the way the repo's conventions say. Push only if they say to. If the user presses
-**Commit**, the wait output ends with a `Commit` section: send a message with
-`difit commit propose --port <port> --message "<msg>"`, wait again, and commit with exactly the
-approved message.
-
-## Widgets
-
-Attach a widget with `--widget-file <path>` for a change that crosses modules or rewires
-collaborators. Check each with `difit widget check <files>` until it prints `OK`. Widget files
-reload in place; adding one needs a relaunch. The types:
-
-- **Mermaid** (`.mmd`): the default. A `flowchart` of what the change touches, or a
-  `classDiagram` for reshaped types. A class named after a changed file links to it.
-- **LikeC4** (`.c4`): a module map of what the change touches plus one hop, with a `dynamic view`
-  for a flow where order matters. Shows in the Overview tab. Use it when the repo's conventions
-  ask for it.
-- **Markdown** (`.md`): pseudocode for a design before it's built, or a reading list. The first
-  `#` heading is the tab name, and its Source view takes line comments.
-- **Plan page** (`.html`): a static page, with no scripts, explaining which module calls which.
-  It opens from a **View plan** button in the top bar.
-
-If the repo's conventions name a command that generates a module map, run it instead of drawing
-one.
-
-Each diagram shows one state. If the wiring changes, draw `1-before.c4` and `2-after.c4` with the
-same names and layout. For anything else, read `src/client/widgets/` in the difit repo.
-
-Mark with these tags, and keep the `global` block so they render:
-
-```
-specification {
-  element context
-  element component
-  tag added
-  tag changed
-  tag removed
-  tag assumed
-}
-global {
-  styleGroup marks {
-    style element.tag = #added { color green }
-    style element.tag = #changed { color amber }
-    style element.tag = #removed {
-      color red
-      opacity 40%
-    }
-    style element.tag = #assumed {
-      color muted
-      border dashed
-    }
-  }
-}
-model {
-  orders = context 'Orders' {
-    OrderService = component 'Order service' { #changed }
-  }
-  A1 = component 'Assumes OrderChanged fires once per save' { #assumed }
-  OrderService -> A1
-}
-views {
-  view index {
-    title 'Module map'
-    include *, orders.*
-    global style marks
-  }
-}
-```
+On approval, test, fold the edits into the right commits, and commit the way the repo's
+conventions say. Push only if they say to. If the wait output ends with a `Commit` section,
+propose a message with `difit commit propose --port <port> --message "<msg>"`, wait, and commit
+with exactly the approved message. Then stop difit and delete the review directory.
 
 ## Review directory
 
 Keep review files in the system temp folder (`$TMPDIR`, `/tmp` or `%TEMP%`) under
-`steer-review/<branch>/`, never in the repo: comments,
-diagrams, and a status line (branch, base, pid, port, last send number). Read it when resuming.
-Delete it and stop difit once the work is committed.
+`steer-review/<branch>/`, never in the repo, with a status line (branch, base, pid, port, last
+send number). Read it when resuming.

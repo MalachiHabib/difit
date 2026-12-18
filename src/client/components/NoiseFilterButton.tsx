@@ -64,9 +64,9 @@ export function NoiseFilterButton({
         onClick={() => (isOpen ? close() : open())}
         aria-expanded={isOpen}
         title="Hide noise from the review"
-        className="flex items-center gap-1.5 rounded border border-github-border px-2 py-1 text-xs text-github-text-secondary hover:bg-github-bg-tertiary hover:text-github-text-primary"
+        className="flex cursor-pointer items-center gap-1.5 rounded-md border border-github-border bg-github-bg-tertiary px-2.5 py-2.5 text-xs font-medium text-github-text-secondary transition-all duration-200 hover:text-github-text-primary"
       >
-        <Filter size={12} />
+        <Filter size={14} />
         Noise
         {hiddenCount > 0 && (
           <span className="rounded-full bg-github-accent/15 px-1.5 text-[10px] font-medium text-github-accent">

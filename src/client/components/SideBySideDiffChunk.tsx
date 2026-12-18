@@ -576,6 +576,7 @@ export function SideBySideDiffChunk({
               <React.Fragment key={index}>
                 <tr
                   data-diff-line-row="true"
+                  data-new-line={sideLine.newLineNumber || undefined}
                   className="group cursor-pointer"
                   onClick={(e) => {
                     const target = e.target;

@@ -3,10 +3,9 @@ import { GitBranch } from 'lucide-react';
 import { type AgentState, formatElapsed } from '../../utils/agentStatus';
 
 type ReviewBannerProps = {
+  /** Only colours the banner, so two repos with the same branch name still differ. */
   repoName?: string;
   branch?: string;
-  title?: string;
-  description?: string;
   agentState?: AgentState;
   /** Name the agent gave for itself, like "pi" or "claude". */
   agentName?: string;
@@ -25,23 +24,18 @@ function hueOf(text: string): number {
   return Math.abs(hash) % 360;
 }
 
-/**
- * Shows which repository and branch the review is for, with its title, description and what the
- * agent is doing. If there is no branch or title, shows nothing.
- */
+/** Shows the review's branch in its own colour, and what the agent is doing. If there is no branch, shows nothing. */
 export function ReviewBanner({
   repoName,
   branch,
-  title,
-  description,
   agentState,
   agentName,
   workingSince,
   agentLastSeen,
   hue: reviewHue,
 }: ReviewBannerProps) {
-  if (!branch && !title) return null;
-  const hue = reviewHue ?? hueOf(`${repoName ?? ''}:${branch ?? title ?? ''}`);
+  if (!branch) return null;
+  const hue = reviewHue ?? hueOf(`${repoName ?? ''}:${branch}`);
   const accent = `hsl(${hue}, 70%, 50%)`;
   const working = agentState === 'working';
 
@@ -55,24 +49,10 @@ export function ReviewBanner({
         backgroundColor: `hsla(${hue}, 70%, 50%, ${working ? 0.24 : 0.14})`,
       }}
     >
-      {branch && (
-        <span className="flex min-w-0 items-center gap-2 font-mono text-base">
-          <GitBranch size={20} className="shrink-0" style={{ color: accent }} />
-          {repoName && <span className="shrink-0 text-github-text-secondary">{repoName}</span>}
-          {repoName && <span className="text-github-text-muted">/</span>}
-          <span className="truncate font-bold text-github-text-primary">{branch}</span>
-        </span>
-      )}
-      {title && (
-        <span className="min-w-0 truncate text-base font-semibold text-github-text-primary">
-          {title}
-        </span>
-      )}
-      {description && (
-        <span className="min-w-0 truncate text-sm text-github-text-secondary" title={description}>
-          {description}
-        </span>
-      )}
+      <span className="flex min-w-0 items-center gap-2 font-mono text-base">
+        <GitBranch size={20} className="shrink-0" style={{ color: accent }} />
+        <span className="truncate font-bold text-github-text-primary">{branch}</span>
+      </span>
       {agentState && (
         <AgentStatus
           state={agentState}
