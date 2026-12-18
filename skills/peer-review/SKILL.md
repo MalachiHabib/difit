@@ -12,8 +12,9 @@ and remove it at the finish. Findings are suggestions for the author, not fixes 
 the author or post anywhere. Launch, hub link and the wait
 loop work as in `steer-review`, except that nothing is ever applied.
 
-1. **Pick the diff:** `git diff <base>...<branch>`. The base is `main` unless the branch sits on
-   another feature branch.
+1. **Pick the diff:** `git diff <base>...<branch>`. The base is the default branch
+   (`git symbolic-ref --short refs/remotes/origin/HEAD`) unless the branch sits on another
+   feature branch.
 2. **Split the reading between two read-only agents**, one area each, launched together. Brief
    each with its scope, the other's scope, the repo's conventions (CLAUDE.md and any convention
    skills), and two lenses:
@@ -41,11 +42,12 @@ loop work as in `steer-review`, except that nothing is ever applied.
    ```
 
 4. **Launch** from the main checkout against the remote branch, never from a worktree of it, with
-   `--merge-base`, so changes merged in from the base don't show as the author's. Attach a module
-   map for a large branch (steer-review's Widgets):
+   `--merge-base`, so changes merged in from the base don't show as the author's. Attach a
+   diagram for a large branch (steer-review's Widgets):
 
    ```
-   difit origin/<branch> <base> --merge-base --background --title "<branch> · peer review" \
+   difit hub --ensure
+   difit <remote>/<branch> <base> --merge-base --background --title "<branch> · peer review" \
      --description "<one sentence>" --comment "$(cat <comments.json>)"
    ```
 
@@ -53,4 +55,5 @@ loop work as in `steer-review`, except that nothing is ever applied.
    thread; don't touch the code. Reply only to answer a question.
 6. **Finish** when the user is done or the wait exits with code 2: list the suggestions the user
    agreed with, one line each with `file:line`, for them to raise on the PR. Stop difit,
-   remove any reading worktree, and delete `$TMPDIR/peer-review/<branch>/`, where the review files live.
+   remove any reading worktree, and delete the review files in the system temp folder under
+   `peer-review/<branch>/`.

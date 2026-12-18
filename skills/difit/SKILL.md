@@ -1,0 +1,38 @@
+---
+name: difit
+description: What difit (a local diff viewer for reviewing with an agent) can do, and how this user wants to work with it in this repo. Use before a steer or peer review in a repo whose conventions don't yet say how to work with difit, or when the user asks what difit can do or wants to change how reviews work.
+---
+
+# difit
+
+difit is a toolbox. It doesn't decide how the user works; the user does, once per repo.
+
+## The toolbox
+
+- **Review a diff:** `difit . <base> --background` opens a review. `--comment` preloads threads on
+  lines, `--widget-file` attaches a diagram, Markdown or a plan page, `--title` and `--description`
+  label it. Run as many reviews as you like.
+- **One hub:** `difit hub --ensure` starts the hub if it isn't running and prints its URL. It lists
+  every running review. A launch prints `hubUrl`, the hub link to that review.
+- **Talk on lines:** `difit comment wait` blocks until the user presses **Send to agent**.
+  `comment add`, `ack`, `get` and `remove` answer, mark done and tidy threads.
+- **Commit:** when the user presses **Commit**, propose a message with `difit commit propose`.
+- **Hide noise:** `difit noise hide '<glob>'` hides files from this repo's diffs, in every worktree.
+- **Check widgets:** `difit widget check <files>`.
+- **Skills:** `steer-review` for the user's own work, `peer-review` for someone else's.
+
+## Ask how they want to work
+
+Read the repo's agent instructions (CLAUDE.md, AGENTS.md or similar). If they don't already say
+how to work with difit, show the user the toolbox in a few lines and ask, in one message, only what
+you can't work out from the repo:
+
+- Which branch do reviews compare against, and how are branches named?
+- Commit when they approve? Push too, or never?
+- Diagrams: none, Mermaid, LikeC4, or a command the repo has that generates one?
+- What should a review open with: questions on lines, a short verdict, a diagram, nothing?
+- Anything to always hide from diffs?
+
+Offer to save the answers in a short "Working with difit" section of the repo's agent instructions,
+using their words, and save only what they agree to. Leave out anything they didn't answer. Follow
+the section on every review after that.

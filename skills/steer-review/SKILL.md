@@ -1,21 +1,22 @@
 ---
 name: steer-review
-description: Open a branch or PR slice in difit (a local GitHub-style diff viewer) with the agent's questions pre-loaded on the exact lines that need a decision, so the user can steer with short inline answers. Use when the user asks to open, review, inspect or look at a branch, slice, part or PR in difit or "the review", or after pushing a large change set they will want to check.
+description: Open a branch or PR slice in difit (a local GitHub-style diff viewer) with the agent's questions pre-loaded on the exact lines that need a decision, so the user can steer with short inline answers. Use when the user asks to open, review, inspect or look at a branch, slice, part or PR in difit or "the review", or after finishing a large change set they will want to check.
 ---
 
 # Steer review
 
 The user reviews in difit and answers only what matters. You do the reading and point at the lines.
+Follow the repo's conventions for base branch, diagrams, commits and pushing (see the `difit` skill).
 
 ## Open the review
 
 1. **Close your previous review** by its pid, never with `pkill -f difit`.
-2. **Pick the diff.** A slice in a chain is compared to the branch below it, not to `main`.
+2. **Pick the diff.** A slice in a chain is compared to the branch below it, not to the default
+   branch.
    Launch from the worktree that has the branch checked out, with `.` as the target, so commits
    and edits show up without a relaunch. Run `git add -N` on new files first, or they're missing.
-3. **Check the comments the diff adds** against the doc comment rules in CLAUDE.md or AGENTS.md
-   (`git diff <base> | grep -E '^\+\s*(/\*\*|\*|//|#)'`). Cut anything from building it rather
-   than from the code.
+3. **If the repo has rules for code comments**, check the comments the diff adds against them
+   (`git diff <base> | grep -E '^\+\s*(/\*\*|\*|//|#)'`).
 4. **Write about ten review comments** to a JSON array in the review directory. Line numbers are
    on the new side.
    - 3 to 6 notes on where the change happens. The first starts with "Start here." and names
@@ -36,21 +37,18 @@ The user reviews in difit and answers only what matters. You do the reading and 
    }
    ```
 
-5. **Draw the shape** of a large change (see Widgets), then launch in the background:
+5. **Draw the shape** of a large change if it helps (see Widgets), then make sure the hub is up
+   and launch in the background:
 
    ```
-   difit . <base> --background --title "<ticket or branch> · steer review" \
+   difit hub --ensure
+   difit . <base> --background --title "<branch> · steer review" \
      --description "<one sentence>" --comment "$(cat <comments.json>)" \
-     --widget-file <review-dir>/module-map.c4
+     [--widget-file <review-dir>/<diagram>]
    ```
 
-   Make sure the hub is running, then give the user only the hub link,
-   `http://localhost:4960/#<encodeURIComponent(url from the launch output)>`, and the pid. Never
-   give the review's own URL.
-
-   ```
-   curl -sf localhost:4960/api/sessions >/dev/null || (nohup difit hub --no-open >/dev/null 2>&1 &)
-   ```
+   One hub shows every review, so run as many reviews as you like. Give the user only the
+   `hubUrl` from the launch output and the pid, never the review's own URL.
 
 ## Review loop
 
@@ -85,9 +83,9 @@ commits only on approval. If you must relaunch, add `--clean` and re-add the ope
 only counts a thread as done, hidden behind a purple dot on the line, when a user message is
 followed by the agent's reply. Widget files reload in place; a new one needs a relaunch.
 
-## Approve and push
+## Approve
 
-On approval, test, commit and push the way the repo's conventions say. If the user presses
+On approval, test and commit the way the repo's conventions say. Push only if they say to. If the user presses
 **Commit**, the wait output ends with a `Commit` section: send a message with
 `difit commit propose --port <port> --message "<msg>"`, wait again, and commit with exactly the
 approved message.
@@ -98,27 +96,18 @@ Attach a widget with `--widget-file <path>` for a change that crosses modules or
 collaborators. Check each with `difit widget check <files>` until it prints `OK`. Widget files
 reload in place; adding one needs a relaunch. The types:
 
+- **Mermaid** (`.mmd`): the default. A `flowchart` of what the change touches, or a
+  `classDiagram` for reshaped types. A class named after a changed file links to it.
 - **LikeC4** (`.c4`): a module map of what the change touches plus one hop, with a `dynamic view`
-  for a flow where order matters. Shows in the Overview tab.
-- **Mermaid** (`.mmd`): a `classDiagram` for reshaped types. A class named after a changed file
-  links to it.
+  for a flow where order matters. Shows in the Overview tab. Use it when the repo's conventions
+  ask for it.
 - **Markdown** (`.md`): pseudocode for a design before it's built, or a reading list. The first
   `#` heading is the tab name, and its Source view takes line comments.
 - **Plan page** (`.html`): a static page, with no scripts, explaining which module calls which.
   It opens from a **View plan** button in the top bar.
 
-For a satac Central branch, generate the module map from the compiled code rather than drawing it:
-
-```
-~/dev/modulith-c4/central.sh <module>,<module> > <review-dir>/module-map.c4
-```
-
-Name the modules the change touches and their neighbours by Spring Modulith identifier
-(`profile`, `correspondence.template`), or pass none for all of Central. It draws each module, its
-`@NamedInterface` API packages and its real dependencies, with an overview and one view per
-module. It compiles Central first, so it takes about a minute. To mark what the change did,
-append the `specification` and `global` blocks below and tag modules with
-`model { extend profile { #changed } }`.
+If the repo's conventions name a command that generates a module map, run it instead of drawing
+one.
 
 Each diagram shows one state. If the wiring changes, draw `1-before.c4` and `2-after.c4` with the
 same names and layout. For anything else, read `src/client/widgets/` in the difit repo.
@@ -166,6 +155,7 @@ views {
 
 ## Review directory
 
-Keep review files in `$TMPDIR/steer-review/<ticket or branch>/`, never in the repo: comments,
+Keep review files in the system temp folder (`$TMPDIR`, `/tmp` or `%TEMP%`) under
+`steer-review/<branch>/`, never in the repo: comments,
 diagrams, and a status line (branch, base, pid, port, last send number). Read it when resuming.
-Delete it and stop difit once everything is pushed.
+Delete it and stop difit once the work is committed.
