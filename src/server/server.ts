@@ -1016,7 +1016,9 @@ export async function startServer(
       res.status(404).json({ error: `No snapshot for send ${req.params.n}` });
       return;
     }
-    const now = reviewStore ? snapshotWorkingTree(repositoryPath) : undefined;
+    // Up to a later send when ?to= names one, otherwise up to the working tree now.
+    const later = session.rounds.find((r) => r.n === Number(req.query.to));
+    const now = later?.snapshot ?? (reviewStore ? snapshotWorkingTree(repositoryPath) : undefined);
     if (!now) {
       res.status(500).json({ error: 'Could not read the working tree' });
       return;

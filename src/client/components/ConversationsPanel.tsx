@@ -1,5 +1,11 @@
 import { Check, SendHorizontal } from 'lucide-react';
-import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react';
+import {
+  useEffect,
+  useRef,
+  useState,
+  type MouseEvent as ReactMouseEvent,
+  type ReactNode,
+} from 'react';
 
 import type { CommentThread } from '../../types/diff';
 import { GENERAL_THREAD_PATH } from '../../utils/commentFormatting';
@@ -22,6 +28,10 @@ interface ConversationsPanelProps {
   onSelect: (thread: CommentThread) => void;
   /** Thread actions, so the General box can add, reply to and resolve comments on the review as a whole. */
   comments?: WidgetComments;
+  /** Replaces the list of threads in the first tab. */
+  commentsView?: ReactNode;
+  /** Names the first tab. */
+  commentsLabel?: string;
 }
 
 const WIDTH_STORAGE_KEY = 'difit.conversationsWidth';
@@ -48,6 +58,8 @@ export function ConversationsPanel({
   threads,
   onSelect,
   comments,
+  commentsView,
+  commentsLabel = 'Comments',
 }: ConversationsPanelProps) {
   const [width, setWidth] = useState(storedWidth);
   const [isResizing, setIsResizing] = useState(false);
@@ -107,7 +119,7 @@ export function ConversationsPanel({
           className="flex h-9 shrink-0 items-end gap-1 border-b border-github-border px-2"
         >
           <PanelTab
-            label="Comments"
+            label={commentsLabel}
             count={nonGeneral.length}
             selected={tab === 'comments'}
             onClick={() => setTab('comments')}
@@ -129,7 +141,8 @@ export function ConversationsPanel({
             onSendToAgent={onSendToAgent}
           />
         )}
-        {tab === 'comments' && (
+        {tab === 'comments' && commentsView}
+        {tab === 'comments' && !commentsView && (
           <div className="min-h-0 flex-1 overflow-y-auto">
             {nonGeneral.length === 0 && (
               <p className="px-4 py-6 text-center text-xs text-github-text-muted">

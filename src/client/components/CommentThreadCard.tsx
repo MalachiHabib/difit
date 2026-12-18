@@ -1,5 +1,5 @@
 import { Check, ChevronDown, ChevronRight, Edit2, MessageSquare, Trash2 } from 'lucide-react';
-import React, { useEffect, useRef, useState } from 'react';
+import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
 
 import { type CommentThread, type DiffCommentMessage } from '../../types/diff';
 import { useClickOutside } from '../hooks/useClickOutside';
@@ -198,9 +198,12 @@ interface CommentThreadCardProps {
   /** Replaces the file and line shown in the header. */
   location?: string;
   syntaxTheme?: AppearanceSettings['syntaxTheme'];
-  /** Shown under the thread, such as what changed for it. */
-  footer?: React.ReactNode;
 }
+
+/** Gets what to show under a thread's messages, such as what changed for it. */
+export const ThreadFooterContext = createContext<(thread: CommentThread) => React.ReactNode>(
+  () => null,
+);
 
 export function CommentThreadCard({
   thread,
@@ -212,8 +215,8 @@ export function CommentThreadCard({
   onClick,
   location,
   syntaxTheme,
-  footer,
 }: CommentThreadCardProps) {
+  const footer = useContext(ThreadFooterContext)(thread);
   const [isReplying, setIsReplying] = useState(false);
   const [isWritingOther, setIsWritingOther] = useState(false);
   const [isCollapsed, setIsCollapsed] = useState(false);
