@@ -1,5 +1,4 @@
 {
-  "ignoreBinaries": ["gh"],
   "workspaces": {
     ".": {
       "ignoreDependencies": ["events"]

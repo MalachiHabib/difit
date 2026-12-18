@@ -1,11 +1,9 @@
 import type { DiffFile } from '../../types/diff';
 import { isImageFile } from '../utils/imageUtils';
 import { isMarkdownFile } from '../utils/markdownUtils';
-import { isNotebookFile } from '../utils/notebookUtils';
 
 import { ImageDiffViewer } from './ImageDiffViewer';
 import { MarkdownDiffViewer } from './MarkdownDiffViewer';
-import { NotebookDiffViewer } from './NotebookDiffViewer';
 import { TextDiffViewer } from './TextDiffViewer';
 import type { DiffViewerRegistration } from './types';
 
@@ -20,12 +18,6 @@ const viewers: DiffViewerRegistration[] = [
     id: 'markdown',
     match: (file) => isMarkdownFile(file.path),
     Component: MarkdownDiffViewer,
-    canExpandHiddenLines: (file) => file.status !== 'added' && file.status !== 'deleted',
-  },
-  {
-    id: 'notebook',
-    match: (file) => isNotebookFile(file.path),
-    Component: NotebookDiffViewer,
     canExpandHiddenLines: (file) => file.status !== 'added' && file.status !== 'deleted',
   },
   {
