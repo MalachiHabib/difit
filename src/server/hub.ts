@@ -2,7 +2,6 @@ import { type Server } from 'node:http';
 
 import express from 'express';
 
-import { threadState } from '../utils/threadState.js';
 import { type AgentState, getAgentState, type ReviewSubmissions } from '../utils/agentStatus.js';
 
 import { listSessions, type ReviewSession } from './sessionRegistry.js';
@@ -10,10 +9,8 @@ import { readUserConfig } from './user-config.js';
 
 /** A running review with what's waiting in it. */
 export type SessionStatus = ReviewSession & {
-  /** Threads waiting on the reviewer. */
-  yourTurn: number;
-  /** Threads waiting on the agent. */
-  agentTurn: number;
+  /** How many comment threads the review has. */
+  threads: number;
   agent: AgentState;
   /** Name the agent gave for itself, like "pi" or "claude". */
   agentName?: string;
@@ -25,8 +22,6 @@ export type SessionStatus = ReviewSession & {
   reachable: boolean;
 };
 
-type ThreadMessages = { messages?: { author?: string; body: string }[] };
-
 async function getJson<T>(url: string): Promise<T> {
   const response = await fetch(url, { signal: AbortSignal.timeout(1500) });
   if (!response.ok) throw new Error(`${url}: ${response.status}`);
@@ -37,16 +32,12 @@ async function getJson<T>(url: string): Promise<T> {
 export async function getSessionStatus(session: ReviewSession): Promise<SessionStatus> {
   try {
     const [comments, submissions] = await Promise.all([
-      getJson<{ threads?: ThreadMessages[] }>(`${session.url}/api/comments-json`),
+      getJson<{ threads?: unknown[] }>(`${session.url}/api/comments-json`),
       getJson<ReviewSubmissions>(`${session.url}/api/review-submissions`),
     ]);
-    const threads = comments.threads ?? [];
-    const states = threads.map((thread) => threadState({ messages: thread.messages ?? [] }));
-    const agentTurn = states.filter((state) => state === 'with-agent').length;
     return {
       ...session,
-      yourTurn: states.filter((state) => state === 'needs-you').length,
-      agentTurn,
+      threads: comments.threads?.length ?? 0,
       agent: getAgentState(submissions),
       ...(submissions.agentName ? { agentName: submissions.agentName } : {}),
       ...(submissions.workingSince ? { workingSince: submissions.workingSince } : {}),
@@ -54,7 +45,7 @@ export async function getSessionStatus(session: ReviewSession): Promise<SessionS
       reachable: true,
     };
   } catch {
-    return { ...session, yourTurn: 0, agentTurn: 0, agent: 'away', reachable: false };
+    return { ...session, threads: 0, agent: 'away', reachable: false };
   }
 }
 
@@ -292,8 +283,7 @@ const HUB_PAGE = `<!doctype html>
     const statusPill = el('span', 'pill ' + status.kind);
     statusPill.append(el('span', 'dot'), status.text);
     pills.append(statusPill);
-    if (session.yourTurn) pills.append(el('span', 'pill you', session.yourTurn + ' need you'));
-    if (session.agentTurn) pills.append(el('span', 'pill', session.agentTurn + ' with agent'));
+    if (session.threads) pills.append(el('span', 'pill', session.threads + (session.threads === 1 ? ' comment' : ' comments')));
     full.append(pills);
 
     const meta = el('div', 'meta');
@@ -311,7 +301,6 @@ const HUB_PAGE = `<!doctype html>
     const leaf = branchName.split('/').pop() || branchName;
     mini.append(el('div', 'avatar', leaf.replace(/^[^a-z0-9]+/i, '').slice(0, 2)));
     mini.append(el('span', 'status ' + status.kind));
-    if (session.yourTurn) mini.append(el('span', 'count', String(session.yourTurn)));
     button.append(mini);
 
     button.title = [(session.repoName ? session.repoName + ' / ' : '') + branchName, session.title, status.text]

@@ -17,7 +17,7 @@ describe('getSessionStatus', () => {
     vi.mocked(fetch).mockReset();
   });
 
-  it('counts the questions waiting on you, the threads with the agent, and whether it is working', async () => {
+  it('counts the threads and says whether the agent is working', async () => {
     vi.mocked(fetch).mockImplementation((url) =>
       String(url).endsWith('/api/comments-json')
         ? reply({
@@ -42,8 +42,7 @@ describe('getSessionStatus', () => {
     );
 
     expect(await getSessionStatus(session)).toMatchObject({
-      yourTurn: 1,
-      agentTurn: 1,
+      threads: 4,
       agent: 'working',
       workingSince: '2026-12-15T01:05:00.000Z',
       reachable: true,
@@ -84,7 +83,7 @@ describe('getSessionStatus', () => {
 
     expect(await getSessionStatus(session)).toMatchObject({
       reachable: false,
-      yourTurn: 0,
+      threads: 0,
       agent: 'away',
     });
   });

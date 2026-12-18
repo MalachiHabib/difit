@@ -19,7 +19,6 @@ import {
 
 import { CommentForm } from './CommentForm';
 import { CommentThreadCard } from './CommentThreadCard';
-import { DoneMarker, useDoneThreads } from './DoneMarker';
 import { DiffLineRow } from './DiffLineRow';
 import type { AppearanceSettings } from './SettingsModal';
 import { SideBySideDiffChunk } from './SideBySideDiffChunk';
@@ -257,7 +256,6 @@ export const DiffChunk = memo(function DiffChunk({
     [commentingLine, onAddComment, getSelectedCodeContent],
   );
 
-  const doneThreads = useDoneThreads();
   const getThreadsForLine = (lineNumber: number, side: DiffSide) => {
     return threads
       .filter((thread) => {
@@ -490,7 +488,6 @@ export const DiffChunk = memo(function DiffChunk({
                   syntaxTheme={syntaxTheme}
                   filename={filename}
                   diffSegments={wordLevelDiffMap.get(index)}
-                  gutterMarker={<DoneMarker threads={doneThreads.doneOn(lineThreads)} />}
                   onClick={(e) => {
                     // Determine the side based on line type for unified mode
                     const side = line.type === 'delete' ? 'left' : 'right';
@@ -506,39 +503,36 @@ export const DiffChunk = memo(function DiffChunk({
                   }}
                 />
 
-                {lineThreads
-                  .filter((thread) => !doneThreads.isHidden(thread))
-                  .map((thread) => {
-                    const layout = getCommentLayout(line);
-                    return (
-                      <tr key={thread.id} className="bg-github-bg-secondary">
-                        <td colSpan={3} className="p-0 border-t border-github-border">
-                          <div
-                            className={`flex ${
-                              layout === 'left'
-                                ? 'justify-start'
-                                : layout === 'right'
-                                  ? 'justify-end'
-                                  : 'justify-center'
-                            }`}
-                          >
-                            <div className={`${layout === 'full' ? 'w-full' : 'w-1/2'} m-2 mx-4`}>
-                              <CommentThreadCard
-                                thread={thread}
-                                startOpen
-                                showAuthorBadges={showAuthorBadges}
-                                onRemoveThread={onRemoveThread}
-                                onReplyToThread={onReplyToThread}
-                                onRemoveMessage={onRemoveMessage}
-                                onUpdateMessage={onUpdateMessage}
-                                syntaxTheme={syntaxTheme}
-                              />
-                            </div>
+                {lineThreads.map((thread) => {
+                  const layout = getCommentLayout(line);
+                  return (
+                    <tr key={thread.id} className="bg-github-bg-secondary">
+                      <td colSpan={3} className="p-0 border-t border-github-border">
+                        <div
+                          className={`flex ${
+                            layout === 'left'
+                              ? 'justify-start'
+                              : layout === 'right'
+                                ? 'justify-end'
+                                : 'justify-center'
+                          }`}
+                        >
+                          <div className={`${layout === 'full' ? 'w-full' : 'w-1/2'} m-2 mx-4`}>
+                            <CommentThreadCard
+                              thread={thread}
+                              showAuthorBadges={showAuthorBadges}
+                              onRemoveThread={onRemoveThread}
+                              onReplyToThread={onReplyToThread}
+                              onRemoveMessage={onRemoveMessage}
+                              onUpdateMessage={onUpdateMessage}
+                              syntaxTheme={syntaxTheme}
+                            />
                           </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
 
                 {commentingLine &&
                   commentingLine.side === currentLineSide &&

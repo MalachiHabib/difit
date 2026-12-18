@@ -3,8 +3,6 @@ import { describe, expect, it, vi } from 'vitest';
 
 import type { CommentThread } from '../../types/diff';
 
-import { CommentStyleProvider } from '../contexts/CommentStyleContext';
-
 import { ConversationsPanel } from './ConversationsPanel';
 
 const thread = (id: string, authors: (string | undefined)[]): CommentThread => ({
@@ -23,65 +21,22 @@ const thread = (id: string, authors: (string | undefined)[]): CommentThread => (
 });
 
 describe('ConversationsPanel', () => {
-  it('narrows the list to one category and one tag, and clears a filter on a second click', () => {
-    render(
-      <ConversationsPanel
-        isOpen
-        threads={[
-          { ...thread('simpler', ['Claude']), category: 'problem', tags: ['simpler', 'high'] },
-          { ...thread('standard', ['Claude']), category: 'problem', tags: ['standard'] },
-          { ...thread('strength', ['Claude']), category: 'good' },
-        ]}
-        onSelect={() => {}}
-      />,
-    );
-    const filters = within(screen.getByRole('group', { name: 'Filter conversations' }));
-    const yours = within(screen.getByRole('region', { name: 'Your turn' }));
-
-    fireEvent.click(filters.getByRole('button', { name: /Problem/ }));
-    expect(yours.queryByText('src/strength.ts:3')).not.toBeInTheDocument();
-    expect(yours.getByText('src/standard.ts:3')).toBeInTheDocument();
-
-    fireEvent.click(filters.getByRole('button', { name: /simpler/ }));
-    expect(yours.queryByText('src/standard.ts:3')).not.toBeInTheDocument();
-    expect(yours.getByText('src/simpler.ts:3')).toBeInTheDocument();
-
-    fireEvent.click(filters.getByRole('button', { name: /Problem/ }));
-    fireEvent.click(filters.getByRole('button', { name: /simpler/ }));
-    expect(yours.getByText('src/strength.ts:3')).toBeInTheDocument();
-  });
-
-  it('shows no filters when no thread has a category or tag', () => {
-    render(
-      <ConversationsPanel isOpen threads={[thread('plain', ['Claude'])]} onSelect={() => {}} />,
-    );
-
-    expect(screen.queryByRole('group', { name: 'Filter conversations' })).not.toBeInTheDocument();
-  });
-
-  it('splits threads by whose turn it is and jumps to one on click', () => {
+  it('lists threads in order and jumps to one on click', () => {
     const onSelect = vi.fn();
     const answered = thread('answered', ['Claude', 'User']);
     render(
       <ConversationsPanel
         isOpen
-        threads={[
-          thread('question', ['Claude']),
-          answered,
-          thread('followUp', ['Claude', 'User', 'Claude']),
-        ]}
+        threads={[thread('question', ['Claude']), answered]}
         onSelect={onSelect}
       />,
     );
 
-    const yours = within(screen.getByRole('region', { name: 'Your turn' }));
-    const agents = within(screen.getByRole('region', { name: 'Waiting on agent' }));
-    expect(yours.getByText('src/question.ts:3')).toBeInTheDocument();
-    expect(yours.getByText('src/followUp.ts:3')).toBeInTheDocument();
-    expect(agents.getByText('src/answered.ts:3')).toBeInTheDocument();
-    expect(agents.getByText('answered message 1')).toBeInTheDocument();
+    expect(screen.getByText('src/question.ts:3')).toBeInTheDocument();
+    expect(screen.getByText('answered message 1')).toBeInTheDocument();
+    expect(screen.queryByText(/your turn|needs you|waiting on/i)).toBeNull();
 
-    fireEvent.click(agents.getByText('src/answered.ts:3'));
+    fireEvent.click(screen.getByText('src/answered.ts:3'));
     expect(onSelect).toHaveBeenCalledWith(answered);
   });
 
@@ -99,27 +54,6 @@ describe('ConversationsPanel', () => {
     expect(panel.style.width).toBe('640px');
     fireEvent.mouseUp(document);
     expect(window.localStorage.getItem('difit.conversationsWidth')).toBe('640');
-  });
-
-  it('puts threads added since the last send in their own group', () => {
-    const fresh = {
-      ...thread('fresh', ['Claude']),
-      isNew: true,
-      newMessageIds: ['fresh-0'],
-    };
-    render(
-      <ConversationsPanel
-        isOpen
-        threads={[fresh, thread('older', ['Claude'])]}
-        onSelect={() => {}}
-      />,
-    );
-
-    const freshGroup = within(screen.getByRole('region', { name: 'New since your last send' }));
-    const yours = within(screen.getByRole('region', { name: 'Your turn' }));
-    expect(freshGroup.getByText('src/fresh.ts:3')).toBeInTheDocument();
-    expect(yours.queryByText('src/fresh.ts:3')).not.toBeInTheDocument();
-    expect(yours.getByText('src/older.ts:3')).toBeInTheDocument();
   });
 
   it('shows general comments as a chat and replies to the latest one', async () => {
@@ -152,49 +86,6 @@ describe('ConversationsPanel', () => {
 
     expect(onReplyToThread).toHaveBeenCalledWith('overall', 'Split this PR.');
     await vi.waitFor(() => expect(chat.getByLabelText('Chat message')).toHaveValue(''));
-  });
-
-  it('greys out the options and sends your own answer from the row', () => {
-    const onReplyToThread = vi.fn(() => Promise.resolve());
-    const onUpdateMessage = vi.fn();
-    const question: CommentThread = {
-      ...thread('ask', ['Claude', 'User']),
-      messages: [
-        { ...thread('ask', ['Claude']).messages[0]!, body: 'Which?\n\n- (a) one\n- (b) two' },
-        { ...thread('ask', ['User']).messages[0]!, id: 'ask-1', author: 'User', body: 'a' },
-      ],
-      isUnsent: true,
-    };
-    render(
-      <CommentStyleProvider value="decisions">
-        <ConversationsPanel
-          isOpen
-          threads={[question]}
-          onSelect={() => {}}
-          comments={{
-            threadsByFile: new Map(),
-            onAddComment: vi.fn(),
-            onRemoveThread: vi.fn(),
-            onReplyToThread,
-            onRemoveMessage: vi.fn(),
-            onUpdateMessage,
-          }}
-        />
-      </CommentStyleProvider>,
-    );
-
-    expect(screen.getByRole('button', { name: '(a) one' })).toHaveAttribute('aria-pressed', 'true');
-    fireEvent.click(screen.getByRole('button', { name: 'Something else...' }));
-    expect(screen.getByRole('button', { name: '(a) one' })).toHaveAttribute(
-      'aria-pressed',
-      'false',
-    );
-
-    fireEvent.change(screen.getByLabelText('Your own answer'), { target: { value: 'c, both' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Answer' }));
-
-    expect(onUpdateMessage).toHaveBeenCalledWith('ask', 'ask-1', 'c, both');
-    expect(onReplyToThread).not.toHaveBeenCalled();
   });
 
   it('starts a general thread when there is none', () => {

@@ -33,12 +33,8 @@ interface AppearanceSettings {
   editor: EditorSettings;
   colorVision: ColorVisionMode;
   autoViewedPatterns: string[];
-  commentStyle: CommentStyle;
   showViewedProgress: boolean;
 }
-
-/** How comment threads are laid out and counted. */
-type CommentStyle = 'classic' | 'inbox' | 'decisions';
 
 interface SettingsModalProps {
   isOpen: boolean;
@@ -62,7 +58,6 @@ const DEFAULT_SETTINGS: AppearanceSettings = {
   },
   colorVision: 'normal',
   autoViewedPatterns: [],
-  commentStyle: 'inbox',
   showViewedProgress: false,
 };
 
@@ -101,26 +96,6 @@ const SETTINGS_SECTIONS = [
     label: 'System',
   },
 ] as const;
-
-const COMMENT_STYLES: { id: CommentStyle; label: string; description: string }[] = [
-  {
-    id: 'inbox',
-    label: 'Inbox',
-    description:
-      'Threads sort into Needs you, With agent, Notes and Done. Only a question from the agent needs you.',
-  },
-  {
-    id: 'decisions',
-    label: 'Decisions',
-    description:
-      'Questions show their options as buttons. Your comments become a checklist the agent ticks off.',
-  },
-  {
-    id: 'classic',
-    label: 'Classic',
-    description: 'Your turn whenever the agent wrote last, with category and tag badges.',
-  },
-];
 
 export function SettingsModal({ isOpen, onClose, settings, onSettingsChange }: SettingsModalProps) {
   const [autoViewedPatternsInput, setAutoViewedPatternsInput] = useState(
@@ -377,40 +352,6 @@ export function SettingsModal({ isOpen, onClose, settings, onSettingsChange }: S
 
             {activeSection === 'review' && (
               <div className="space-y-6">
-                <div>
-                  <span className="block text-sm font-medium text-github-text-primary mb-2">
-                    Comments
-                  </span>
-                  <div className="space-y-2">
-                    {COMMENT_STYLES.map((style) => (
-                      <label
-                        key={style.id}
-                        className={`flex cursor-pointer gap-3 rounded border p-3 ${
-                          settings.commentStyle === style.id
-                            ? 'border-github-accent bg-github-accent/5'
-                            : 'border-github-border hover:bg-github-bg-tertiary'
-                        }`}
-                      >
-                        <input
-                          type="radio"
-                          name="comment-style"
-                          checked={settings.commentStyle === style.id}
-                          onChange={() => onSettingsChange({ ...settings, commentStyle: style.id })}
-                          className="mt-0.5 accent-github-accent"
-                        />
-                        <span>
-                          <span className="block text-sm font-medium text-github-text-primary">
-                            {style.label}
-                          </span>
-                          <span className="block text-xs text-github-text-secondary">
-                            {style.description}
-                          </span>
-                        </span>
-                      </label>
-                    ))}
-                  </div>
-                </div>
-
                 <Checkbox
                   checked={settings.showViewedProgress}
                   onChange={(showViewedProgress) =>
@@ -591,4 +532,4 @@ export function SettingsModal({ isOpen, onClose, settings, onSettingsChange }: S
   );
 }
 
-export type { AppearanceSettings, CommentStyle };
+export type { AppearanceSettings };

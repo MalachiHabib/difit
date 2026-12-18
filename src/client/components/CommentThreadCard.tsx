@@ -2,26 +2,13 @@ import { Check, ChevronDown, ChevronRight, Edit2, MessageSquare, Trash2 } from '
 import React, { useEffect, useRef, useState } from 'react';
 
 import { type CommentThread, type DiffCommentMessage } from '../../types/diff';
-import { useCommentStyle } from '../contexts/CommentStyleContext';
 import { useClickOutside } from '../hooks/useClickOutside';
-import {
-  chosenOption,
-  firstLine,
-  isAck,
-  isAnswerPending,
-  isSettled,
-  summaryOf,
-  optionAnswer,
-  threadState,
-  type OptionAnswer,
-  type ThreadState,
-} from '../../utils/threadState';
-import { threadLocation, threadTurn } from '../utils/threadTurn';
+import { firstLine, isAck, optionAnswer, type OptionAnswer } from '../../utils/threadState';
+import { threadLocation } from '../utils/threadTurn';
 
 import { CommentBodyRenderer } from './CommentBodyRenderer';
 import { CommentForm } from './CommentForm';
 import type { AppearanceSettings } from './SettingsModal';
-import { ThreadLabels } from './ThreadLabels';
 import { isReviewer } from '../../utils/reviewProtocol';
 
 interface ThreadMessageItemProps {
@@ -211,8 +198,8 @@ interface CommentThreadCardProps {
   /** Replaces the file and line shown in the header. */
   location?: string;
   syntaxTheme?: AppearanceSettings['syntaxTheme'];
-  /** Opens the thread even if it is done. */
-  startOpen?: boolean;
+  /** Shown under the thread, such as what changed for it. */
+  footer?: React.ReactNode;
 }
 
 export function CommentThreadCard({
@@ -225,23 +212,12 @@ export function CommentThreadCard({
   onClick,
   location,
   syntaxTheme,
-  startOpen = false,
+  footer,
 }: CommentThreadCardProps) {
-  const style = useCommentStyle();
-  const isClassic = style === 'classic';
-  const state = threadState(thread);
   const [isReplying, setIsReplying] = useState(false);
   const [isWritingOther, setIsWritingOther] = useState(false);
-  // A thread folds away once it needs nothing from the reviewer: the agent acted on it, or, in
-  // Decisions, the reviewer picked an option.
-  const settled = isSettled(thread, style);
-  const [isCollapsed, setIsCollapsed] = useState(settled && !startOpen);
+  const [isCollapsed, setIsCollapsed] = useState(false);
   const [showAllReplies, setShowAllReplies] = useState(false);
-  const turn = threadTurn(thread);
-
-  useEffect(() => {
-    if (settled && !startOpen) setIsCollapsed(true);
-  }, [settled, startOpen]);
 
   const toggleCollapsed = (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -254,28 +230,16 @@ export function CommentThreadCard({
   const replies = thread.messages.slice(1);
   const hiddenReplies = showAllReplies || replies.length <= 3 ? 0 : replies.length - 2;
   const lastMessage = thread.messages.at(-1) ?? rootMessage;
-  // Options stay pickable while the agent waits on an answer, and while a picked one is unsent.
+  // The agent's latest options stay pickable as buttons; a reply in your own words works too.
   const answer =
-    style === 'decisions' && (state === 'needs-you' || isAnswerPending(thread))
-      ? optionAnswer(thread)
-      : undefined;
-  const chosen = style === 'decisions' ? chosenOption(thread) : undefined;
-  const collapsedSummary =
-    chosen && state !== 'needs-you'
-      ? `You chose (${chosen.letter}) ${chosen.label}`
-      : state === 'done'
-        ? summaryOf(lastMessage.body)
-        : firstLine(rootMessage.body);
+    isReviewer(lastMessage.author) && !thread.isUnsent ? undefined : optionAnswer(thread);
 
   return (
     <div
       id={`comment-thread-${thread.id}`}
-      data-thread-state={isClassic ? undefined : state}
-      className={`rounded-md border p-3 shadow-sm transition-all ${
-        isClassic
-          ? 'border-yellow-600/50 border-l-4 border-l-yellow-400 bg-github-bg-tertiary'
-          : CARD_STYLES[state]
-      } ${onClick ? 'cursor-pointer hover:shadow-md' : ''}`}
+      className={`rounded-md border border-github-border bg-github-bg-secondary p-3 shadow-sm transition-all ${
+        onClick ? 'cursor-pointer hover:shadow-md' : ''
+      }`}
       onClick={onClick}
     >
       <div className={`flex items-center justify-between gap-3 ${isCollapsed ? '' : 'mb-3'}`}>
@@ -299,7 +263,6 @@ export function CommentThreadCard({
           >
             {location ?? threadLocation(thread)}
           </span>
-          {!isClassic && <StatePill state={state} />}
           {thread.isNew && (
             <span
               className="inline-flex h-5 shrink-0 items-center rounded-full bg-github-accent px-2 text-[10px] font-semibold text-white"
@@ -308,22 +271,6 @@ export function CommentThreadCard({
               New
             </span>
           )}
-          {isClassic && (
-            <span
-              className={`inline-flex h-5 shrink-0 items-center gap-1.5 rounded-full px-2 text-[10px] font-medium ${
-                turn === 'you'
-                  ? 'bg-github-accent/15 text-github-accent'
-                  : 'border border-github-border text-github-text-muted'
-              }`}
-            >
-              <span
-                aria-hidden
-                className={`h-1.5 w-1.5 rounded-full ${turn === 'you' ? 'bg-github-accent' : 'bg-github-text-muted'}`}
-              />
-              {turn === 'you' ? 'Your turn' : 'Waiting on agent'}
-            </span>
-          )}
-          {isClassic && <ThreadLabels thread={thread} />}
           {thread.isOutdated && (
             <span
               className="inline-flex h-5 shrink-0 items-center rounded-full border border-github-text-muted px-2 text-[10px] font-medium text-github-text-muted"
@@ -341,7 +288,7 @@ export function CommentThreadCard({
               title="Expand thread"
             >
               <span className="min-w-0 flex-1 truncate text-github-text-secondary">
-                {isClassic ? rootMessage.body.split('\n')[0] : collapsedSummary}
+                {firstLine(rootMessage.body)}
               </span>
               <span
                 className="inline-flex shrink-0 items-center gap-1 text-github-text-muted"
@@ -437,6 +384,8 @@ export function CommentThreadCard({
             </div>
           )}
 
+          {footer}
+
           <div
             className="ml-4 border-l border-github-border pl-3"
             onClick={(e) => e.stopPropagation()}
@@ -482,38 +431,8 @@ export function CommentThreadCard({
   );
 }
 
-const CARD_STYLES: Record<ThreadState, string> = {
-  'needs-you': 'border-github-accent/60 border-l-4 border-l-github-accent bg-github-bg-tertiary',
-  'with-agent': 'border-github-border border-l-4 border-l-github-text-muted bg-github-bg-secondary',
-  note: 'border-github-border border-l-4 border-l-github-border bg-github-bg-secondary',
-  done: 'border-github-border border-l-4 border-l-green-600/60 bg-github-bg-secondary opacity-80',
-};
-
-const STATE_PILLS: Record<ThreadState, { label: string; className: string }> = {
-  'needs-you': { label: 'Needs you', className: 'bg-github-accent text-white' },
-  'with-agent': {
-    label: 'With agent',
-    className: 'border border-github-border text-github-text-muted',
-  },
-  note: { label: 'Note', className: 'border border-github-border text-github-text-secondary' },
-  done: { label: 'Done', className: 'bg-green-600/15 text-green-600' },
-};
-
-/** Shows where a thread stands as a small pill. */
-function StatePill({ state }: { state: ThreadState }) {
-  const pill = STATE_PILLS[state];
-  return (
-    <span
-      className={`inline-flex h-5 shrink-0 items-center gap-1 rounded-full px-2 text-[10px] font-semibold ${pill.className}`}
-    >
-      {state === 'done' && <Check size={10} />}
-      {pill.label}
-    </span>
-  );
-}
-
 /** Answers a thread's options with a letter. If the reviewer already picked one, changes that answer. */
-export function pickOption(
+function pickOption(
   thread: CommentThread,
   answer: OptionAnswer,
   letter: string,
@@ -525,7 +444,7 @@ export function pickOption(
 }
 
 /** Answers a thread's options, changing the unsent answer if there is one. */
-export function answerThread(
+function answerThread(
   thread: CommentThread,
   answer: OptionAnswer,
   body: string,
@@ -540,7 +459,7 @@ export function answerThread(
 }
 
 /** Shows a thread's options as buttons, with the picked one filled in, and a button to write your own. */
-export function OptionButtons({
+function OptionButtons({
   answer,
   onPick,
   onOther,

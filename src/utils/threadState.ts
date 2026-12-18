@@ -1,18 +1,9 @@
 import { isReviewer } from './reviewProtocol.js';
 
-/**
- * Where a thread stands for the reviewer.
- * - `needs-you`: the agent asked something and is waiting on an answer.
- * - `with-agent`: the reviewer spoke last.
- * - `note`: the agent left a note that asks nothing.
- * - `done`: the agent replied to the reviewer without asking anything back.
- */
-export type ThreadState = 'needs-you' | 'with-agent' | 'note' | 'done';
-
 /** A lettered option in a message, like "- (a) one per order". */
 export type ThreadOption = { letter: string; label: string };
 
-/** The parts of a thread its state is worked out from. */
+/** The parts of a thread the helpers below read. */
 type ThreadMessages = {
   messages: { id?: string; author?: string; body: string }[];
   /** True when the reviewer's last message hasn't been sent to the agent yet. */
@@ -46,21 +37,6 @@ export function parseOptions(body: string): ThreadOption[] {
   });
 }
 
-/** Whether a message asks the reader something: it has lettered options or a question mark outside code. */
-export function asksSomething(body: string): boolean {
-  if (parseOptions(body).length > 0) return true;
-  const prose = body.replace(/```[\s\S]*?```/g, '').replace(/`[^`]*`/g, '');
-  return prose.includes('?');
-}
-
-/** Gets where a thread stands for the reviewer. */
-export function threadState(thread: ThreadMessages): ThreadState {
-  const last = thread.messages.at(-1);
-  if (!last || isReviewer(last.author)) return 'with-agent';
-  if (asksSomething(last.body)) return 'needs-you';
-  return thread.messages.some((message) => isReviewer(message.author)) ? 'done' : 'note';
-}
-
 /** Gets the agent's latest options on a thread and the reviewer's answer. If the agent gave no options, returns undefined. */
 export function optionAnswer(thread: ThreadMessages): OptionAnswer | undefined {
   const askIndex = thread.messages
@@ -84,45 +60,7 @@ export function optionAnswer(thread: ThreadMessages): OptionAnswer | undefined {
   };
 }
 
-/** Gets the option the reviewer picked. If they haven't answered with a single letter, returns undefined. */
-export function chosenOption(thread: ThreadMessages): ThreadOption | undefined {
-  return optionAnswer(thread)?.chosen;
-}
-
-/** Whether the reviewer picked an option that hasn't been sent to the agent yet. */
-export function isAnswerPending(thread: ThreadMessages): boolean {
-  return (
-    thread.isUnsent === true &&
-    threadState(thread) === 'with-agent' &&
-    chosenOption(thread) !== undefined
-  );
-}
-
-/** Gets a one-line summary of a message. If it only acknowledges, returns "Acknowledged". */
-export function summaryOf(body: string): string {
-  return isAck(body) ? 'Acknowledged' : firstLine(body);
-}
-
 /** Gets the first non-blank line of a message, without bold or code marks. */
 export function firstLine(body: string): string {
   return (body.split('\n').find((line) => line.trim()) ?? '').replace(/[*`]/g, '').trim();
-}
-
-/**
- * Whether a thread needs nothing more from the reviewer in the given comment style: the agent
- * acted on it, or, in Decisions, the reviewer picked an option and sent it. If the style is classic, returns false.
- */
-export function isSettled(
-  thread: ThreadMessages,
-  style: 'classic' | 'inbox' | 'decisions',
-): boolean {
-  if (style === 'classic') return false;
-  const state = threadState(thread);
-  return (
-    state === 'done' ||
-    (style === 'decisions' &&
-      state === 'with-agent' &&
-      chosenOption(thread) !== undefined &&
-      !thread.isUnsent)
-  );
 }
