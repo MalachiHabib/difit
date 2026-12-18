@@ -3,15 +3,6 @@
   "version": "5.0.12",
   "private": true,
   "description": "A local diff viewer for reviewing changes with a coding agent: comment on lines, answer its questions, and watch every review from one hub",
-  "keywords": [
-    "agent",
-    "cli",
-    "code-review",
-    "diff",
-    "diff-viewer",
-    "git",
-    "review"
-  ],
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -20,13 +11,6 @@
   "bin": {
     "difit": "./dist/cli/index.js"
   },
-  "files": [
-    "dist",
-    "!dist/client/site-data",
-    "!dist/site",
-    "skills",
-    "README.md"
-  ],
   "type": "module",
   "main": "./dist/cli/index.js",
   "scripts": {
@@ -42,8 +26,7 @@
     "knip": "knip --use-tsconfig-files",
     "test": "vitest run",
     "test:watch": "vitest",
-    "prepare": "lefthook install",
-    "prepublishOnly": "NODE_ENV=production pnpm run build"
+    "prepare": "lefthook install"
   },
   "dependencies": {
     "@floating-ui/react": "^0.27.16",
