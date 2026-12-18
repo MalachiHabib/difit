@@ -1,9 +1,10 @@
 import { ChevronDown, ChevronRight, GitCompare } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 
 import {
   diagramsAfter,
   diagramsAt,
+  type RoundChanges,
   type RoundContent,
   type ThreadHistory,
   type ThreadSegment,
@@ -24,7 +25,7 @@ const segmentLabel = (round: number) => (round === 0 ? 'Before you sent it' : `R
  * Marks what difit worked out from the code itself, as against what the agent says. Facts are
  * plain and grey; the agent's words are quoted and labelled.
  */
-function Fact({ children }: { children: ReactNode }) {
+export function Fact({ children }: { children: ReactNode }) {
   return (
     <span
       className="font-mono text-[11px] text-github-text-secondary"
@@ -36,7 +37,7 @@ function Fact({ children }: { children: ReactNode }) {
 }
 
 /** The agent's own words, quoted, so they never pass for something difit checked. */
-function AgentSays({ label, children }: { label: string; children: ReactNode }) {
+export function AgentSays({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="border-l-2 border-[#a371f7] pl-3">
       <div className="text-[10px] font-semibold uppercase tracking-wide text-[#a371f7]">
@@ -205,4 +206,39 @@ export function RoundDiagrams({
 /** The view ids in the current diagram source, for linking names in replies. */
 export function viewIdsOf(source: string | undefined): ReadonlySet<string> {
   return new Set(source ? viewsOf(source).keys() : []);
+}
+
+/** "4 files · +40 −12", from the code. */
+export function ChangeTotals({ changes }: { changes: RoundChanges | null }) {
+  if (!changes) return <Fact>reading changes…</Fact>;
+  const added = changes.files.reduce((sum, file) => sum + file.added, 0);
+  const removed = changes.files.reduce((sum, file) => sum + file.removed, 0);
+  return (
+    <Fact>
+      {plural(changes.files.length, 'file')} · <span className="text-green-600">+{added}</span>{' '}
+      <span className="text-red-500">−{removed}</span>
+    </Fact>
+  );
+}
+
+/** What changed in the code in one round: after its send, up to the next send or now. */
+export function useRoundChanges(
+  content: RoundContent | undefined,
+  changesBetween: (from: number, to?: number) => Promise<RoundChanges | null>,
+  latestChanges: RoundChanges | null,
+) {
+  const [closed, setClosed] = useState<RoundChanges | null>(null);
+  const n = content?.round.n;
+  const nextN = content?.next?.n;
+  useEffect(() => {
+    if (n === undefined || nextN === undefined) return;
+    let cancelled = false;
+    setClosed(null);
+    void changesBetween(n, nextN).then((changes) => !cancelled && setClosed(changes));
+    return () => {
+      cancelled = true;
+    };
+  }, [n, nextN, changesBetween]);
+  if (!content) return null;
+  return content.next ? closed : latestChanges;
 }

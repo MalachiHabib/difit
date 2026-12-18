@@ -139,13 +139,6 @@ function repliedIn(message: DiffCommentMessage, rounds: Round[]): number {
   return [...rounds].reverse().find((round) => round.sentAt <= message.createdAt)?.n ?? 0;
 }
 
-/** Gets the reviewer's messages in a thread, with the send each went out in. */
-export function reviewerMessages(thread: CommentThread, rounds: Round[]) {
-  return thread.messages
-    .filter((message) => isReviewer(message.author))
-    .map((message) => ({ message, round: sentIn(message, rounds) }));
-}
-
 /** One thread's part in a round: what you sent in it, and what the agent said back after. */
 type RoundThread = {
   thread: CommentThread;

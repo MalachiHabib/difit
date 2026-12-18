@@ -40,7 +40,8 @@ import { CommitPanel } from './components/CommitPanel';
 import { CommentsListModal } from './components/CommentsListModal';
 import { ConversationsPanel } from './components/ConversationsPanel';
 import { ThreadFooterContext } from './components/CommentThreadCard';
-import { ChangedLines, RoundsTimeline } from './components/Rounds';
+import { ChangedLines } from './components/Rounds';
+import { asMergedChunks, RoundBar, roundThreadsByFile, useRoundDiff } from './components/RoundView';
 import { ThreadChangesFooter, viewIdsOf } from './components/RoundParts';
 import { DiagramViewsContext } from './components/CommentBodyRenderer';
 import { useRounds, useThreadHistories } from './hooks/useRounds';
@@ -294,7 +295,9 @@ function App() {
     rounds.length,
     threads.length,
   );
-  const [markRoundChanges, setMarkRoundChanges] = useState(true);
+  // Which round the diff shows on its own, or null for the whole change.
+  const [viewRound, setViewRound] = useState<number | null>(null);
+  const roundFiles = useRoundDiff(getCommentApiUrl, viewRound, diffDataVersion);
   const roundFooter = useCallback(
     (thread: CommentThread) => <ThreadChangesFooter history={threadHistories[thread.id]} />,
     [threadHistories],
@@ -640,6 +643,13 @@ function App() {
   const showAuthorBadges = useMemo(
     () => hasMultipleCommentAuthors(normalizedThreads.flatMap((thread) => thread.messages)),
     [normalizedThreads],
+  );
+  const roundThreads = useMemo(
+    () =>
+      viewRound === null
+        ? new Map<string, CommentThread[]>()
+        : roundThreadsByFile(normalizedThreads, rounds, threadHistories, viewRound),
+    [viewRound, normalizedThreads, rounds, threadHistories],
   );
   const threadsByFile = useMemo(() => {
     const map = new Map<string, CommentThread[]>();
@@ -1410,7 +1420,7 @@ function App() {
     <WordHighlightProvider>
       <DiagramViewsContext.Provider value={diagramViewIds}>
         <ThreadFooterContext.Provider value={roundFooter}>
-          {markRoundChanges && latestChanges && <ChangedLines files={latestChanges.files} />}
+          {viewRound === null && latestChanges && <ChangedLines files={latestChanges.files} />}
           <div className="h-screen flex flex-col" onClickCapture={handleGlobalClick}>
             <ReviewBanner
               repoName={diffData.repoName}
@@ -1737,89 +1747,158 @@ function App() {
                   ref={diffScrollContainerRef}
                   className={`flex-1 overflow-y-auto ${activeView === 'overview' ? 'hidden' : ''} ${showMobileCommentsBar ? 'pb-16' : ''}`}
                 >
-                  {diffData.files.map((file, fileIndex) => {
-                    const fileThreads = threadsByFile.get(file.path) ?? EMPTY_COMMENT_THREADS;
-                    const mergedChunks =
-                      getMergedChunksForVersion(mergedChunksState, diffDataVersion, file.path) ??
-                      EMPTY_MERGED_CHUNKS;
-                    const isRendered = renderedFilePaths.has(file.path);
-                    return (
-                      <div
-                        key={file.path}
-                        id={getFileElementId(file.path)}
-                        data-file-path={file.path}
-                        data-rendered={isRendered ? 'true' : 'false'}
-                        ref={(node) => registerLazyFileContainer(file.path, node)}
-                        className="mb-6"
-                        onMouseEnter={() => {
-                          hoveredFileIndexRef.current = fileIndex;
-                        }}
-                        onMouseLeave={() => {
-                          if (hoveredFileIndexRef.current === fileIndex) {
-                            hoveredFileIndexRef.current = null;
-                          }
-                        }}
-                      >
-                        {isRendered ? (
-                          <DiffViewer
-                            file={file}
-                            threads={fileThreads}
-                            showAuthorBadges={showAuthorBadges}
-                            diffMode={diffMode}
-                            reviewedFiles={viewedFiles}
-                            isChangedSinceViewed={changedSinceViewedFiles.has(file.path)}
-                            onToggleReviewed={handleViewedButtonToggle}
-                            collapsedFiles={collapsedFiles}
-                            onToggleCollapsed={toggleFileCollapsed}
-                            onToggleAllCollapsed={toggleAllFilesCollapsed}
-                            onAddComment={handleAddComment}
-                            onRemoveThread={removeThread}
-                            onReplyToThread={handleReplyToThread}
-                            onRemoveMessage={removeMessage}
-                            onUpdateMessage={updateMessage}
-                            onOpenInEditor={canOpenInEditor ? handleOpenInEditor : undefined}
-                            syntaxTheme={settings.syntaxTheme}
-                            baseCommitish={diffData.baseCommitish}
-                            targetCommitish={diffData.targetCommitish}
-                            cursor={cursor?.fileIndex === fileIndex ? cursor : null}
-                            isFocused={cursor?.fileIndex === fileIndex}
-                            fileIndex={fileIndex}
-                            onLineClick={handleLineClick}
-                            commentTrigger={
-                              commentTrigger?.fileIndex === fileIndex ? commentTrigger : null
-                            }
-                            onCommentTriggerHandled={handleCommentTriggerHandled}
-                            mergedChunks={mergedChunks}
-                            expandLines={expandLines}
-                            expandAllBetweenChunks={expandAllBetweenChunks}
-                            prefetchFileContent={prefetchFileContent}
-                            isExpandLoading={isExpandLoading}
-                            diffVersion={diffDataVersion}
-                          />
-                        ) : (
-                          <div className="bg-github-bg-secondary border border-github-border rounded-md px-4 py-3">
-                            <div className="flex items-center justify-between gap-3">
-                              <div className="min-w-0">
-                                <div className="text-xs uppercase tracking-wide text-github-text-muted">
-                                  Deferred Rendering
-                                </div>
-                                <div className="text-sm font-mono text-github-text-primary truncate">
-                                  {file.path}
-                                </div>
-                              </div>
-                              <button
-                                type="button"
-                                onClick={() => ensureFileRendered(file.path)}
-                                className="px-3 py-1.5 text-xs rounded border border-github-border text-github-text-secondary hover:text-github-text-primary hover:bg-github-bg-tertiary"
-                              >
-                                Load now
-                              </button>
-                            </div>
+                  <RoundBar
+                    threads={normalizedThreads}
+                    rounds={rounds}
+                    picked={viewRound}
+                    onPick={setViewRound}
+                    roundFiles={roundFiles}
+                    latestChanges={latestChanges}
+                    changesBetween={changesBetween}
+                    diagramSource={lensWidget?.source}
+                    onSelect={(thread) => {
+                      setViewRound(null);
+                      handleSelectConversation(thread);
+                    }}
+                  />
+                  {viewRound !== null ? (
+                    roundFiles === null ? (
+                      <p className="px-4 text-sm text-github-text-muted">Reading the round…</p>
+                    ) : roundFiles.length === 0 ? (
+                      <p className="px-4 text-sm text-github-text-muted">
+                        No code changed in this round.
+                      </p>
+                    ) : (
+                      roundFiles.map((file, fileIndex) => {
+                        const isLatest = viewRound === rounds.at(-1)?.n;
+                        return (
+                          <div
+                            key={`round-${file.path}`}
+                            data-file-path={file.path}
+                            className="mb-6"
+                          >
+                            <DiffViewer
+                              file={file}
+                              threads={roundThreads.get(file.path) ?? EMPTY_COMMENT_THREADS}
+                              showAuthorBadges={showAuthorBadges}
+                              diffMode={diffMode}
+                              reviewedFiles={viewedFiles}
+                              isChangedSinceViewed={false}
+                              onToggleReviewed={handleViewedButtonToggle}
+                              collapsedFiles={collapsedFiles}
+                              onToggleCollapsed={toggleFileCollapsed}
+                              onToggleAllCollapsed={toggleAllFilesCollapsed}
+                              // A closed round's lines are as they were then, so new comments go on the latest.
+                              onAddComment={isLatest ? handleAddComment : async () => {}}
+                              onRemoveThread={removeThread}
+                              onReplyToThread={handleReplyToThread}
+                              onRemoveMessage={removeMessage}
+                              onUpdateMessage={updateMessage}
+                              syntaxTheme={settings.syntaxTheme}
+                              baseCommitish={diffData.baseCommitish}
+                              targetCommitish={diffData.targetCommitish}
+                              cursor={null}
+                              isFocused={false}
+                              fileIndex={fileIndex}
+                              onLineClick={() => {}}
+                              commentTrigger={null}
+                              onCommentTriggerHandled={handleCommentTriggerHandled}
+                              mergedChunks={asMergedChunks(file)}
+                              expandLines={expandLines}
+                              expandAllBetweenChunks={expandAllBetweenChunks}
+                              prefetchFileContent={prefetchFileContent}
+                              isExpandLoading={isExpandLoading}
+                              diffVersion={diffDataVersion}
+                            />
                           </div>
-                        )}
-                      </div>
-                    );
-                  })}
+                        );
+                      })
+                    )
+                  ) : (
+                    diffData.files.map((file, fileIndex) => {
+                      const fileThreads = threadsByFile.get(file.path) ?? EMPTY_COMMENT_THREADS;
+                      const mergedChunks =
+                        getMergedChunksForVersion(mergedChunksState, diffDataVersion, file.path) ??
+                        EMPTY_MERGED_CHUNKS;
+                      const isRendered = renderedFilePaths.has(file.path);
+                      return (
+                        <div
+                          key={file.path}
+                          id={getFileElementId(file.path)}
+                          data-file-path={file.path}
+                          data-rendered={isRendered ? 'true' : 'false'}
+                          ref={(node) => registerLazyFileContainer(file.path, node)}
+                          className="mb-6"
+                          onMouseEnter={() => {
+                            hoveredFileIndexRef.current = fileIndex;
+                          }}
+                          onMouseLeave={() => {
+                            if (hoveredFileIndexRef.current === fileIndex) {
+                              hoveredFileIndexRef.current = null;
+                            }
+                          }}
+                        >
+                          {isRendered ? (
+                            <DiffViewer
+                              file={file}
+                              threads={fileThreads}
+                              showAuthorBadges={showAuthorBadges}
+                              diffMode={diffMode}
+                              reviewedFiles={viewedFiles}
+                              isChangedSinceViewed={changedSinceViewedFiles.has(file.path)}
+                              onToggleReviewed={handleViewedButtonToggle}
+                              collapsedFiles={collapsedFiles}
+                              onToggleCollapsed={toggleFileCollapsed}
+                              onToggleAllCollapsed={toggleAllFilesCollapsed}
+                              onAddComment={handleAddComment}
+                              onRemoveThread={removeThread}
+                              onReplyToThread={handleReplyToThread}
+                              onRemoveMessage={removeMessage}
+                              onUpdateMessage={updateMessage}
+                              onOpenInEditor={canOpenInEditor ? handleOpenInEditor : undefined}
+                              syntaxTheme={settings.syntaxTheme}
+                              baseCommitish={diffData.baseCommitish}
+                              targetCommitish={diffData.targetCommitish}
+                              cursor={cursor?.fileIndex === fileIndex ? cursor : null}
+                              isFocused={cursor?.fileIndex === fileIndex}
+                              fileIndex={fileIndex}
+                              onLineClick={handleLineClick}
+                              commentTrigger={
+                                commentTrigger?.fileIndex === fileIndex ? commentTrigger : null
+                              }
+                              onCommentTriggerHandled={handleCommentTriggerHandled}
+                              mergedChunks={mergedChunks}
+                              expandLines={expandLines}
+                              expandAllBetweenChunks={expandAllBetweenChunks}
+                              prefetchFileContent={prefetchFileContent}
+                              isExpandLoading={isExpandLoading}
+                              diffVersion={diffDataVersion}
+                            />
+                          ) : (
+                            <div className="bg-github-bg-secondary border border-github-border rounded-md px-4 py-3">
+                              <div className="flex items-center justify-between gap-3">
+                                <div className="min-w-0">
+                                  <div className="text-xs uppercase tracking-wide text-github-text-muted">
+                                    Deferred Rendering
+                                  </div>
+                                  <div className="text-sm font-mono text-github-text-primary truncate">
+                                    {file.path}
+                                  </div>
+                                </div>
+                                <button
+                                  type="button"
+                                  onClick={() => ensureFileRendered(file.path)}
+                                  className="px-3 py-1.5 text-xs rounded border border-github-border text-github-text-secondary hover:text-github-text-primary hover:bg-github-bg-tertiary"
+                                >
+                                  Load now
+                                </button>
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })
+                  )}
                 </main>
               </div>
 
@@ -1846,22 +1925,6 @@ function App() {
                   threads={sortedConversationThreads}
                   onSelect={handleSelectConversation}
                   comments={widgetComments}
-                  commentsLabel="Rounds"
-                  commentsView={
-                    <RoundsTimeline
-                      threads={sortedConversationThreads.filter(
-                        (thread) => thread.file !== GENERAL_THREAD_PATH,
-                      )}
-                      rounds={rounds}
-                      latestChanges={latestChanges}
-                      changesBetween={changesBetween}
-                      markChanges={markRoundChanges}
-                      onMarkChanges={setMarkRoundChanges}
-                      onSelect={handleSelectConversation}
-                      onSelectFile={openFile}
-                      diagramSource={lensWidget?.source}
-                    />
-                  }
                 />
               )}
             </div>
