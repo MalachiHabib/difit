@@ -22,6 +22,7 @@ import { CommentBodyRenderer } from './CommentBodyRenderer';
 import { CommentForm } from './CommentForm';
 import type { AppearanceSettings } from './SettingsModal';
 import { ThreadLabels } from './ThreadLabels';
+import { isReviewer } from '../../utils/reviewProtocol';
 
 interface ThreadMessageItemProps {
   message: DiffCommentMessage;
@@ -51,7 +52,7 @@ function ThreadMessageItem({
   const confirmContainerRef = useRef<HTMLDivElement>(null);
   const confirmButtonRef = useRef<HTMLButtonElement>(null);
   const showAuthorHeader = showAuthorBadge && Boolean(message.author);
-  const isUserAuthoredMessage = message.author?.trim() === 'User';
+  const isUserAuthoredMessage = isReviewer(message.author);
 
   useClickOutside(confirmContainerRef, () => setIsConfirming(false), isConfirming);
 
@@ -395,7 +396,7 @@ export function CommentThreadCard({
           )}
 
           {replies.slice(hiddenReplies).map((message) =>
-            message.author?.trim() !== 'User' && isAck(message.body) ? (
+            !isReviewer(message.author) && isAck(message.body) ? (
               <p
                 key={message.id}
                 className="ml-4 flex items-center gap-1 border-l border-github-border pl-3 text-xs text-github-text-muted"

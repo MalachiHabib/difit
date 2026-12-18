@@ -3,14 +3,14 @@ import { describe, expect, it } from 'vitest';
 import { describeSubject, findSourceLine } from './likec4SourceLine';
 
 const source = `model {
-  profile = context 'profile module' {
+  orders = context 'orders module' {
     Handler = component 'Handler'
   }
-  offerings = context 'offerings module' {
+  billing = context 'billing module' {
     Port = component 'Port'
   }
   Handler -> Port 'first()'
-  profile.Handler -[async]-> offerings.Port 'second()'
+  orders.Handler -[async]-> billing.Port 'second()'
 }
 views {
   dynamic view flow {
@@ -20,15 +20,15 @@ views {
 
 describe('findSourceLine', () => {
   it('finds where an element is declared, by the last part of its name', () => {
-    expect(findSourceLine(source, { kind: 'element', fqn: 'offerings.Port' })).toBe(6);
+    expect(findSourceLine(source, { kind: 'element', fqn: 'billing.Port' })).toBe(6);
   });
 
   it('finds the first relationship between two elements', () => {
     expect(
       findSourceLine(source, {
         kind: 'relationship',
-        source: 'profile.Handler',
-        target: 'offerings.Port',
+        source: 'orders.Handler',
+        target: 'billing.Port',
       }),
     ).toBe(8);
   });
@@ -37,8 +37,8 @@ describe('findSourceLine', () => {
     expect(
       findSourceLine(source, {
         kind: 'relationship',
-        source: 'profile.Handler',
-        target: 'offerings.Port',
+        source: 'orders.Handler',
+        target: 'billing.Port',
         label: 'second()',
       }),
     ).toBe(9);

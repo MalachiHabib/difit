@@ -4,8 +4,7 @@ import { asksSomething, chosenOption, parseOptions, threadState } from './thread
 
 const agent = (body: string) => ({ author: 'Claude', body });
 const user = (body: string) => ({ author: 'User', body });
-const ASK =
-  'One event or many?\n\n- (a) one per application (recommended)\n- (b) one per applicant';
+const ASK = 'One event or many?\n\n- (a) one per order (recommended)\n- (b) one per customer';
 
 describe('threadState', () => {
   it('needs you when the agent asks a question', () => {

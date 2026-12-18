@@ -59,6 +59,8 @@ export interface DiffResponse {
   requestedBaseMode?: BaseMode;
   clearComments?: boolean;
   repositoryId?: string;
+  /** Same for every worktree of a repo, so hidden files carry across worktrees. */
+  sharedRepositoryId?: string;
   commentImports?: CommentImport[];
   commentImportId?: string;
   title?: string;

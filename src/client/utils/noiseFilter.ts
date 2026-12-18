@@ -79,7 +79,7 @@ export function matchesAnyPattern(path: string, patterns: string[]): boolean {
 export function filterNoise(diff: DiffResponse | null, settings: NoiseSettings): NoiseFilterResult {
   if (!diff) return { diff, hiddenFiles: 0, hiddenHunks: 0 };
 
-  const patterns = settings.hiddenPaths[diff.repositoryId ?? ''] ?? [];
+  const patterns = settings.hiddenPaths[diff.sharedRepositoryId ?? diff.repositoryId ?? ''] ?? [];
   if (!settings.hideImports && patterns.length === 0) {
     return { diff, hiddenFiles: 0, hiddenHunks: 0 };
   }

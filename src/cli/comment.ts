@@ -176,11 +176,16 @@ export function createCommentCommand(): Command {
 
   comment
     .command('wait')
-    .description('Wait until the reviewer presses "Send to agent", then print their comments')
+    .description(
+      'Wait until the reviewer presses "Send to agent", then print their comments. A chat message starting "Hide from the diff:" asks you to run `difit noise hide`.',
+    )
     .requiredOption('--port <port>', 'port of the running difit server', parseInt)
     .option('--after <send>', 'wait for a send after this send number', parseInt)
     .option('--interval <ms>', 'how often to check, in milliseconds', parseInt, 1500)
-    .option('--agent <name>', 'name to show as the agent, like "pi" (default: $AI_AGENT)')
+    .option(
+      '--agent <name>',
+      'name to show as the agent, like "claude" or "codex" (default: $AI_AGENT)',
+    )
     .action(async (opts: { port: number; after?: number; interval: number; agent?: string }) => {
       const base = `http://localhost:${opts.port}`;
       const agentName = opts.agent?.trim() || detectAgentName();

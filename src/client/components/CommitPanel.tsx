@@ -22,7 +22,7 @@ async function postCommit(path: string, body: Record<string, string>): Promise<C
 }
 
 /**
- * Shows a button that asks the agent to commit and push, and a panel to approve its proposed
+ * Shows a button that asks the agent to commit, and a panel to approve its proposed
  * message. If the agent has proposed a message, highlights the button until the reviewer answers.
  */
 export function CommitPanel() {
@@ -78,7 +78,7 @@ export function CommitPanel() {
             ? 'border-github-accent text-github-accent font-medium'
             : 'border-github-border text-github-text-secondary hover:text-github-text-primary'
         }`}
-        title="Ask the agent to commit and push"
+        title="Ask the agent to commit"
       >
         <GitCommitHorizontal size={12} />
         {isProposed ? 'Review commit' : 'Commit'}
@@ -111,7 +111,7 @@ export function CommitPanel() {
                   disabled={isBusy || !message.trim()}
                   onClick={() => void submit('approve', { message })}
                 >
-                  Approve and push
+                  Approve
                 </button>
               </div>
             </>
@@ -120,7 +120,7 @@ export function CommitPanel() {
           {request?.status === 'approved' && (
             <p className="flex items-center gap-1.5 text-github-text-secondary">
               <Check size={12} />
-              Approved. The agent is committing and pushing.
+              Approved. The agent is committing.
             </p>
           )}
 
@@ -144,7 +144,7 @@ export function CommitPanel() {
                   disabled={isBusy || (isProposed && !notes.trim())}
                   onClick={() => void submit('request', { notes })}
                 >
-                  {isProposed ? 'Ask for changes' : 'Ask agent to commit and push'}
+                  {isProposed ? 'Ask for changes' : 'Ask agent to commit'}
                 </button>
               </div>
             </>

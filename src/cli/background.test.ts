@@ -83,7 +83,12 @@ describe('background process lifecycle', () => {
       }),
     );
     expect(consoleLog).toHaveBeenCalledWith(
-      JSON.stringify({ port: 4967, url: 'http://localhost:4967', pid: 42 }),
+      JSON.stringify({
+        port: 4967,
+        url: 'http://localhost:4967',
+        pid: 42,
+        hubUrl: 'http://127.0.0.1:4960/#http%3A%2F%2Flocalhost%3A4967',
+      }),
     );
     expect(child.disconnect).toHaveBeenCalledOnce();
     expect(stderrDestroy).toHaveBeenCalledOnce();

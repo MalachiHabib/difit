@@ -27,6 +27,7 @@ import type { WidgetComments } from '../widgets/ReviewOverview';
 import { CommentBodyRenderer } from './CommentBodyRenderer';
 import { answerThread, OptionButtons, pickOption } from './CommentThreadCard';
 import { CATEGORY_LABELS, CATEGORY_STYLES, ThreadLabels } from './ThreadLabels';
+import { isReviewer } from '../../utils/reviewProtocol';
 
 interface ConversationsPanelProps {
   isOpen: boolean;
@@ -360,7 +361,7 @@ function GeneralChat({
     .flatMap((thread) => thread.messages)
     .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
   const latest = [...threads].sort((a, b) => a.updatedAt.localeCompare(b.updatedAt)).at(-1);
-  const lastIsMine = messages.at(-1)?.author?.trim() === 'User';
+  const lastIsMine = isReviewer(messages.at(-1)?.author);
   const lastIsSent = lastIsMine && !latest?.isUnsent;
 
   useEffect(() => {
@@ -389,7 +390,7 @@ function GeneralChat({
           </p>
         )}
         {messages.map((message) => {
-          const mine = message.author?.trim() === 'User';
+          const mine = isReviewer(message.author);
           if (!mine && isAck(message.body)) {
             return (
               <p
@@ -579,7 +580,7 @@ function InboxGroups({
                   icon={<Check size={12} className="text-green-600" />}
                   text={firstLine(
                     (
-                      thread.messages.find((message) => message.author?.trim() === 'User') ??
+                      thread.messages.find((message) => isReviewer(message.author)) ??
                       thread.messages[0]
                     )?.body ?? '',
                   )}
@@ -638,7 +639,7 @@ function DecisionGroups({
           {checklist.map((thread) => {
             const done = threadState(thread) === 'done';
             const chosen = chosenOption(thread);
-            const mine = thread.messages.find((message) => message.author?.trim() === 'User');
+            const mine = thread.messages.find((message) => isReviewer(message.author));
             return (
               <CompactRow
                 key={thread.id}

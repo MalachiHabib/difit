@@ -8,6 +8,7 @@ export type EditorOptionId =
   | 'macvim'
   | 'sublime'
   | 'nova'
+  | 'jetbrains'
   | 'custom'
   | 'none';
 
@@ -85,6 +86,12 @@ export const EDITOR_OPTIONS: readonly [EditorOption, ...EditorOption[]] = [
     label: 'Nova',
     command: 'nova',
     argsTemplate: 'open %file -l %line',
+  },
+  {
+    id: 'jetbrains',
+    label: 'JetBrains (IntelliJ IDEA)',
+    command: 'idea',
+    argsTemplate: '--line %line %file',
   },
   {
     id: 'custom',

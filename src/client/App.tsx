@@ -78,9 +78,9 @@ import {
 import { buildFileLineIndex, isThreadOutdated } from './utils/outdatedComments';
 import { isPlanWidget, PlanModal, planThreadPath, type PlanFocus } from './widgets/PlanModal';
 import { ReviewOverview, type WidgetComments } from './widgets/ReviewOverview';
+import { NOISE_REQUEST_PREFIX } from '../utils/reviewProtocol';
 
 const EMPTY_COMMENT_THREADS: CommentThread[] = [];
-const NOISE_REQUEST_PREFIX = 'Hide from the diff:';
 const EMPTY_MERGED_CHUNKS: MergedChunk[] = [];
 const DIFF_VIEW_MODE_STORAGE_KEY = 'difit.diffViewMode';
 const SIDEBAR_WIDTH_STORAGE_KEY = 'difit.sidebarWidth';

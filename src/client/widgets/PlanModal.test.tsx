@@ -5,7 +5,7 @@ import { isPlanWidget, numberPlanBlocks, PlanModal } from './PlanModal';
 import type { WidgetComments } from './ReviewOverview';
 
 const plans = [
-  { type: 'html', title: 'Profile changes', source: '<p>first page</p>' },
+  { type: 'html', title: 'Order changes', source: '<p>first page</p>' },
   { type: 'html', source: '<p>second page</p>' },
 ];
 
@@ -13,7 +13,7 @@ describe('PlanModal', () => {
   it('shows the first plan in a sandboxed frame and switches tabs', () => {
     render(<PlanModal plans={plans} onClose={vi.fn()} />);
 
-    const frame = screen.getByTitle('Profile changes');
+    const frame = screen.getByTitle('Order changes');
     expect(frame).toHaveAttribute('srcdoc', '<p>first page</p>');
     expect(frame).toHaveAttribute(
       'sandbox',
@@ -63,7 +63,7 @@ describe('PlanModal', () => {
       onUpdateMessage: vi.fn(),
     };
     render(<PlanModal plans={plans.slice(0, 1)} comments={comments} onClose={vi.fn()} />);
-    const frame = screen.getByTitle<HTMLIFrameElement>('Profile changes');
+    const frame = screen.getByTitle<HTMLIFrameElement>('Order changes');
     const doc = frame.contentDocument!;
     doc.body.innerHTML = '<h1>Heading</h1><p>  The second block.  </p>';
     fireEvent.load(frame);
@@ -77,7 +77,7 @@ describe('PlanModal', () => {
 
     await vi.waitFor(() =>
       expect(onAddComment).toHaveBeenCalledWith(
-        'plan:Profile changes',
+        'plan:Order changes',
         2,
         'Why this?',
         'The second block.',

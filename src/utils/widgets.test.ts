@@ -39,11 +39,11 @@ describe('parseWidgetOptions', () => {
   });
 
   it('reads .html files as plan pages titled by their <title>', () => {
-    const source = '<html><head><title> Profile changes </title></head><body>x</body></html>';
+    const source = '<html><head><title> Order changes </title></head><body>x</body></html>';
     expect(parseWidgetFile('plan.html', source)).toEqual([
       {
         type: 'html',
-        title: 'Profile changes',
+        title: 'Order changes',
         source,
         file: { path: 'plan.html', content: source },
       },
@@ -68,8 +68,8 @@ describe('parseWidgetOptions', () => {
 
   it('reads raw LikeC4 from .c4 and .likec4 files', () => {
     const source = 'model {\n  a = system "A"\n}';
-    expect(parseWidgetFile('arch.c4', source)).toEqual([
-      { type: 'likec4', source, file: { path: 'arch.c4', content: source } },
+    expect(parseWidgetFile('module-map.c4', source)).toEqual([
+      { type: 'likec4', source, file: { path: 'module-map.c4', content: source } },
     ]);
     expect(parseWidgetFile('arch.likec4', source)[0]?.type).toBe('likec4');
     expect(

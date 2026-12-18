@@ -1,4 +1,5 @@
 import type { DiffCommentMessage } from '../../types/diff';
+import { isReviewer } from '../../utils/reviewProtocol';
 
 /** Gets the IDs of agent messages added after the reviewer last sent comments. */
 export function getNewMessageIds(
@@ -10,7 +11,7 @@ export function getNewMessageIds(
   if (!Number.isFinite(since)) return [];
 
   return messages
-    .filter((message) => message.author?.trim() !== 'User' && Date.parse(message.createdAt) > since)
+    .filter((message) => !isReviewer(message.author) && Date.parse(message.createdAt) > since)
     .map((message) => message.id);
 }
 
@@ -19,7 +20,7 @@ export function isUnsent(
   message: DiffCommentMessage | undefined,
   lastSubmittedAt?: string | null,
 ): boolean {
-  if (message?.author?.trim() !== 'User') return false;
+  if (!message || !isReviewer(message.author)) return false;
   if (!lastSubmittedAt) return true;
   return Date.parse(message.updatedAt || message.createdAt) > Date.parse(lastSubmittedAt);
 }

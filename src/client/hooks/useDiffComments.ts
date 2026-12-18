@@ -18,6 +18,7 @@ import { createId } from '../../utils/createId';
 import { mergeCommentImports } from '../../utils/commentImports';
 import { storageService } from '../services/StorageService';
 import { getLanguageFromPath } from '../utils/diffUtils';
+import { REVIEWER_AUTHOR } from '../../utils/reviewProtocol';
 
 interface AddThreadParams {
   filePath: string;
@@ -208,7 +209,7 @@ export function useDiffComments(
           {
             id: threadId,
             body: params.body,
-            author: 'User',
+            author: REVIEWER_AUTHOR,
             createdAt: now,
             updatedAt: now,
           },
@@ -248,7 +249,7 @@ export function useDiffComments(
                 {
                   id: createId(),
                   body,
-                  author: 'User',
+                  author: REVIEWER_AUTHOR,
                   createdAt: now,
                   updatedAt: now,
                 },

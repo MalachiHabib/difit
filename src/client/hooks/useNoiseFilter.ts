@@ -30,7 +30,7 @@ function parseNoiseSettings(value: unknown): NoiseSettings {
 /** Filters noise out of a diff with the user's saved noise settings. */
 export function useNoiseFilter(rawDiff: DiffResponse | null): NoiseFilter {
   const [settings, setSettings] = useState<NoiseSettings>(DEFAULT_NOISE_SETTINGS);
-  const repositoryId = rawDiff?.repositoryId ?? '';
+  const repositoryId = rawDiff?.sharedRepositoryId ?? rawDiff?.repositoryId ?? '';
 
   const reload = useCallback(() => {
     void fetchClientSettings().then((client) => {

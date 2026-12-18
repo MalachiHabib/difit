@@ -214,12 +214,12 @@ Explain why this was removed.`);
     it('prints a plan thread as the page and block, then the quoted block text', () => {
       const result = formatCommentThreadPrompt({
         id: 'plan',
-        file: 'plan:Context map',
+        file: 'plan:Module map',
         line: 3,
         side: 'new',
         createdAt: '2026-12-07T00:00:00Z',
         updatedAt: '2026-12-07T00:00:00Z',
-        codeContent: 'Applicant owns the profile.\nAdmissions reads it.',
+        codeContent: 'Orders owns the cart.\nBilling reads it.',
         messages: [
           { id: 'm1', body: 'Why?', author: 'User', createdAt: '', updatedAt: '' },
           { id: 'm2', body: 'Because.', author: 'Claude', createdAt: '', updatedAt: '' },
@@ -227,7 +227,7 @@ Explain why this was removed.`);
       });
 
       expect(result).toBe(
-        'plan:Context map:L3\n> Applicant owns the profile.\n> Admissions reads it.\nWhy?\nReply 1 (Claude)\nBecause.',
+        'plan:Module map:L3\n> Orders owns the cart.\n> Billing reads it.\nWhy?\nReply 1 (Claude)\nBecause.',
       );
     });
 

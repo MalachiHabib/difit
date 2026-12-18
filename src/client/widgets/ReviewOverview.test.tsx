@@ -21,7 +21,7 @@ vi.mock('./diagramImage', async (importOriginal) => ({
 }));
 
 const widgets = [
-  { type: 'nope', title: 'Context map', source: 'A -> B' },
+  { type: 'nope', title: 'Module map', source: 'A -> B' },
   { type: 'nope', source: 'C -> D' },
 ];
 
@@ -29,7 +29,7 @@ describe('ReviewOverview', () => {
   it('shows one tab per widget and switches between them', () => {
     render(<ReviewOverview widgets={widgets} files={[]} onOpenFile={vi.fn()} />);
 
-    expect(screen.getByRole('tab', { name: 'Context map' })).toHaveAttribute(
+    expect(screen.getByRole('tab', { name: 'Module map' })).toHaveAttribute(
       'aria-selected',
       'true',
     );
@@ -48,7 +48,7 @@ describe('ReviewOverview', () => {
     expect(screen.queryByText('A -> B')).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Open diagram fullscreen' }));
-    expect(screen.getByRole('dialog', { name: 'Context map' })).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: 'Module map' })).toBeInTheDocument();
 
     fireEvent.keyDown(window, { key: 'Escape' });
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();

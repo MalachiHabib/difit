@@ -35,7 +35,7 @@ describe('isImportOnlyHunk', () => {
     expect(isImportOnlyHunk(importHunk)).toBe(true);
     expect(isImportOnlyHunk(chunk(['add', "import { a } from './a';"]))).toBe(true);
     expect(isImportOnlyHunk(chunk(['add', '  Foo,'], ['add', "} from './foo';"]))).toBe(true);
-    expect(isImportOnlyHunk(chunk(['add', 'package au.edu.satac;']))).toBe(true);
+    expect(isImportOnlyHunk(chunk(['add', 'package com.example;']))).toBe(true);
   });
 
   it('keeps hunks with real code or only blank lines', () => {

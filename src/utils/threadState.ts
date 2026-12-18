@@ -1,3 +1,5 @@
+import { isReviewer } from './reviewProtocol.js';
+
 /**
  * Where a thread stands for the reviewer.
  * - `needs-you`: the agent asked something and is waiting on an answer.
@@ -7,7 +9,7 @@
  */
 export type ThreadState = 'needs-you' | 'with-agent' | 'note' | 'done';
 
-/** A lettered option in a message, like "- (a) one per application". */
+/** A lettered option in a message, like "- (a) one per order". */
 export type ThreadOption = { letter: string; label: string };
 
 /** The parts of a thread its state is worked out from. */
@@ -30,8 +32,6 @@ export type OptionAnswer = {
 };
 
 const OPTION_LINE = /^\s*[-*]\s*\(([a-z])\)\s*(.+)$/;
-
-const isUser = (author?: string) => author?.trim() === 'User';
 
 /** Whether a message only acknowledges the one before it, like "✓". */
 export function isAck(body: string): boolean {
@@ -56,22 +56,22 @@ export function asksSomething(body: string): boolean {
 /** Gets where a thread stands for the reviewer. */
 export function threadState(thread: ThreadMessages): ThreadState {
   const last = thread.messages.at(-1);
-  if (!last || isUser(last.author)) return 'with-agent';
+  if (!last || isReviewer(last.author)) return 'with-agent';
   if (asksSomething(last.body)) return 'needs-you';
-  return thread.messages.some((message) => isUser(message.author)) ? 'done' : 'note';
+  return thread.messages.some((message) => isReviewer(message.author)) ? 'done' : 'note';
 }
 
 /** Gets the agent's latest options on a thread and the reviewer's answer. If the agent gave no options, returns undefined. */
 export function optionAnswer(thread: ThreadMessages): OptionAnswer | undefined {
   const askIndex = thread.messages
-    .map((message) => !isUser(message.author) && parseOptions(message.body).length > 0)
+    .map((message) => !isReviewer(message.author) && parseOptions(message.body).length > 0)
     .lastIndexOf(true);
   const ask = thread.messages[askIndex];
   if (!ask) return undefined;
   const options = parseOptions(ask.body);
   const answer = thread.messages
     .slice(askIndex + 1)
-    .filter((message) => isUser(message.author))
+    .filter((message) => isReviewer(message.author))
     .at(-1);
   const letter = /^\(?([a-z])\)?(?:\W|$)/i.exec(answer?.body.trim() ?? '')?.[1]?.toLowerCase();
   return {

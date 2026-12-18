@@ -23,6 +23,7 @@ import {
   CUSTOM_EDITOR_ID,
   NONE_EDITOR_ID,
   resolveEditorOption,
+  EDITOR_OPTIONS,
 } from '../utils/editorOptions.js';
 import { AGENT_HEADER, type ReviewSubmissions } from '../utils/agentStatus.js';
 import { getFileExtension } from '../utils/fileUtils.js';
@@ -84,6 +85,20 @@ export function branchLabel(repoPath: string, target: string | undefined): strin
     }).trim();
   } catch {
     return target;
+  }
+}
+
+/** Gets the main worktree's path, so every worktree of a repo shares settings. If git can't say, returns the given path. */
+function mainWorktreePath(repoPath: string): string {
+  try {
+    const commonDir = execFileSync(
+      'git',
+      ['rev-parse', '--path-format=absolute', '--git-common-dir'],
+      { cwd: repoPath, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] },
+    ).trim();
+    return basename(commonDir) === '.git' ? dirname(commonDir) : commonDir;
+  } catch {
+    return repoPath;
   }
 }
 
@@ -160,6 +175,9 @@ export async function startServer(
   const hue = pickSessionHue();
   const repositoryPath = resolve(options.repoPath ?? process.cwd());
   const repositoryId = createHash('sha256').update(repositoryPath).digest('hex');
+  const sharedRepositoryId = options.stdinDiff
+    ? repositoryId
+    : createHash('sha256').update(mainWorktreePath(repositoryPath)).digest('hex');
   const initialCommentImports = options.commentImports || [];
   const initialSelection = options.selection ?? createDiffSelection('', '');
   const commentImportId =
@@ -488,6 +506,7 @@ export async function startServer(
       requestedBaseMode,
       clearComments: options.clearComments,
       repositoryId,
+      sharedRepositoryId,
       title: options.title,
       description: options.description,
       repoName: options.stdinDiff ? undefined : basename(repositoryPath),
@@ -960,7 +979,7 @@ export async function startServer(
     res.send([comments, commit].filter(Boolean).join('\n\n'));
   });
 
-  // The reviewer's request to commit and push. Asking and approving count as sends, so the agent
+  // The reviewer's request to commit. Asking and approving count as sends, so the agent
   // waiting on the review wakes for them.
   let commitRequest: CommitRequest | null = null;
 
@@ -1058,10 +1077,10 @@ export async function startServer(
         hiddenPaths?: Record<string, string[]>;
       };
       const hiddenPaths = noise.hiddenPaths ?? {};
-      const current = hiddenPaths[repositoryId] ?? [];
+      const current = hiddenPaths[sharedRepositoryId] ?? [];
       const next = [...new Set([...current, ...patterns])];
       await updateUserClientSettings({
-        noise: { ...noise, hiddenPaths: { ...hiddenPaths, [repositoryId]: next } },
+        noise: { ...noise, hiddenPaths: { ...hiddenPaths, [sharedRepositoryId]: next } },
       });
       fileWatcher.broadcast({ type: 'noiseChanged', timestamp: new Date().toISOString() });
       res.json({ patterns: next });
@@ -1112,6 +1131,11 @@ export async function startServer(
     if (editorRequest.command !== undefined || editorRequest.argsTemplate !== undefined) {
       command = (editorRequest.command ?? '').trim();
       argsTemplate = (editorRequest.argsTemplate ?? '').trim();
+    } else if (editorId && !EDITOR_OPTIONS.some((option) => option.id === editorId.toLowerCase())) {
+      // `$EDITOR` holds a command, like `nvim` or `code -w`, rather than a preset id.
+      const [first = '', ...rest] = editorId.trim().split(/\s+/);
+      command = first;
+      argsTemplate = [...rest, '%file'].join(' ');
     } else {
       const preset = resolveEditorOption(editorId);
       command = preset.command;

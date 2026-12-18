@@ -1,5 +1,7 @@
 import { spawn, type ChildProcess } from 'child_process';
 
+import { hubReviewUrl } from './hub.js';
+
 export interface BackgroundServerInfo {
   port: number;
   url: string;
@@ -101,7 +103,7 @@ export async function startBackgroundProcess(spawnProcess: typeof spawn = spawn)
       }
 
       finish(() => {
-        console.log(JSON.stringify(handshake));
+        console.log(JSON.stringify({ ...handshake, hubUrl: hubReviewUrl(handshake.url) }));
         releaseBackgroundChild(child);
         resolve();
       });

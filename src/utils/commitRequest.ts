@@ -1,7 +1,7 @@
 /** Where a commit request is: waiting on the agent, waiting on the reviewer, or approved. */
 type CommitRequestStatus = 'requested' | 'proposed' | 'approved';
 
-/** A reviewer's request for the agent to commit and push, and the agent's proposed message. */
+/** A reviewer's request for the agent to commit, and the agent's proposed message. */
 export interface CommitRequest {
   status: CommitRequestStatus;
   notes: string;
@@ -20,7 +20,7 @@ export function formatCommitRequest(request: CommitRequest | null): string {
     return [
       'Commit',
       '==================================================',
-      'The reviewer approved this commit message. Commit and push with it:',
+      'The reviewer approved this commit message. Commit with it, and push only if your rules say to:',
       '',
       request.message,
     ].join('\n');
@@ -29,7 +29,7 @@ export function formatCommitRequest(request: CommitRequest | null): string {
   const lines = [
     'Commit',
     '==================================================',
-    'The reviewer asked you to commit and push. Propose a commit message with',
+    'The reviewer asked you to commit. Propose a commit message with',
     '`difit commit propose --port <port> --message <message>`, then wait for approval.',
   ];
   if (request.message) lines.push('', 'Your last proposal:', request.message);
