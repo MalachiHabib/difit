@@ -1115,6 +1115,23 @@ export async function startServer(
     res.json({ round, files: parseChanges(patch), patch });
   });
 
+  // A round's own diff: what changed between its send and the next one (or now), parsed like
+  // the review's diff so the client can show it in the same viewer.
+  app.get('/api/rounds/:n/diff', (req, res) => {
+    const session = getOrCreateCommentSession(
+      getCommentSelectionFromQuery(req.query as Record<string, unknown>),
+    );
+    const round = session.rounds.find((r) => r.n === Number(req.params.n));
+    const next = session.rounds.find((r) => r.n === Number(req.params.n) + 1);
+    const to = next?.snapshot ?? reviewStore?.snapshotNow();
+    if (!round?.snapshot || !to) {
+      res.status(404).json({ error: `No snapshot for send ${req.params.n}` });
+      return;
+    }
+    const patch = patchBetween(repositoryPath, round.snapshot, to);
+    res.json({ round: round.n, files: patch ? parser.parseStdinDiff(patch).files : [] });
+  });
+
   app.get('/api/comments-json', (req, res) => {
     const selection = getCommentSelectionFromQuery(req.query as Record<string, unknown>);
     const session = getOrCreateCommentSession(selection);

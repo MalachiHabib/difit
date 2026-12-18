@@ -77,6 +77,7 @@ describe('buildThreadHistory', () => {
       ],
       (from, to) => patches[`${from}:${to}`] ?? '',
     );
+    expect(history.at).toEqual({ 0: { start: 22, end: 24 }, 1: { start: 22, end: 24 } });
     expect(history.start).toBe(22);
     expect(history.end).toBe(24);
     expect(history.segments.map(({ round, added, removed }) => [round, added, removed])).toEqual([

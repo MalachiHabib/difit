@@ -30,7 +30,13 @@ export type RoundChanges = { files: FileChange[]; patch: string };
 export type ThreadSegment = { round: number; added: number; removed: number; patch: string };
 
 /** Where a comment's lines are now, and what changed near them since it was written. */
-export type ThreadHistory = { start: number; end: number; segments: ThreadSegment[] };
+export type ThreadHistory = {
+  start: number;
+  end: number;
+  segments: ThreadSegment[];
+  /** Where the comment's lines were when each round closed, by round. */
+  at: Record<number, { start: number; end: number }>;
+};
 
 async function getJson<T>(url: string, fallback: T): Promise<T> {
   try {

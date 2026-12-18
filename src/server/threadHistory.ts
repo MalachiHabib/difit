@@ -26,6 +26,8 @@ export type ThreadHistory = {
   start: number;
   end: number;
   segments: ThreadSegment[];
+  /** Where the comment's lines were when each round closed, by round (0 for before the first send). */
+  at: Record<number, { start: number; end: number }>;
 };
 
 /** A saved copy of the code the history is measured between. */
@@ -118,10 +120,15 @@ export function buildThreadHistory(
 ): ThreadHistory {
   let range = { start, end };
   const segments: ThreadSegment[] = [];
+  const at: ThreadHistory['at'] = {};
   for (let index = 0; index + 1 < stops.length; index += 1) {
     const from = stops[index];
     const to = stops[index + 1];
-    if (!from || !to || from.commit === to.commit) continue;
+    if (!from || !to) continue;
+    if (from.commit === to.commit) {
+      at[from.round] = range;
+      continue;
+    }
     const hunks = parseHunks(patchFor(from.commit, to.commit));
     const near = hunksNear(hunks, range.start, range.end);
     if (near.length > 0) {
@@ -132,8 +139,9 @@ export function buildThreadHistory(
       });
     }
     range = followRange(hunks, range.start, range.end);
+    at[from.round] = range;
   }
-  return { ...range, segments };
+  return { ...range, segments, at };
 }
 
 /** The line range a thread was written against, or undefined for comments on the base side. */
