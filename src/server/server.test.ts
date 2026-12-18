@@ -41,11 +41,16 @@ vi.mock('./reviewStore.js', () => {
   return {
     ReviewStore: class {
       read(key: string) {
-        return structuredClone(reviews.get(key)) ?? { threads: [], rounds: [] };
+        return (
+          structuredClone(reviews.get(key)) ?? { threads: [], rounds: [], threadSnapshots: {} }
+        );
       }
       write() {}
       clear() {}
       snapshot() {
+        return undefined;
+      }
+      snapshotNow() {
         return undefined;
       }
     },

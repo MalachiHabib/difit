@@ -4,14 +4,16 @@ import { useEffect, useState } from 'react';
 import type { CommentThread } from '../../types/diff';
 import { firstLine } from '../../utils/threadState';
 import {
-  changesNear,
-  formatRanges,
   reviewerMessages,
+  splitRounds,
   type FileChange,
   type Round,
   type RoundChanges,
+  type RoundContent,
 } from '../hooks/useRounds';
 import { threadLocation } from '../utils/threadTurn';
+
+import { plural, RoundDiagrams, RoundNotes, timeOf } from './RoundParts';
 
 const MAX_MARKED_LINES = 3000;
 
@@ -35,11 +37,6 @@ export function ChangedLines({ files }: { files: FileChange[] }) {
 ${gutters} { box-shadow: inset 3px 0 #a371f7; }`}</style>
   );
 }
-
-const timeOf = (iso: string) =>
-  new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-
-const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`;
 
 /** Lists changed files with their line counts; clicking one jumps to it. */
 function ChangedFiles({
@@ -116,9 +113,11 @@ export function RoundsTimeline({
   onMarkChanges,
   onSelect,
   onSelectFile,
+  diagramSource,
 }: {
   threads: CommentThread[];
   rounds: Round[];
+  diagramSource?: string;
   latestChanges: RoundChanges | null;
   changesBetween: (from: number, to?: number) => Promise<RoundChanges | null>;
   markChanges: boolean;
@@ -134,7 +133,10 @@ export function RoundsTimeline({
     }
   }
   const drafts = bySend.get('draft') ?? [];
+  const { contents } = splitRounds(threads, rounds);
+  const contentOf = (n: number) => contents.find((content) => content.round.n === n);
   const latest = rounds.at(-1);
+  const latestContent = latest && contentOf(latest.n);
   const earlier = rounds.slice(0, -1).reverse();
 
   return (
@@ -174,6 +176,12 @@ export function RoundsTimeline({
               Mark in diff
             </label>
           </div>
+          {latestContent && (
+            <div className="space-y-2 px-4 py-1">
+              <RoundNotes content={latestContent} />
+              <RoundDiagrams content={latestContent} currentSource={diagramSource} />
+            </div>
+          )}
           {latestChanges ? (
             <>
               <p className="px-4 pb-1 text-[11px] text-github-text-secondary">
@@ -201,6 +209,7 @@ export function RoundsTimeline({
           round={round}
           next={rounds.find((other) => other.n > round.n)}
           items={bySend.get(round.n) ?? []}
+          content={contentOf(round.n)}
           changesBetween={changesBetween}
           onSelect={onSelect}
           onSelectFile={onSelectFile}
@@ -215,6 +224,7 @@ function EarlierRound({
   round,
   next,
   items,
+  content,
   changesBetween,
   onSelect,
   onSelectFile,
@@ -222,6 +232,7 @@ function EarlierRound({
   round: Round;
   next?: Round;
   items: { thread: CommentThread; body: string }[];
+  content?: RoundContent;
   changesBetween: (from: number, to?: number) => Promise<RoundChanges | null>;
   onSelect: (thread: CommentThread) => void;
   onSelectFile: (path: string) => void;
@@ -250,6 +261,12 @@ function EarlierRound({
       </button>
       {isOpen && (
         <div className="pb-2">
+          {content && (
+            <div className="space-y-2 px-4 py-1">
+              <RoundNotes content={content} />
+              <RoundDiagrams content={content} currentSource={undefined} />
+            </div>
+          )}
           <RoundComments items={items} onSelect={onSelect} />
           <h4 className="px-4 pb-0.5 pt-2 text-[11px] font-semibold uppercase tracking-wide text-github-text-muted">
             Changed before send {next?.n ?? 'now'}
@@ -262,43 +279,5 @@ function EarlierRound({
         </div>
       )}
     </section>
-  );
-}
-
-/**
- * Shows under a thread what changed near it after your latest message in it went out, so you can
- * see the agent acted without taking its word for it.
- */
-export function RoundFooter({
-  thread,
-  rounds,
-  latestChanges,
-}: {
-  thread: CommentThread;
-  rounds: Round[];
-  latestChanges: RoundChanges | null;
-}) {
-  const mine = reviewerMessages(thread, rounds).at(-1);
-  if (!mine) return null;
-  if (!mine.round) {
-    return (
-      <p className="ml-4 pl-3 text-[11px] text-github-text-muted">Goes with your next send.</p>
-    );
-  }
-  const latest = rounds.at(-1);
-  if (mine.round.n !== latest?.n) {
-    return (
-      <p className="ml-4 pl-3 text-[11px] text-github-text-muted">Sent in send {mine.round.n}.</p>
-    );
-  }
-  if (!latestChanges) return null;
-  const near = changesNear(thread, latestChanges.files);
-  return (
-    <p className="ml-4 flex items-center gap-1.5 pl-3 text-[11px] text-github-text-secondary">
-      <GitCompare size={11} className={near.length > 0 ? 'text-[#a371f7]' : ''} />
-      {near.length > 0
-        ? `Changed here since send ${mine.round.n}: ${formatRanges(near)}`
-        : `Nothing changed near here since send ${mine.round.n}.`}
-    </p>
   );
 }

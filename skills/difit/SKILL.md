@@ -16,6 +16,8 @@ difit is a toolbox. It doesn't decide how the user works; the user does, once pe
   every running review. A launch prints `hubUrl`, the hub link to that review.
 - **Talk on lines:** `difit comment wait` blocks until the user presses **Send to agent**.
   `comment add`, `ack`, `get` and `remove` answer, mark done and tidy threads.
+- **Rounds:** each send is a round. `difit round note` adds your short account of the latest one;
+  difit itself shows what changed in the code.
 - **Commit:** when the user presses **Commit**, propose a message with `difit commit propose`.
 - **Hide noise:** `difit noise hide '<glob>'` hides files from this repo's diffs, in every worktree.
 - **Check widgets:** `difit widget check <files>`.

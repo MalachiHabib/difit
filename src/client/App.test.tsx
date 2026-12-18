@@ -741,7 +741,8 @@ describe('App Component - Diff Mode Persistence', () => {
         ([url]) =>
           url !== '/api/review-submissions' &&
           url !== '/api/commit' &&
-          !String(url).startsWith('/api/rounds'),
+          !String(url).startsWith('/api/rounds') &&
+          !String(url).startsWith('/api/threads/history'),
       );
       expect(calls).toHaveLength(4);
     });

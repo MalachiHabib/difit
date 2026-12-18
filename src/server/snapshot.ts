@@ -71,9 +71,15 @@ function tryGit(repoPath: string, args: string[]): string | undefined {
   }
 }
 
-/** Gets the patch between two snapshots, limited to the given paths if any. */
-export function patchBetween(repoPath: string, from: string, to: string, paths: string[] = []) {
-  return tryGit(repoPath, ['diff', '--no-color', '-U3', from, to, '--', ...paths]) ?? '';
+/** Gets the patch between two snapshots, limited to the given paths if any, with `context` lines around each change. */
+export function patchBetween(
+  repoPath: string,
+  from: string,
+  to: string,
+  paths: string[] = [],
+  context = 3,
+) {
+  return tryGit(repoPath, ['diff', '--no-color', `-U${context}`, from, to, '--', ...paths]) ?? '';
 }
 
 const HUNK = /^@@ -\d+(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/;

@@ -4,6 +4,7 @@ import { createPortal } from 'react-dom';
 
 import { CommentForm } from '../components/CommentForm';
 import { FloatingWindow } from '../components/FloatingWindow';
+import { onOpenDiagram, type OpenDiagramRequest } from '../utils/diagramEvents';
 
 import { parse, useResolvedTheme } from './LikeC4Widget';
 import { describeSubject, findSourceLine, type DiagramSubject } from './likec4SourceLine';
@@ -106,7 +107,25 @@ export default function CodeLens({ source, scrollRef, onComment }: Props) {
   const { targets, links, owners } = useMemo(() => readLensLinks(source), [source]);
   const [parsed, setParsed] = useState<Awaited<ReturnType<typeof parse>> | null>(null);
   const [open, setOpen] = useState<string[]>([]);
+  const [past, setPast] = useState<Required<OpenDiagramRequest>[]>([]);
   const slots = useChipSlots(targets, scrollRef);
+
+  // Rounds and replies open views by name; an earlier round brings the diagram as it was then.
+  useEffect(
+    () =>
+      onOpenDiagram(({ viewId, source: pastSource, label }) => {
+        if (pastSource === undefined || pastSource === source) {
+          setOpen((ids) => (ids.includes(viewId) ? ids : [...ids, viewId]));
+          return;
+        }
+        setPast((windows) =>
+          windows.some((w) => w.viewId === viewId && w.source === pastSource)
+            ? windows
+            : [...windows, { viewId, source: pastSource, label: label ?? 'earlier' }],
+        );
+      }),
+    [source],
+  );
 
   useEffect(() => {
     let cancelled = false;
@@ -163,7 +182,50 @@ export default function CodeLens({ source, scrollRef, onComment }: Props) {
           onComment={onComment}
         />
       ))}
+      {past.map((request, index) => (
+        <PastLensWindow
+          key={`${request.label}:${request.viewId}`}
+          request={request}
+          index={open.length + index}
+          onClose={() => setPast((windows) => windows.filter((w) => w !== request))}
+        />
+      ))}
     </>
+  );
+}
+
+/** A diagram view as it was in an earlier round. It takes no comments: the code has moved on. */
+function PastLensWindow({
+  request,
+  index,
+  onClose,
+}: {
+  request: Required<OpenDiagramRequest>;
+  index: number;
+  onClose: () => void;
+}) {
+  const [parsed, setParsed] = useState<Awaited<ReturnType<typeof parse>> | null>(null);
+  const { links, owners } = useMemo(() => readLensLinks(request.source), [request.source]);
+  useEffect(() => {
+    let cancelled = false;
+    void parse(request.source).then((result) => !cancelled && setParsed(result));
+    return () => {
+      cancelled = true;
+    };
+  }, [request.source]);
+  const model = parsed && 'model' in parsed ? parsed.model : null;
+  if (!model) return null;
+  return (
+    <LensWindow
+      model={model}
+      viewId={request.viewId}
+      index={index}
+      source={request.source}
+      links={links}
+      owners={owners}
+      label={request.label}
+      onClose={onClose}
+    />
   );
 }
 
@@ -188,6 +250,8 @@ type WindowProps = {
   owners: Owner[];
   onClose: () => void;
   onComment?: (line: number, body: string) => Promise<void>;
+  /** Marks a window showing the diagram as it was, like "as of send 1". */
+  label?: string;
 };
 
 /** One diagram in a floating window. Hovering an arrow lights up its lines in the diff; hovering a box outlines its files. */
@@ -200,6 +264,7 @@ function LensWindow({
   owners,
   onClose,
   onComment,
+  label,
 }: WindowProps) {
   const [hot, setHot] = useState<Hot>(null);
   const [subject, setSubject] = useState<DiagramSubject | null>(null);
@@ -265,6 +330,7 @@ function LensWindow({
           <span className="truncate font-semibold text-github-text-primary">
             {view.title ?? view.id}
           </span>
+          {label && <span className="shrink-0 text-github-text-muted">· {label}</span>}
         </>
       }
       initial={defaultRect(index)}

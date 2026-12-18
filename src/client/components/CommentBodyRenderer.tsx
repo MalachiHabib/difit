@@ -1,10 +1,11 @@
-import React, { useMemo } from 'react';
+import React, { createContext, useContext, useMemo } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkBreaks from 'remark-breaks';
 import remarkGfm from 'remark-gfm';
 
 import { type DiffLine, type ExpandedLine } from '../../types/diff';
 import { hasSuggestionBlock, parseSuggestionBlocks } from '../../utils/suggestionUtils';
+import { openDiagram } from '../utils/diagramEvents';
 import { extractMarkdownText, isElementWithCodeProps, isSafeUrl } from '../utils/markdownUtils';
 
 import { DiffCodeLine } from './DiffCodeLine';
@@ -199,11 +200,7 @@ const getCommentMarkdownComponents = (syntaxTheme?: AppearanceSettings['syntaxTh
     if (className) {
       return <code className={className}>{children}</code>;
     }
-    return (
-      <code className="px-1 py-0.5 rounded bg-github-bg-tertiary border border-github-border font-mono text-[85%]">
-        {children}
-      </code>
-    );
+    return <InlineCode>{children}</InlineCode>;
   },
   table: ({ children }: { children?: React.ReactNode }) => (
     <div className="overflow-x-auto my-2 first:mt-0 last:mb-0">
@@ -230,6 +227,31 @@ interface CommentBodyRendererProps {
   originalCode?: string;
   filename?: string;
   syntaxTheme?: AppearanceSettings['syntaxTheme'];
+}
+
+/** The diagram views in the review, by id, so a reply that names one in backticks links to it. */
+export const DiagramViewsContext = createContext<ReadonlySet<string>>(new Set());
+
+function InlineCode({ children }: { children?: React.ReactNode }) {
+  const views = useContext(DiagramViewsContext);
+  const text = extractMarkdownText(children).trim();
+  if (views.has(text)) {
+    return (
+      <button
+        type="button"
+        onClick={() => openDiagram({ viewId: text })}
+        title="Open this diagram"
+        className="rounded border border-[#a371f7] px-1 py-0.5 font-mono text-[85%] text-[#a371f7] hover:bg-[#a371f7]/15"
+      >
+        ◇ {text}
+      </button>
+    );
+  }
+  return (
+    <code className="px-1 py-0.5 rounded bg-github-bg-tertiary border border-github-border font-mono text-[85%]">
+      {children}
+    </code>
+  );
 }
 
 export function hasSuggestionInBody(body: string) {

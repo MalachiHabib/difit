@@ -14,15 +14,21 @@ export type ReviewRound = {
   sentAt: string;
   /** A commit holding the working tree at the send. If the snapshot failed, undefined. */
   snapshot?: string;
+  /** The diagram files as they were at the send, so an earlier round shows its own diagrams. */
+  diagrams?: { path: string; source: string }[];
+  /** What the agent said it did after this send, in its own words. */
+  notes?: { body: string; at: string }[];
 };
 
 /** What a review keeps between launches. */
 export type StoredReview = {
   threads: DiffCommentThread[];
   rounds: ReviewRound[];
+  /** For each thread, a commit holding the code as it was when the thread was written. */
+  threadSnapshots: Record<string, string>;
 };
 
-const EMPTY: StoredReview = { threads: [], rounds: [] };
+const EMPTY: StoredReview = { threads: [], rounds: [], threadSnapshots: {} };
 
 /**
  * Keeps each review's threads and rounds in the repository's git folder, so a relaunch, a crash or
@@ -44,6 +50,10 @@ export class ReviewStore {
       return {
         threads: Array.isArray(stored.threads) ? stored.threads : [],
         rounds: Array.isArray(stored.rounds) ? stored.rounds : [],
+        threadSnapshots:
+          stored.threadSnapshots && typeof stored.threadSnapshots === 'object'
+            ? stored.threadSnapshots
+            : {},
       };
     } catch {
       return structuredClone(EMPTY);
@@ -70,11 +80,19 @@ export class ReviewStore {
     if (file) rmSync(file, { force: true });
   }
 
-  /** Records the working tree for a send and keeps it under refs/difit/. If that fails, returns undefined. */
-  snapshot(selectionKey: string, n: number): string | undefined {
+  /**
+   * Records the working tree and keeps it under refs/difit/, named by `label` (a send number or a
+   * thread). If that fails, returns undefined.
+   */
+  snapshot(selectionKey: string, label: string | number): string | undefined {
     const commit = snapshotWorkingTree(this.repoPath);
-    if (commit) keepSnapshot(this.repoPath, `${this.nameFor(selectionKey)}/${n}`, commit);
+    if (commit) keepSnapshot(this.repoPath, `${this.nameFor(selectionKey)}/${label}`, commit);
     return commit;
+  }
+
+  /** Records the working tree without keeping it, for comparing against now. */
+  snapshotNow(): string | undefined {
+    return snapshotWorkingTree(this.repoPath);
   }
 
   private nameFor(selectionKey: string): string {

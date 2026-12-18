@@ -48,7 +48,7 @@ diff adds against them (`git diff <base> | grep -E '^\+\s*(/\*\*|\*|//|#)'`).
    ```
 
    Always attach `discuss.c4`, even as an empty model with one `index` view. Widget files reload
-   in place, but a file added later needs a relaunch, and a relaunch loses comments.
+   in place, but a file added later needs a relaunch. Comments and rounds survive a relaunch.
 
 3. Give the user only the `hubUrl` from the launch output and the pid.
 
@@ -74,7 +74,13 @@ diff adds against them (`git diff <base> | grep -E '^\+\s*(/\*\*|\*|//|#)'`).
    decision, or were asked a question. A general (chat) comment always gets a reply.
 4. A chat message starting `Hide from the diff:` means run
    `difit noise hide --port <port> '<glob>' ...`, then ack it.
-5. Wait again with `--after <n>` (the send number from the last output line).
+5. If the round needs it, sum it up once: `difit round note --port <port> "<two or three lines>"`.
+   difit already shows the user, from the code, what changed in each file and near each comment,
+   so don't list edits. Say only what the code can't: what you decided, what you left and why.
+6. Wait again with `--after <n>` (the send number from the last output line).
+
+Each send starts a round. The user sees each round's comments, your replies and note, and what
+changed in the code, worked out by difit; they can go back to any earlier round.
 
 Keep review edits uncommitted so they show live and acks stay on their lines. Relaunch only when
 the base moves; then add `--clean` and re-add the open threads (the user's with
@@ -84,7 +90,9 @@ the base moves; then add `--clean` and re-add the open threads (the user's with
 
 When the user asks to see something, write it into `discuss.c4` (LikeC4). It reloads live, so
 their comments stay put. Check it with `difit widget check` until `OK`, then reply on their
-thread naming the diagram. Draw so they can drill down: the modules involved, with the relation
+thread naming the view in backticks (`` `authFlow` ``): in replies and round notes, a view's name
+in backticks opens it. difit keeps the diagram as it was at each send, so a round shows the views
+it added or changed. Draw so they can drill down: the modules involved, with the relation
 under discussion styled (`include a -> b with { color red line dashed }`); the method or flow in
 question; and optionally one alternative as a `dynamic view`.
 
