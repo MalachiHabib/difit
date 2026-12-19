@@ -16,8 +16,8 @@ export type ReviewRound = {
   snapshot?: string;
   /** The diagram files as they were at the send, so an earlier round shows its own diagrams. */
   diagrams?: { path: string; source: string }[];
-  /** What the agent said it did after this send, in its own words. */
-  notes?: { body: string; at: string }[];
+  /** When the agent went back to waiting for the next send. */
+  doneAt?: string;
 };
 
 /** What a review keeps between launches. */

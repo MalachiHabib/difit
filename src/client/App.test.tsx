@@ -599,7 +599,7 @@ describe('App Component - Diff Mode Persistence', () => {
     expect(window.localStorage.getItem('difit.diffViewMode')).toBe('unified');
   });
 
-  it('keeps the selected view mode after triggering refresh', async () => {
+  it('loads changed code by itself and keeps the selected view mode', async () => {
     const mockGlobalFetch = vi.mocked(global.fetch);
     mockGlobalFetch.mockClear();
     mockComments = [];
@@ -619,20 +619,11 @@ describe('App Component - Diff Mode Persistence', () => {
       expect(unifiedButton).toHaveClass('bg-github-accent');
     });
 
-    const refreshButton = await screen.findByRole('button', { name: 'Refresh' });
-    fireEvent.click(refreshButton);
-
     await waitFor(() => {
-      // 3 calls: initial /api/diff, initial /api/comments-json, and refresh /api/diff
-      const calls = mockGlobalFetch.mock.calls.filter(
-        ([url]) =>
-          url !== '/api/review-submissions' &&
-          url !== '/api/commit' &&
-          url !== '/api/user-settings' &&
-          !String(url).startsWith('/api/rounds') &&
-          !String(url).startsWith('/api/threads/history'),
+      const loads = mockGlobalFetch.mock.calls.filter(([url]) =>
+        String(url).startsWith('/api/diff'),
       );
-      expect(calls).toHaveLength(3);
+      expect(loads.length).toBeGreaterThanOrEqual(2);
     });
 
     await waitFor(() => {

@@ -203,7 +203,16 @@ export function createCommentCommand(): Command {
         const sends = await readSends();
         after ??= sends;
         // Waiting again means the agent has finished its turn, unless a send is already queued.
-        if (sends <= after) await fetch(`${base}/api/review-submissions/idle`, { method: 'POST' });
+        // With --after it has also dealt with that send, so the round is ready to review.
+        if (sends <= after) {
+          await fetch(`${base}/api/review-submissions/idle`, {
+            method: 'POST',
+            ...(opts.after !== undefined && {
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ after: opts.after }),
+            }),
+          });
+        }
       } catch (error) {
         handleCommandError(error, opts.port);
       }

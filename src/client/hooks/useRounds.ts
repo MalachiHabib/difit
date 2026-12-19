@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import type { CommentThread, DiffChunk, DiffCommentMessage } from '../../types/diff';
 import { GENERAL_THREAD_PATH } from '../../utils/commentFormatting';
@@ -11,8 +11,8 @@ export type Round = {
   snapshot?: string;
   /** The diagram files as they were at the send. */
   diagrams?: { path: string; source: string }[];
-  /** What the agent said it did after this send, in its own words. */
-  notes?: { body: string; at: string }[];
+  /** When the agent went back to waiting for the next send. */
+  doneAt?: string;
 };
 
 /** The lines a change touched in one file, on the new side. */
@@ -95,12 +95,7 @@ export function useRounds(
     };
   }, [getApiUrl, latest?.n, latest?.snapshot, diffVersion]);
 
-  const changesBetween = useCallback(
-    (from: number, to?: number) => fetchRoundChanges(getApiUrl, from, to),
-    [getApiUrl],
-  );
-
-  return { rounds, latest, latestChanges, changesBetween };
+  return { rounds, latestChanges };
 }
 
 /**

@@ -29,7 +29,6 @@ import { loadWidgetFiles } from '../server/widgetFiles.js';
 import { createWidgetCommand } from './widget.js';
 import { createHubCommand } from './hub.js';
 import { createNoiseCommand } from './noise.js';
-import { createRoundCommand } from './round.js';
 import { createSkillsCommand } from './skills.js';
 import {
   BACKGROUND_CHILD_ENV,
@@ -117,7 +116,6 @@ program
   .addCommand(createWidgetCommand())
   .addCommand(createHubCommand())
   .addCommand(createNoiseCommand())
-  .addCommand(createRoundCommand())
   .addCommand(createSkillsCommand())
   .argument(
     '[commit-ish]',

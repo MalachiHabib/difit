@@ -1,19 +1,11 @@
-import { ChevronDown, ChevronRight, GitCompare, Trash2 } from 'lucide-react';
-import { useEffect, useState, type ReactNode } from 'react';
+import { ChevronDown, ChevronRight } from 'lucide-react';
+import { useState, type ReactNode } from 'react';
 
-import {
-  type RoundChanges,
-  type RoundContent,
-  type ThreadHistory,
-  type ThreadSegment,
-} from '../hooks/useRounds';
+import { type ThreadHistory, type ThreadSegment } from '../hooks/useRounds';
 import type { DiffChunk } from '../../types/diff';
 import { viewsOf } from '../utils/diagramEvents';
 
 export const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`;
-
-export const timeOf = (iso: string) =>
-  new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
 /** The name of the stretch a change happened in. */
 const segmentLabel = (round: number) => (round === 0 ? 'Before you sent it' : `Round ${round}`);
@@ -22,7 +14,7 @@ const segmentLabel = (round: number) => (round === 0 ? 'Before you sent it' : `R
  * Marks what difit worked out from the code itself, as against what the agent says. Facts are
  * plain and grey; the agent's words are quoted and labelled.
  */
-export function Fact({ children }: { children: ReactNode }) {
+function Fact({ children }: { children: ReactNode }) {
   return (
     <span
       className="font-mono text-[11px] text-github-text-secondary"
@@ -140,41 +132,10 @@ function ThreadChanges({
   only?: number;
   open?: boolean;
 }) {
-  if (!history) return null;
-  const segments = history.segments.filter((s) => only === undefined || s.round === only);
-  const removed =
-    history.removedIn !== undefined && (only === undefined || only === history.removedIn) ? (
-      <p className="flex items-center gap-1.5">
-        <Trash2 size={11} className="text-red-500" />
-        <Fact>
-          {segmentLabel(history.removedIn)} removed the lines this comment was on. It now sits where
-          they were.
-        </Fact>
-      </p>
-    ) : null;
-  if (segments.length === 0) {
-    return (
-      removed ?? (
-        <p className="flex items-center gap-1.5">
-          <GitCompare size={11} className="text-github-text-muted" />
-          <Fact>
-            {only === undefined
-              ? 'Nothing changed here since you wrote this.'
-              : `Nothing changed here in ${segmentLabel(only).toLowerCase()}.`}
-          </Fact>
-        </p>
-      )
-    );
-  }
+  const segments = (history?.segments ?? []).filter((s) => only === undefined || s.round === only);
+  if (segments.length === 0) return null;
   return (
     <div className="space-y-1">
-      {removed}
-      {only === undefined && (
-        <p className="flex items-center gap-1.5">
-          <GitCompare size={11} className="text-[#a371f7]" />
-          <Fact>Changed here since you wrote this</Fact>
-        </p>
-      )}
       {segments.map((segment) => (
         <SegmentRow key={segment.round} segment={segment} open={open} />
       ))}
@@ -202,39 +163,4 @@ export function ThreadChangesFooter({
 /** The view ids in the current diagram source, for linking names in replies. */
 export function viewIdsOf(source: string | undefined): ReadonlySet<string> {
   return new Set(source ? viewsOf(source).keys() : []);
-}
-
-/** "4 files · +40 −12", from the code. */
-export function ChangeTotals({ changes }: { changes: RoundChanges | null }) {
-  if (!changes) return <Fact>reading changes…</Fact>;
-  const added = changes.files.reduce((sum, file) => sum + file.added, 0);
-  const removed = changes.files.reduce((sum, file) => sum + file.removed, 0);
-  return (
-    <Fact>
-      {plural(changes.files.length, 'file')} · <span className="text-green-600">+{added}</span>{' '}
-      <span className="text-red-500">−{removed}</span>
-    </Fact>
-  );
-}
-
-/** What changed in the code in one round: after its send, up to the next send or now. */
-export function useRoundChanges(
-  content: RoundContent | undefined,
-  changesBetween: (from: number, to?: number) => Promise<RoundChanges | null>,
-  latestChanges: RoundChanges | null,
-) {
-  const [closed, setClosed] = useState<RoundChanges | null>(null);
-  const n = content?.round.n;
-  const nextN = content?.next?.n;
-  useEffect(() => {
-    if (n === undefined || nextN === undefined) return;
-    let cancelled = false;
-    setClosed(null);
-    void changesBetween(n, nextN).then((changes) => !cancelled && setClosed(changes));
-    return () => {
-      cancelled = true;
-    };
-  }, [n, nextN, changesBetween]);
-  if (!content) return null;
-  return content.next ? closed : latestChanges;
 }

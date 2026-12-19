@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import type { CommentThread } from '../../types/diff';
 import { GENERAL_THREAD_PATH } from '../../utils/commentFormatting';
-import type { Round, RoundThread } from '../hooks/useRounds';
+import type { RoundThread } from '../hooks/useRounds';
 
 import { SendBar } from './SendBar';
 
@@ -35,7 +35,6 @@ const makeDraft = (thread: CommentThread): RoundThread => ({
 });
 
 const makeProps = (overrides: Partial<Props> = {}): Props => ({
-  rounds: overrides.rounds ?? [],
   drafts: overrides.drafts ?? [],
   onWholeComment: overrides.onWholeComment ?? vi.fn(async () => {}),
   onJump: overrides.onJump ?? vi.fn(),
@@ -44,34 +43,12 @@ const makeProps = (overrides: Partial<Props> = {}): Props => ({
 });
 
 describe('SendBar', () => {
-  it('says nothing has been sent and disables Send when there are no rounds or drafts', () => {
+  it('shows only its name and a disabled Send when nothing is written', () => {
     render(<SendBar {...makeProps()} />);
 
-    expect(screen.getByText('Nothing sent yet')).toBeInTheDocument();
-    expect(screen.getByText(/answers as Round 1/)).toBeInTheDocument();
+    expect(screen.getByText('Next round')).toBeInTheDocument();
+    expect(screen.queryByText(/then Send/)).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: /^Send/ })).toBeDisabled();
-  });
-
-  it('announces the next round number after a round with notes', () => {
-    const rounds: Round[] = [
-      {
-        n: 1,
-        sentAt: '2026-01-01T10:00:00Z',
-        notes: [{ body: 'x', at: '' }],
-      },
-    ];
-
-    render(<SendBar {...makeProps({ rounds })} />);
-
-    expect(screen.getByText(/Round 2/)).toBeInTheDocument();
-  });
-
-  it('says the agent answer opens as the latest round while waiting on notes', () => {
-    const rounds: Round[] = [{ n: 1, sentAt: '2026-01-01T10:00:00Z' }];
-
-    render(<SendBar {...makeProps({ rounds })} />);
-
-    expect(screen.getByText(/The agent's answer opens here as Round 1/)).toBeInTheDocument();
   });
 
   it('summarizes drafts and lets you jump to or remove one', () => {

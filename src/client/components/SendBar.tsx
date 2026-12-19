@@ -3,14 +3,12 @@ import { useEffect, useRef, useState } from 'react';
 
 import type { CommentThread } from '../../types/diff';
 import { GENERAL_THREAD_PATH } from '../../utils/commentFormatting';
-import type { Round, RoundThread } from '../hooks/useRounds';
+import type { RoundThread } from '../hooks/useRounds';
 import { draftSummary } from '../utils/askReview';
 
 import { CommentForm } from './CommentForm';
-import { timeOf } from './RoundParts';
 
 type Props = {
-  rounds: Round[];
   /** What you wrote since the last send. */
   drafts: RoundThread[];
   onWholeComment: (body: string) => Promise<void>;
@@ -29,9 +27,9 @@ const placeOf = ({ thread }: RoundThread) => {
 
 /**
  * The one place feedback goes out from, on every screen: what waits for the next send, a comment
- * on the whole change, and Send. With nothing written it says how to start, or what comes next.
+ * on the whole change, and Send.
  */
-export function SendBar({ rounds, drafts, onWholeComment, onJump, onRemove, onSend }: Props) {
+export function SendBar({ drafts, onWholeComment, onJump, onRemove, onSend }: Props) {
   const [panel, setPanel] = useState<'list' | 'whole' | null>(null);
   const [isSending, setIsSending] = useState(false);
   const bar = useRef<HTMLDivElement>(null);
@@ -70,11 +68,6 @@ export function SendBar({ rounds, drafts, onWholeComment, onJump, onRemove, onSe
     window.addEventListener('pointerdown', onDown);
     return () => window.removeEventListener('pointerdown', onDown);
   }, [open]);
-
-  const latest = rounds.at(-1);
-  // The agent has the latest send until it sums the round up.
-  const waiting = latest !== undefined && (latest.notes?.length ?? 0) === 0;
-  const nextRound = (latest?.n ?? 0) + 1;
 
   return (
     <div
@@ -175,20 +168,7 @@ export function SendBar({ rounds, drafts, onWholeComment, onJump, onRemove, onSe
               />
             </button>
           ) : (
-            <p className="px-2 text-github-text-secondary">
-              <span className="font-semibold text-github-text-primary">
-                {latest === undefined
-                  ? 'Nothing sent yet'
-                  : waiting
-                    ? `Sent ${timeOf(latest.sentAt)}`
-                    : 'Next round'}
-              </span>{' '}
-              {latest === undefined
-                ? '· Comment on any line or the whole change, then Send. The agent answers as Round 1.'
-                : waiting
-                  ? `· The agent's answer opens here as Round ${latest.n}.`
-                  : `· Follow up on an ask or comment on any line, then Send. The agent answers as Round ${nextRound}.`}
-            </p>
+            <p className="px-2 font-semibold text-github-text-primary">Next round</p>
           )}
         </div>
         <button

@@ -8,9 +8,9 @@ const SEEN_KEY = 'difit.roundsSeen';
 const timeOf = (iso: string) =>
   new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
-/** A round is ready once the agent has summed it up, or once the next send closed it. */
-export const isReady = (round: Round, rounds: Round[]) =>
-  (round.notes?.length ?? 0) > 0 || rounds.some((other) => other.n > round.n);
+/** A round is ready once the agent is back waiting for the next send, or once that send closed it. */
+const isReady = (round: Round, rounds: Round[]) =>
+  round.doneAt !== undefined || rounds.some((other) => other.n > round.n);
 
 /** The rounds this browser has opened, so a round that arrived since shows as new to you. */
 function useSeenRounds(reviewKey: string) {
@@ -88,12 +88,10 @@ export function useArrival(rounds: Round[], step: number | null) {
  */
 export function ArrivalCard({
   round,
-  comments,
   onOpen,
   onDismiss,
 }: {
   round: Round;
-  comments: number;
   onOpen: () => void;
   onDismiss: () => void;
 }) {
@@ -120,10 +118,6 @@ export function ArrivalCard({
         <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-[#a371f7]" />
         <div className="flex-1">
           <p className="font-semibold text-github-text-primary">Round {round.n} is ready</p>
-          <p className="text-xs text-github-text-secondary">
-            The agent finished the {comments} comment{comments === 1 ? '' : 's'} you sent at{' '}
-            {timeOf(round.sentAt)}.
-          </p>
         </div>
         <button
           type="button"
@@ -235,7 +229,7 @@ export function RoundSteps({
         <span className="flex shrink-0 items-center">
           <span className="mx-1 h-px w-4 bg-github-border" aria-hidden />
           <span className="rounded-full border border-dashed border-github-border px-3 py-1 text-sm text-github-text-muted">
-            Round 1 <span className="text-xs">· after your first send</span>
+            Round 1
           </span>
         </span>
       )}

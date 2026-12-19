@@ -248,6 +248,31 @@ describe('comment subcommand integration', () => {
       ]);
     });
 
+    it('says which send it has dealt with when it waits again with --after', async () => {
+      mockFetch
+        .mockResolvedValueOnce(jsonResponse({ count: 2 }))
+        .mockResolvedValueOnce(jsonResponse({ count: 2, working: false }))
+        .mockRejectedValueOnce(new TypeError('fetch failed'));
+
+      await createCommentCommand().parseAsync([
+        'node',
+        'difit',
+        'wait',
+        '--port',
+        '4966',
+        '--after',
+        '2',
+        '--interval',
+        '0',
+      ]);
+
+      expect(mockFetch).toHaveBeenCalledWith('http://localhost:4966/api/review-submissions/idle', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ after: 2 }),
+      });
+    });
+
     it('names the agent on each poll when --agent is given', async () => {
       mockFetch
         .mockResolvedValueOnce(jsonResponse({ count: 0 }))

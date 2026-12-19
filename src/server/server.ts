@@ -310,9 +310,12 @@ export async function startServer(
     res.json(reviewSubmissionsState());
   });
 
-  app.post('/api/review-submissions/idle', (_req, res) => {
+  app.post('/api/review-submissions/idle', (req, res) => {
     agentIdle = true;
     workingSince = null;
+    // An agent that waits for the send after n has dealt with round n.
+    const after = (req.body as { after?: unknown } | undefined)?.after;
+    if (typeof after === 'number') finishRound(after);
     res.json(reviewSubmissionsState());
   });
 
@@ -464,6 +467,20 @@ export async function startServer(
       type: 'commentsChanged',
       version: session.version,
       timestamp: sentAt,
+    });
+  }
+
+  /** Marks a round as done by the agent, so the page can open it without being told more. */
+  function finishRound(n: number) {
+    const session = getOrCreateCommentSession(currentCommentSelection);
+    const round = session.rounds.find((candidate) => candidate.n === n);
+    if (!round || round.doneAt) return;
+    round.doneAt = new Date().toISOString();
+    saveCommentSession(currentCommentSelection, session);
+    fileWatcher.broadcast({
+      type: 'commentsChanged',
+      version: session.version,
+      timestamp: round.doneAt,
     });
   }
 
@@ -1039,30 +1056,6 @@ export async function startServer(
       getCommentSelectionFromQuery(req.query as Record<string, unknown>),
     );
     res.json({ rounds: session.rounds });
-  });
-
-  // The agent's own account of a round, kept apart from what difit worked out.
-  app.post('/api/rounds/note', (req, res) => {
-    const selection = getCommentSelectionFromQuery(req.query as Record<string, unknown>);
-    const session = getOrCreateCommentSession(selection);
-    const body = (req.body as { body?: unknown } | undefined)?.body;
-    const round = session.rounds.at(-1);
-    if (typeof body !== 'string' || body.trim() === '') {
-      res.status(400).json({ error: 'A note needs a body' });
-      return;
-    }
-    if (!round) {
-      res.status(409).json({ error: 'Nothing has been sent yet, so there is no round to note' });
-      return;
-    }
-    round.notes = [...(round.notes ?? []), { body: body.trim(), at: new Date().toISOString() }];
-    saveCommentSession(selection, session);
-    fileWatcher.broadcast({
-      type: 'commentsChanged',
-      version: session.version,
-      timestamp: new Date().toISOString(),
-    });
-    res.json({ success: true, round: round.n });
   });
 
   // For each comment, where its lines are now and what changed near them, round by round. Worked

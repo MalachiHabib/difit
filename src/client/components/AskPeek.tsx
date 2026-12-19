@@ -19,8 +19,6 @@ type Props = {
   file: string;
   /** The words pinned above the code: the ask, or what the code is. */
   title: ReactNode;
-  /** Which code this is, like "as Round 2 closed" or "now". */
-  when: string;
   /** The saved copy of the code to show: a snapshot, or 'working' for now. */
   at: string;
   /** Where the round's own diff comes from, to mark what it changed. */
@@ -116,12 +114,10 @@ export function AskPeek(props: Props) {
     }
   }, [loaded]);
 
-  const changed = rows.filter((row) => row.type !== 'normal').length;
-
   return (
     <div
       role="dialog"
-      aria-label={`${file} ${props.when}`}
+      aria-label={file}
       className="absolute inset-0 z-20 flex flex-col bg-github-bg-primary"
     >
       <header className="shrink-0 border-b border-github-border bg-github-bg-secondary py-3 shadow-sm">
@@ -129,13 +125,6 @@ export function AskPeek(props: Props) {
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-x-2 text-xs text-github-text-muted">
               <span className="font-mono text-github-text-secondary">{file}</span>
-              <span>· {props.when}</span>
-              {changed > 0 && (
-                <span>
-                  · <span className="text-github-accent">changed lines</span> and{' '}
-                  <span className="text-github-danger">removed lines</span> are this round's
-                </span>
-              )}
             </div>
             <div className="mt-1 line-clamp-3 text-[15px] text-github-text-primary">
               {props.title}
@@ -221,7 +210,7 @@ export function AskPeek(props: Props) {
                         className="border-y border-github-warning/30 bg-github-warning/5 py-2 pl-[5.25rem] pr-4 font-sans text-sm"
                       >
                         <span className="text-[10px] font-semibold uppercase tracking-wide text-github-warning">
-                          Your comment · goes with the next send
+                          Your comment
                         </span>
                         <div className="text-github-text-primary">
                           <CommentBodyRenderer body={draft.body} />
@@ -232,7 +221,7 @@ export function AskPeek(props: Props) {
                       <div className="border-y border-github-border bg-github-bg-secondary py-2 pl-[5.25rem] pr-4 font-sans">
                         <CommentForm
                           embedded
-                          title={`Line ${n} · goes with the next send`}
+                          title={`Line ${n}`}
                           submitLabel="Add comment"
                           placeholder="What should change here?"
                           onSubmit={async (text) => {
@@ -247,12 +236,6 @@ export function AskPeek(props: Props) {
                 );
               })}
             </div>
-          )}
-          {data && props.at !== 'working' && (
-            <p className="mt-3 text-xs text-github-text-muted">
-              This is the code as it was then. A comment lands on the same line in the latest code;
-              lines that are gone since take none.
-            </p>
           )}
         </div>
       </div>

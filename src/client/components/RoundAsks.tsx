@@ -23,7 +23,6 @@ import {
   splitRounds,
   type AlsoChangedFile,
   type Round,
-  type RoundChanges,
   type RoundContent,
   type ThreadHistory,
 } from '../hooks/useRounds';
@@ -44,7 +43,7 @@ import { AskCode } from './AskCode';
 import { AskPeek } from './AskPeek';
 import { CommentBodyRenderer } from './CommentBodyRenderer';
 import { CommentForm } from './CommentForm';
-import { ChangeTotals, Fact, plural, timeOf, useRoundChanges, viewIdsOf } from './RoundParts';
+import { plural, viewIdsOf } from './RoundParts';
 import type { AppearanceSettings } from './SettingsModal';
 
 const InlineDiagram = lazy(() => import('../widgets/InlineDiagram'));
@@ -72,9 +71,6 @@ const isTyping = (target: EventTarget | null) =>
 
 const lastLine = (line: CommentThread['line']) => (Array.isArray(line) ? line[1] : line);
 
-const hunkCount = (file: AlsoChangedFile) =>
-  file.patch ? (file.patch.match(/^@@/gm) ?? []).length : file.chunks.length;
-
 const firstLine = (messages: DiffCommentMessage[]) =>
   (messages[0]?.body ?? '').replace(/[`*_>#]/g, '').split('\n')[0] ?? '';
 
@@ -83,8 +79,6 @@ type Props = {
   threads: CommentThread[];
   rounds: Round[];
   histories: Record<string, ThreadHistory>;
-  latestChanges: RoundChanges | null;
-  changesBetween: (from: number, to?: number) => Promise<RoundChanges | null>;
   /** The diagrams as they are now. */
   diagramSource: string | undefined;
   alsoChanged: AlsoChangedFile[] | null;
@@ -112,7 +106,6 @@ export function RoundAsks(props: Props) {
   const split = useMemo(() => splitRounds(threads, rounds), [threads, rounds]);
   const content = split.contents.find((c) => c.round.n === n);
   const asks = useMemo(() => (content ? asksOf(content, histories) : []), [content, histories]);
-  const changes = useRoundChanges(content, props.changesBetween, props.latestChanges);
   const { markOf, setMark } = useAskMarks(reviewKey);
 
   // What you did after this round, worked out from your own messages: sent in a later round, or
@@ -246,7 +239,6 @@ export function RoundAsks(props: Props) {
   if (!content) return null;
 
   const settledCount = ids.filter(isSettled).length;
-  const done = settledCount === asks.length;
   const isLatest = !content.next;
   const peekAsk = peek?.kind === 'ask' ? currentAsk : undefined;
   const peekFile = peek?.kind === 'also' ? peek.file : peekAsk?.part.thread.file;
@@ -260,17 +252,12 @@ export function RoundAsks(props: Props) {
         className="flex w-[248px] shrink-0 flex-col border-r border-github-border bg-github-bg-secondary"
       >
         <div className="min-h-0 flex-1 overflow-y-auto">
-          <RailSummary content={content} />
           <div className="px-3 pb-1 pt-3">
-            <div className="flex items-baseline justify-between">
-              <span className="text-[11px] font-semibold uppercase tracking-wide text-github-text-muted">
-                You asked
-              </span>
-              <Fact>
-                {settledCount} of {asks.length} settled
-              </Fact>
-            </div>
-            <div className="mt-1.5 flex gap-0.5" aria-hidden>
+            <div
+              role="img"
+              aria-label={`${settledCount} of ${asks.length} settled`}
+              className="flex gap-0.5"
+            >
               {asks.map((ask) => (
                 <span
                   key={ask.part.thread.id}
@@ -302,10 +289,6 @@ export function RoundAsks(props: Props) {
                   onClick={() => go('also')}
                   icon={<Sparkles size={13} className="text-github-warning" />}
                   label="Also changed"
-                  detail={`${plural(
-                    also.reduce((sum, f) => sum + hunkCount(f), 0),
-                    'change',
-                  )} no ask explains`}
                 />
               )}
               {diagrams.views.length > 0 && (
@@ -314,7 +297,6 @@ export function RoundAsks(props: Props) {
                   onClick={() => go('diagrams')}
                   icon={<Shapes size={13} className={PURPLE} />}
                   label="Diagrams"
-                  detail={diagrams.views.map((v) => `${v.id} ${v.how}`).join(' · ')}
                 />
               )}
             </div>
@@ -325,19 +307,7 @@ export function RoundAsks(props: Props) {
               onClick={() => go('done')}
               icon={<Check size={13} className="text-github-text-muted" />}
               label="Wrap up"
-              detail={done ? 'every ask settled' : `${asks.length - settledCount} still open`}
             />
-          </div>
-          <div className="space-y-0.5 px-4 pb-3 pt-1">
-            <p>
-              <Fact>
-                Sent {timeOf(content.round.sentAt)}
-                {content.next ? ` · closed ${timeOf(content.next.sentAt)}` : ' · latest'}
-              </Fact>
-            </p>
-            <p>
-              <ChangeTotals changes={changes} />
-            </p>
           </div>
         </div>
         <KeyHints />
@@ -349,13 +319,7 @@ export function RoundAsks(props: Props) {
             <AskPane
               key={`${n}:${currentAsk.part.thread.id}`}
               ask={currentAsk}
-              alsoHere={also
-                .filter((f) => f.path === currentAsk.part.thread.file)
-                .reduce((sum, f) => sum + hunkCount(f), 0)}
-              onShowAlso={() => go('also')}
               onPeek={() => setPeek({ kind: 'ask' })}
-              index={asks.indexOf(currentAsk)}
-              total={asks.length}
               content={content}
               history={histories[currentAsk.part.thread.id]}
               diagramSource={after}
@@ -392,7 +356,6 @@ export function RoundAsks(props: Props) {
               content={content}
               asks={asks}
               isSettled={isSettled}
-              followUps={split.drafts.length}
               onGo={go}
               nextRound={rounds.find((r) => r.n === n + 1)}
               isNextLatest={rounds.at(-1)?.n === n + 1}
@@ -408,10 +371,9 @@ export function RoundAsks(props: Props) {
               peekAsk ? (
                 <CommentBodyRenderer body={peekAsk.part.sent.map((m) => m.body).join('\n\n')} />
               ) : (
-                'Changed, though none of your asks explains it'
+                'Also changed'
               )
             }
-            when={content.next ? `as Round ${n} closed` : 'as it is now'}
             at={content.next?.snapshot ?? 'working'}
             roundDiffUrl={props.roundDiffUrl(n)}
             mark={peekPlace?.range}
@@ -429,41 +391,6 @@ export function RoundAsks(props: Props) {
           />
         )}
       </div>
-    </div>
-  );
-}
-
-/** The agent's summary in two lines, opening to the whole of it. */
-function RailSummary({ content }: { content: RoundContent }) {
-  const [open, setOpen] = useState(false);
-  const notes = content.round.notes ?? [];
-  return (
-    <div className="border-b border-github-border px-4 py-3">
-      <div className="flex items-baseline justify-between">
-        <span className={`text-[10px] font-semibold uppercase tracking-wide ${PURPLE}`}>
-          Agent says
-        </span>
-        {notes.length > 0 && (
-          <button
-            type="button"
-            onClick={() => setOpen((value) => !value)}
-            className="text-[11px] text-github-text-muted hover:text-github-text-primary"
-          >
-            {open ? 'less' : 'more'}
-          </button>
-        )}
-      </div>
-      {notes.length === 0 ? (
-        <Fact>{content.next ? 'No summary for this round.' : 'No summary yet.'}</Fact>
-      ) : (
-        <div
-          className={`border-l-2 border-[#a371f7] pl-2 text-[13px] leading-5 text-github-text-primary ${open ? '' : 'line-clamp-2'}`}
-        >
-          {notes.map((note) => (
-            <CommentBodyRenderer key={note.at} body={note.body} />
-          ))}
-        </div>
-      )}
     </div>
   );
 }
@@ -527,8 +454,7 @@ function RailAsk({
           </span>
           {!settled && (
             <span className="mt-0.5 block truncate font-mono text-[10.5px] text-github-text-muted">
-              {place.gone ? place.text.split(' · ')[0] : place.text}
-              <span className={`ml-1.5 ${tone}`}>· {short}</span>
+              {place.text.split(' · ')[0]}
             </span>
           )}
         </span>
@@ -542,13 +468,11 @@ function RailItem({
   onClick,
   icon,
   label,
-  detail,
 }: {
   isCurrent: boolean;
   onClick: () => void;
   icon: ReactNode;
   label: string;
-  detail: string;
 }) {
   return (
     <button
@@ -564,7 +488,6 @@ function RailItem({
       <span className="mt-0.5 shrink-0">{icon}</span>
       <span className="min-w-0 flex-1">
         <span className="block text-[13px] text-github-text-primary">{label}</span>
-        <span className="block truncate text-[11px] text-github-text-muted">{detail}</span>
       </span>
     </button>
   );
@@ -596,54 +519,6 @@ function KeyHints() {
       <span>
         <Kbd>[</Kbd> <Kbd>]</Kbd> rounds
       </span>
-    </div>
-  );
-}
-
-/** The outcome in one big line, from the code. */
-function OutcomeLine({ ask, file }: { ask: Ask; file: string }) {
-  const { icon: Icon, tone } = OUTCOMES[ask.outcome];
-  const text: Record<AskOutcome, ReactNode> = {
-    changed: (
-      <>
-        Changed{' '}
-        <span className="font-mono text-base">
-          <span className="text-github-accent">+{ask.added}</span>{' '}
-          <span className="text-github-danger">−{ask.removed}</span>
-        </span>{' '}
-        <span className="text-github-text-secondary">near your lines in {file}</span>
-      </>
-    ),
-    unchanged: (
-      <>
-        Nothing changed{' '}
-        <span className="text-github-text-secondary">in the code near your lines</span>
-      </>
-    ),
-    removed: (
-      <>
-        Lines removed <span className="text-github-text-secondary">· nothing replaces them</span>
-      </>
-    ),
-    silent: (
-      <>
-        No reply <span className="text-github-text-secondary">and nothing changed near it</span>
-      </>
-    ),
-    answered: (
-      <>
-        Answered in words <span className="text-github-text-secondary">· no code to check</span>
-      </>
-    ),
-  };
-  return (
-    <div className="flex items-center gap-3" title="Worked out by difit from the code">
-      <span
-        className={`flex h-8 w-8 items-center justify-center rounded-full bg-github-bg-tertiary ${tone}`}
-      >
-        <Icon size={16} />
-      </span>
-      <p className="text-lg font-semibold text-github-text-primary">{text[ask.outcome]}</p>
     </div>
   );
 }
@@ -709,11 +584,7 @@ function useAskChunks(ask: Ask, content: RoundContent, history: ThreadHistory | 
 
 function AskPane({
   ask,
-  alsoHere,
-  onShowAlso,
   onPeek,
-  index,
-  total,
   content,
   history,
   diagramSource,
@@ -729,12 +600,7 @@ function AskPane({
   onUndo,
 }: {
   ask: Ask;
-  /** Changes in the same file this round that no ask explains. */
-  alsoHere: number;
-  onShowAlso: () => void;
   onPeek: () => void;
-  index: number;
-  total: number;
   content: RoundContent;
   history: ThreadHistory | undefined;
   diagramSource: string;
@@ -750,7 +616,6 @@ function AskPane({
   onUndo: () => void;
 }) {
   const { part } = ask;
-  const n = content.round.n;
   const file = part.thread.file;
   const { chunks, place } = useAskChunks(ask, content, history);
   // The comment that started the thread, when it was sent in an earlier round.
@@ -761,14 +626,10 @@ function AskPane({
     ...lensViewsFor(diagramSource, file, place.range),
     ...part.replies.flatMap((reply) => viewsNamed(reply.body, known)),
   ].filter((id, i, all) => all.indexOf(id) === i);
-  const label = isCurrentSource ? undefined : `as Round ${n} closed`;
 
   return (
     <article className="mx-auto max-w-[1180px] space-y-6 px-8 pb-28 pt-6">
       <header className="flex flex-wrap items-center gap-x-3 gap-y-1">
-        <span className="text-xs font-semibold text-github-text-muted">
-          Ask {index + 1} of {total}
-        </span>
         <span
           className={`rounded-full px-2 py-0.5 font-mono text-[11px] ${
             place.gone
@@ -777,34 +638,14 @@ function AskPane({
           }`}
           title={place.gone ? 'These lines are gone; this is where they were' : undefined}
         >
-          {place.text}
+          {place.text.split(' · ')[0]}
         </span>
       </header>
 
       <div className="space-y-3">
         {startedEarlier && <Said who="You, earlier" messages={[earlier]} muted />}
-        <Said who="You asked" messages={part.sent} />
-        {part.replies.length > 0 ? (
-          <Said who="Agent replied" messages={part.replies} />
-        ) : (
-          <Fact>The agent did not reply to this in Round {n}.</Fact>
-        )}
-      </div>
-
-      <div className="border-t border-github-border pt-5">
-        <OutcomeLine ask={ask} file={file.split('/').at(-1) ?? file} />
-        {alsoHere > 0 && ask.outcome !== 'changed' && (
-          <button
-            type="button"
-            onClick={onShowAlso}
-            className="ml-11 mt-1 flex items-center gap-1.5 text-left text-xs text-github-warning hover:underline"
-          >
-            <Sparkles size={12} />
-            Round {n} did change {file.split('/').at(-1)} elsewhere: {plural(alsoHere, 'change')} no
-            ask explains
-            <ArrowRight size={12} />
-          </button>
-        )}
+        <Said who="You" messages={part.sent} />
+        {part.replies.length > 0 && <Said who="Agent" messages={part.replies} />}
       </div>
 
       {chunks && chunks.length > 0 && (
@@ -818,28 +659,14 @@ function AskPane({
           />
         </Peekable>
       )}
-      {ask.outcome === 'unchanged' && chunks && (
-        <Fact>
-          {content.next
-            ? `Your lines as they stood when Round ${n} closed.`
-            : 'Your lines as they are now.'}
-        </Fact>
-      )}
-
       {views.length > 0 && diagramSource && (
         <section className="space-y-2">
-          <Fact>
-            {lensViewsFor(diagramSource, file, place.range).length > 0
-              ? 'A diagram explains these lines'
-              : 'The reply names a diagram'}
-          </Fact>
           <Suspense fallback={null}>
             {views.slice(0, 2).map((viewId) => (
               <InlineDiagram
                 key={viewId}
                 source={diagramSource}
                 viewId={viewId}
-                label={label}
                 isCurrent={isCurrentSource}
               />
             ))}
@@ -886,7 +713,7 @@ function Verdict({
       <div className="rounded-lg border border-github-warning/50 bg-github-bg-secondary p-3">
         <CommentForm
           embedded
-          title="Follow up · goes with your next send"
+          title="Follow up"
           submitLabel="Add follow-up"
           placeholder="What should change?"
           onSubmit={onReply}
@@ -903,7 +730,7 @@ function Verdict({
           <p className="text-sm font-semibold text-github-text-primary">
             {followUp.kind === 'sent'
               ? `You followed up in Round ${followUp.round}`
-              : 'Your follow-up · goes with the next send'}
+              : 'Your follow-up'}
           </p>
           <div className="text-sm text-github-text-secondary">
             <CommentBodyRenderer body={followUp.body} />
@@ -917,7 +744,7 @@ function Verdict({
       <div className="flex items-center gap-3 rounded-lg border border-github-accent/40 bg-github-accent/5 px-4 py-3">
         <Check size={16} className="text-github-accent" />
         <p className="flex-1 text-sm font-semibold text-github-text-primary">
-          {mark === 'ok' ? 'You marked this as looking right' : 'You meant to follow up'}
+          {mark === 'ok' ? 'Looks right' : 'Follow up'}
         </p>
         <button
           type="button"
@@ -970,7 +797,7 @@ function Peekable({
           onClick={onPeek}
           className="flex shrink-0 items-center gap-1.5 text-xs text-github-text-secondary hover:text-github-text-primary"
         >
-          <Maximize2 size={12} /> See the whole file {hint}
+          <Maximize2 size={12} /> Whole file {hint}
         </button>
       </div>
       <div
@@ -1002,7 +829,6 @@ function AlsoPane({
         <h2 className="flex items-center gap-2 text-lg font-semibold text-github-text-primary">
           <Sparkles size={16} className="text-github-warning" /> Also changed in Round {n}
         </h2>
-        <Fact>Changes none of your asks explains. Worth a look: nobody asked for them.</Fact>
       </header>
       {files.map((file) => (
         <Peekable key={file.path} label={file.path} onPeek={() => onPeek(file.path)}>
@@ -1034,21 +860,10 @@ function DiagramsPane({
         <h2 className="flex items-center gap-2 text-lg font-semibold text-github-text-primary">
           <Shapes size={16} className={PURPLE} /> Diagrams in Round {n}
         </h2>
-        <Fact>Views the round added or changed{isCurrent ? '' : `, as Round ${n} closed`}.</Fact>
       </header>
       <Suspense fallback={null}>
         {views.map((view) => (
-          <div key={view.id} className="space-y-1">
-            <Fact>
-              {view.id} · {view.how}
-            </Fact>
-            <InlineDiagram
-              source={source}
-              viewId={view.id}
-              label={isCurrent ? undefined : `as Round ${n} closed`}
-              isCurrent={isCurrent}
-            />
-          </div>
+          <InlineDiagram key={view.id} source={source} viewId={view.id} isCurrent={isCurrent} />
         ))}
       </Suspense>
     </article>
@@ -1060,7 +875,6 @@ function DonePane({
   content,
   asks,
   isSettled,
-  followUps,
   isNextLatest,
   onGo,
   nextRound,
@@ -1069,16 +883,14 @@ function DonePane({
   content: RoundContent;
   asks: Ask[];
   isSettled: (id: string) => boolean;
-  /** Comments waiting for the next send. */
-  followUps: number;
   isNextLatest: boolean;
   onGo: (item: Item) => void;
   nextRound: Round | undefined;
   onStep: (n: number | null) => void;
 }) {
   const n = content.round.n;
-  // The send that closed this round is still with the agent: say so once, with no status.
-  const waiting = isNextLatest && (nextRound?.notes?.length ?? 0) === 0;
+  // The send that closed this round is still with the agent, so there's nothing to go on to.
+  const waiting = isNextLatest && nextRound !== undefined && !nextRound.doneAt;
   const open = asks.filter((ask) => !isSettled(ask.part.thread.id));
   const done = open.length === 0;
   return (
@@ -1097,17 +909,6 @@ function DonePane({
           <h2 className="text-2xl font-semibold text-github-text-primary">
             {done ? `Round ${n} reviewed` : `${plural(open.length, 'ask')} still open`}
           </h2>
-          <p className="mt-1 text-sm text-github-text-secondary">
-            {followUps > 0
-              ? `${plural(followUps, 'comment')} ready. Send ${followUps === 1 ? 'it' : 'them'} from the bar below.`
-              : waiting && nextRound
-                ? `Sent at ${timeOf(nextRound.sentAt)}. Round ${nextRound.n} opens here when the agent is done.`
-                : content.next
-                  ? `Closed by your send at ${timeOf(content.next.sentAt)}.`
-                  : done
-                    ? 'Nothing to follow up.'
-                    : `Settle them to finish Round ${n}.`}
-          </p>
         </div>
 
         {!done && (

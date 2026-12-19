@@ -929,6 +929,26 @@ describe('Server Integration Tests', () => {
       expect(await read()).toBe(false);
     });
 
+    it('marks a round done when the agent waits for the send after it', async () => {
+      const url = `http://localhost:${port}/api/review-submissions`;
+      const sent = (await (await fetch(url, { method: 'POST' })).json()) as { count: number };
+      const doneAt = async () => {
+        const response = await fetch(`http://localhost:${port}/api/rounds`);
+        const { rounds } = (await response.json()) as { rounds: { n: number; doneAt?: string }[] };
+        return rounds.find((round) => round.n === sent.count)?.doneAt;
+      };
+
+      await fetch(`${url}/idle`, { method: 'POST' });
+      expect(await doneAt()).toBeUndefined();
+
+      await fetch(`${url}/idle`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ after: sent.count }),
+      });
+      expect(await doneAt()).toEqual(expect.any(String));
+    });
+
     it('reports when the agent started working and whether an agent is listening', async () => {
       const url = `http://localhost:${port}/api/review-submissions`;
       type State = { workingSince: string | null; agentListening: boolean };

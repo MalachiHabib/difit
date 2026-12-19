@@ -28,28 +28,15 @@ import { createDiffSelection, getDiffSelectionKey } from '../utils/diffSelection
 
 import { ThreadFooterContext } from './components/CommentThreadCard';
 import { ChangedLines } from './components/Rounds';
-import {
-  ArrivalCard,
-  isReady,
-  RoundSteps,
-  useArrival,
-  useRoundStep,
-} from './components/RoundSteps';
+import { ArrivalCard, RoundSteps, useArrival, useRoundStep } from './components/RoundSteps';
 import { RoundAsks } from './components/RoundAsks';
 import { ThreadChangesFooter, viewIdsOf } from './components/RoundParts';
 import { DiagramViewsContext } from './components/CommentBodyRenderer';
-import {
-  splitRounds,
-  useAlsoChanged,
-  useRounds,
-  useThreadHistories,
-  type Round,
-} from './hooks/useRounds';
+import { splitRounds, useAlsoChanged, useRounds, useThreadHistories } from './hooks/useRounds';
 import { DiffViewer } from './components/DiffViewer';
 import { FileList } from './components/FileList';
 import { HelpModal } from './components/HelpModal';
 import { NoiseFilterButton } from './components/NoiseFilterButton';
-import { ReloadButton } from './components/ReloadButton';
 import { ReviewBanner } from './components/ReviewBanner';
 import { askPlace } from './utils/askReview';
 import { SendBar } from './components/SendBar';
@@ -238,7 +225,7 @@ function App() {
     [commentSessionQueryString],
   );
   // Each send is a round; what the agent changed after the latest one is marked in the diff.
-  const { rounds, latestChanges, changesBetween } = useRounds(
+  const { rounds, latestChanges } = useRounds(
     getCommentApiUrl,
     submissions?.count,
     diffDataVersion,
@@ -662,11 +649,24 @@ function App() {
   }, [commentsContextKey, fetchServerThreads, replaceThreads]);
 
   // File watch for reload functionality - initialize with callback
-  const { shouldReload, reload, watchState } = useFileWatch(
+  const { shouldReload, reload } = useFileWatch(
     handleWatchReload,
     handleCommentsChanged,
     noise.reload,
   );
+
+  // The page always shows the branch as it is now. Only a comment being written holds it back.
+  const reloadRef = useRef(reload);
+  reloadRef.current = reload;
+  useEffect(() => {
+    if (!shouldReload) return;
+    const tryReload = () => {
+      if (!document.querySelector('form[data-empty="false"]')) reloadRef.current();
+    };
+    const timer = setInterval(tryReload, 1000);
+    tryReload();
+    return () => clearInterval(timer);
+  }, [shouldReload]);
 
   // Track which file the mouse is over so `v` works without a cursor
   const hoveredFileIndexRef = useRef<number | null>(null);
@@ -1154,12 +1154,6 @@ function App() {
     window.setTimeout(() => handleSelectConversation(thread), 50);
   };
 
-  // Moving between steps picks up code that changed meanwhile, so a step never opens out of date.
-  const goToStep = (n: number | null) => {
-    setViewRound(n);
-    if (shouldReload) reload();
-  };
-
   const handleOpenInEditor = useCallback(
     async (filePath: string, lineNumber: number) => {
       try {
@@ -1287,18 +1281,10 @@ function App() {
               <RoundSteps
                 rounds={rounds}
                 step={viewRound}
-                onStep={goToStep}
+                onStep={setViewRound}
                 reviewKey={commentsContextKey ?? 'review'}
               />
               <div className="ml-auto flex shrink-0 items-center gap-1.5">
-                {/* Only shown when there's something to load. */}
-                <ReloadButton
-                  shouldReload={shouldReload}
-                  isReloading={watchState.isReloading}
-                  onReload={reload}
-                  changeType={watchState.lastChangeType}
-                  compact={isMobile}
-                />
                 {planWidgets.length > 0 && (
                   <button
                     type="button"
@@ -1337,12 +1323,10 @@ function App() {
               (() => {
                 const round = rounds.find((r) => r.n === arrival.arrived);
                 if (!round) return null;
-                const content = split.contents.find((c) => c.round.n === round.n);
                 return (
                   <ArrivalCard
                     round={round}
-                    comments={(content?.threads.length ?? 0) + (content?.general.length ?? 0)}
-                    onOpen={() => goToStep(round.n)}
+                    onOpen={() => setViewRound(round.n)}
                     onDismiss={arrival.dismiss}
                   />
                 );
@@ -1426,8 +1410,6 @@ function App() {
                     threads={normalizedThreads}
                     rounds={rounds}
                     histories={threadHistories}
-                    latestChanges={latestChanges}
-                    changesBetween={changesBetween}
                     diagramSource={lensWidget?.source}
                     alsoChanged={alsoChanged}
                     syntaxTheme={settings.syntaxTheme}
@@ -1439,7 +1421,7 @@ function App() {
                     }
                     focus={askFocus}
                     onFocused={clearAskFocus}
-                    onStep={goToStep}
+                    onStep={setViewRound}
                   />
                 )}
                 {viewRound === null && (
@@ -1448,11 +1430,6 @@ function App() {
                     onChange={setMainView}
                     overviewCount={reviewWidgets.length}
                     fileCount={diffData.files.length}
-                    caption={
-                      shouldReload
-                        ? 'The code has changed since this loaded'
-                        : wholeChangeCaption(diffData, rounds)
-                    }
                   >
                     {/* Hidden code is never hidden quietly: the control shows while anything is. */}
                     {(noise.hideImports || noise.hiddenPaths.length > 0) && (
@@ -1583,7 +1560,6 @@ function App() {
             </div>
 
             <SendBar
-              rounds={rounds}
               drafts={split.drafts}
               onWholeComment={(body) =>
                 handleAddComment(GENERAL_THREAD_PATH, 1, body, undefined, 'new')
@@ -1623,31 +1599,18 @@ function App() {
 
 export default App;
 
-/** Says which code the whole change shows, and how far it goes. */
-function wholeChangeCaption(diff: DiffResponse, rounds: Round[]) {
-  // A review of commits stays on those commits; only the working tree moves with the rounds.
-  if (!['.', 'working', 'staged'].includes(diff.targetCommitish ?? '.')) return diff.commit;
-  // A round still with the agent isn't in the code yet.
-  const latest = rounds.filter((round) => isReady(round, rounds)).at(-1);
-  return latest
-    ? `Everything so far, as the code is now · includes Round ${latest.n}`
-    : 'Everything, as the code is now';
-}
-
 /** Names what's below: the changed files, or the review's diagrams when it has some. */
 function MainTabs({
   view,
   onChange,
   overviewCount,
   fileCount,
-  caption,
   children,
 }: {
   view: 'overview' | 'files';
   onChange: (view: 'overview' | 'files') => void;
   overviewCount: number;
   fileCount: number;
-  caption: string;
   children?: ReactNode;
 }) {
   const tab = (id: 'overview' | 'files', label: string, count: number, Icon: typeof Shapes) => (
@@ -1675,8 +1638,7 @@ function MainTabs({
         {tab('files', 'Files changed', fileCount, FileCode)}
         {overviewCount > 0 && tab('overview', 'Diagrams', overviewCount, Shapes)}
       </div>
-      <span className="ml-auto truncate text-xs text-github-text-muted">{caption}</span>
-      {children}
+      <div className="ml-auto">{children}</div>
     </div>
   );
 }
