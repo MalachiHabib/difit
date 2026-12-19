@@ -281,7 +281,7 @@ export function CommentThreadCard({
               color: 'var(--color-yellow-path-text)',
             }}
           >
-            {location ?? threadLocation(thread)}
+            {location ?? thread.wasAt ?? threadLocation(thread)}
           </span>
           {thread.isNew && (
             <span

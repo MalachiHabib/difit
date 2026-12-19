@@ -235,6 +235,8 @@ export interface CommentThread {
   newMessageIds?: string[];
   /** True when the reviewer's last message hasn't been sent to the agent yet. */
   isUnsent?: boolean;
+  /** Where the comment was, when a round has removed its lines. */
+  wasAt?: string;
   messages: DiffCommentMessage[];
   category?: CommentCategory;
   tags?: string[];

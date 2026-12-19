@@ -51,6 +51,7 @@ import { HelpModal } from './components/HelpModal';
 import { NoiseFilterButton } from './components/NoiseFilterButton';
 import { ReloadButton } from './components/ReloadButton';
 import { ReviewBanner } from './components/ReviewBanner';
+import { askPlace } from './utils/askReview';
 import { SendBar } from './components/SendBar';
 import { SettingsModal } from './components/SettingsModal';
 import { WordHighlightProvider } from './contexts/WordHighlightContext';
@@ -583,6 +584,11 @@ function App() {
           isNew: newMessageIds.length > 0,
           newMessageIds,
           isUnsent: isUnsent(thread.messages.at(-1), submissions?.lastSubmittedAt),
+          // Removed lines say where they were, never a line number that's now other code.
+          wasAt:
+            pinned?.removedIn === undefined
+              ? undefined
+              : askPlace(thread.filePath, pinned, pinned.removedIn).text,
           messages: thread.messages,
           category: thread.category,
           tags: thread.tags,
