@@ -18,7 +18,9 @@ difit is a toolbox. It doesn't decide how the user works; the user does, once pe
   `comment add`, `ack`, `get` and `remove` answer, mark done and tidy threads.
 - **Rounds:** each send is a round. difit shows what changed in the code by itself, and opens the
   round to the user once you run `comment wait --after <n>` again.
-- **Commit:** when the user presses **Commit**, propose a message with `difit commit propose`.
+- **Commit and push:** once every comment is settled, the last round's **Wrap up** offers **Commit**:
+  propose a message with `difit commit propose`, and commit once they approve it. Then it asks
+  whether to push. Push only when they say so.
 - **Hide noise:** `difit noise hide '<glob>'` hides files from this repo's diffs, in every worktree.
 - **Check widgets:** `difit widget check <files>`.
 - **Skills:** `steer-review` for the user's own work, `peer-review` for someone else's.
@@ -30,7 +32,7 @@ how to work with difit, show the user the toolbox in a few lines and ask, in one
 you can't work out from the repo:
 
 - Which branch do reviews compare against, and how are branches named?
-- Commit when they approve? Push too, or never?
+- How should commits be made, and where do pushes go?
 - Diagrams: none, Mermaid, LikeC4, or a command the repo has that generates one?
 - What should a review open with: questions on lines, a short verdict, a diagram, nothing?
 - Anything to always hide from diffs?

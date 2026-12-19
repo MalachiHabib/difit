@@ -15,9 +15,12 @@ export function useFileWatch(
   onReload?: () => Promise<void>,
   onCommentsChanged?: () => Promise<void>,
   onNoiseChanged?: () => void,
+  onCommitChanged?: () => void,
 ): FileWatchHook {
   const onNoiseChangedRef = useRef(onNoiseChanged);
   onNoiseChangedRef.current = onNoiseChanged;
+  const onCommitChangedRef = useRef(onCommitChanged);
+  onCommitChangedRef.current = onCommitChanged;
   const eventSourceRef = useRef<EventSource | null>(null);
   const reconnectTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const reconnectAttemptsRef = useRef(0);
@@ -93,6 +96,10 @@ export function useFileWatch(
 
             case 'noiseChanged':
               onNoiseChangedRef.current?.();
+              break;
+
+            case 'commitChanged':
+              onCommitChangedRef.current?.();
               break;
           }
         } catch (parseError) {

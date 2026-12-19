@@ -11,7 +11,11 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 import { DiffMode } from '../types/watch.js';
 import { formatCommentsOutput, GENERAL_THREAD_PATH } from '../utils/commentFormatting.js';
-import { type CommitRequest, formatCommitRequest } from '../utils/commitRequest.js';
+import {
+  type CommitRequest,
+  type CommitState,
+  formatCommitRequest,
+} from '../utils/commitRequest.js';
 import {
   mergeCommentImports,
   mergeCommentThreads,
@@ -32,6 +36,7 @@ import { FileWatcherService } from './file-watcher.js';
 import { WidgetFiles } from './widgetFiles.js';
 import { GitDiffParser } from './git-diff.js';
 import { ReviewStore, type ReviewRound } from './reviewStore.js';
+import { headCommit, readRepoState } from './repoState.js';
 import { pickSessionHue } from './sessionRegistry.js';
 import { parseChanges, patchBetween, snapshotWorkingTree } from './snapshot.js';
 import {
@@ -259,12 +264,62 @@ export async function startServer(
   const isAgentListening = () => Date.now() - lastAgentPollAt < AGENT_LISTENING_GRACE_MS;
 
   // A send only sets the agent working if one is listening, since otherwise nothing picks it up.
-  const noteSend = () => {
+  const wakeAgent = () => {
     reviewSubmissions += 1;
-    lastSubmittedAt = new Date().toISOString();
-    recordRound(reviewSubmissions, lastSubmittedAt);
     if (isAgentListening()) markWorking();
   };
+
+  const noteSend = () => {
+    // New feedback comes first: a commit asked for before it would miss what it changes.
+    setCommitRequest(null);
+    wakeAgent();
+    lastSubmittedAt = new Date().toISOString();
+    recordRound(reviewSubmissions, lastSubmittedAt);
+  };
+
+  // The reviewer's request to commit, then push. Each step they take wakes the agent waiting on
+  // the review, but it isn't feedback, so it doesn't start a round.
+  let commitRequest: CommitRequest | null = null;
+  // The commit the branch was on at approval, so difit can tell whether the agent committed.
+  let headAtApproval: string | undefined;
+
+  const setCommitRequest = (next: CommitRequest | null) => {
+    if (next === commitRequest) return;
+    commitRequest = next;
+    fileWatcher.broadcast({ type: 'commitChanged', timestamp: new Date().toISOString() });
+  };
+
+  const askAgentToFinish = (
+    request: Pick<CommitRequest, 'status'> & Partial<Omit<CommitRequest, 'send'>>,
+  ) => {
+    wakeAgent();
+    saveCommentSession(currentCommentSelection, getOrCreateCommentSession(currentCommentSelection));
+    setCommitRequest({ notes: '', message: '', ...request, send: reviewSubmissions });
+  };
+
+  /**
+   * Moves the request on once the agent has dealt with send `after`. Whether it committed comes
+   * from git, so a commit that failed goes back to the reviewer.
+   */
+  const settleCommitRequest = (after: number) => {
+    if (!commitRequest || after < commitRequest.send) return;
+    if (commitRequest.status === 'requested') setCommitRequest(null);
+    if (commitRequest?.status === 'approved') {
+      const isCommitted = headCommit(repositoryPath) !== headAtApproval;
+      setCommitRequest({ ...commitRequest, status: isCommitted ? 'committed' : 'proposed' });
+    }
+    if (commitRequest?.status === 'pushing') {
+      setCommitRequest({ ...commitRequest, status: 'committed' });
+    }
+  };
+
+  const commitState = (): CommitState => ({
+    request: commitRequest,
+    repo:
+      !options.stdinDiff && WORKING_TREE_TARGETS.has(currentSelection.targetCommitish)
+        ? readRepoState(repositoryPath)
+        : null,
+  });
 
   const noteAgent = (name: string | null) => {
     lastAgentSeenAt = Date.now();
@@ -315,7 +370,10 @@ export async function startServer(
     workingSince = null;
     // An agent that waits for the send after n has dealt with round n.
     const after = (req.body as { after?: unknown } | undefined)?.after;
-    if (typeof after === 'number') finishRound(after);
+    if (typeof after === 'number') {
+      finishRound(after);
+      settleCommitRequest(after);
+    }
     res.json(reviewSubmissionsState());
   });
 
@@ -427,9 +485,20 @@ export async function startServer(
     });
     const lastRound = stored.rounds.at(-1);
     if (lastRound) {
-      reviewSubmissions = lastRound.n;
+      reviewSubmissions = lastRound.send ?? lastRound.n;
       lastSubmittedAt = lastRound.sentAt;
     }
+    reviewSubmissions = Math.max(reviewSubmissions, stored.sends ?? 0);
+  }
+
+  // Against HEAD, the commit the reviewer approved moves the base, and the base names the review.
+  // It's still the same review, so its rounds come along.
+  function keepReviewAfterCommit(from: DiffSelection, to: DiffSelection) {
+    const isCommit = commitRequest?.status === 'approved' || commitRequest?.status === 'committed';
+    if (!isCommit || diffSelectionsEqual(from, to)) return;
+    const session = getOrCreateCommentSession(from);
+    commentSessions.set(createCommentSessionKey(to), session);
+    saveCommentSession(to, session);
   }
 
   function saveCommentSession(selection: DiffSelection, session: CommentSessionState) {
@@ -437,6 +506,7 @@ export async function startServer(
       threads: session.threads,
       rounds: session.rounds,
       threadSnapshots: session.threadSnapshots,
+      sends: reviewSubmissions,
     });
   }
 
@@ -451,17 +521,15 @@ export async function startServer(
   }
 
   // Each send records the working tree, so the review can show what changed since.
-  function recordRound(n: number, sentAt: string) {
+  function recordRound(send: number, sentAt: string) {
     const session = getOrCreateCommentSession(currentCommentSelection);
+    const n = (session.rounds.at(-1)?.n ?? 0) + 1;
     const key = createCommentSessionKey(currentCommentSelection);
     const snapshot = reviewStore?.snapshot(key, n);
     const diagrams = (currentWidgets() ?? [])
       .filter((widget) => widget.type === 'likec4' && widget.file)
       .map((widget) => ({ path: widget.file?.path ?? '', source: widget.source }));
-    session.rounds = [
-      ...session.rounds.filter((round) => round.n !== n),
-      { n, sentAt, snapshot, diagrams },
-    ];
+    session.rounds = [...session.rounds, { n, send, sentAt, snapshot, diagrams }];
     saveCommentSession(currentCommentSelection, session);
     fileWatcher.broadcast({
       type: 'commentsChanged',
@@ -470,10 +538,10 @@ export async function startServer(
     });
   }
 
-  /** Marks a round as done by the agent, so the page can open it without being told more. */
-  function finishRound(n: number) {
+  /** Marks the round a send started as done by the agent, so the page can open it. */
+  function finishRound(send: number) {
     const session = getOrCreateCommentSession(currentCommentSelection);
-    const round = session.rounds.find((candidate) => candidate.n === n);
+    const round = session.rounds.find((candidate) => (candidate.send ?? candidate.n) === send);
     if (!round || round.doneAt) return;
     round.doneAt = new Date().toISOString();
     saveCommentSession(currentCommentSelection, session);
@@ -566,6 +634,8 @@ export async function startServer(
       }
     }
 
+    const previous = currentCommentSelection;
+    const isSameReview = diffSelectionsEqual(currentSelection, requestedSelection);
     currentSelection = requestedSelection;
 
     currentCommentSelection = createResolvedCommentSelection(
@@ -573,6 +643,7 @@ export async function startServer(
       requestedSelection,
       Boolean(options.stdinDiff),
     );
+    if (isSameReview) keepReviewAfterCommit(previous, currentCommentSelection);
 
     const baseCommitish =
       responseDiffData.baseCommitish ?? (options.stdinDiff ? 'stdin' : undefined);
@@ -1229,10 +1300,6 @@ export async function startServer(
     res.send([comments, commit].filter(Boolean).join('\n\n'));
   });
 
-  // The reviewer's request to commit. Asking and approving count as sends, so the agent
-  // waiting on the review wakes for them.
-  let commitRequest: CommitRequest | null = null;
-
   const readText = (body: unknown, key: string): string | null => {
     const value: unknown =
       body && typeof body === 'object' ? (body as Record<string, unknown>)[key] : null;
@@ -1240,15 +1307,14 @@ export async function startServer(
   };
 
   app.get('/api/commit', (_req, res) => {
-    res.json({ request: commitRequest });
+    res.json(commitState());
   });
 
   app.post('/api/commit/request', (req, res) => {
     const notes = readText(req.body, 'notes') ?? '';
     const lastMessage = commitRequest?.status === 'proposed' ? commitRequest.message : '';
-    noteSend();
-    commitRequest = { status: 'requested', notes, message: lastMessage, send: reviewSubmissions };
-    res.json({ request: commitRequest });
+    askAgentToFinish({ status: 'requested', notes, message: lastMessage });
+    res.json(commitState());
   });
 
   app.post('/api/commit/proposal', (req, res) => {
@@ -1261,7 +1327,7 @@ export async function startServer(
       res.status(409).json({ error: 'The reviewer has not asked for a commit' });
       return;
     }
-    commitRequest = { ...commitRequest, status: 'proposed', message };
+    setCommitRequest({ ...commitRequest, status: 'proposed', message });
     res.json({ request: commitRequest });
   });
 
@@ -1275,9 +1341,20 @@ export async function startServer(
       res.status(409).json({ error: 'There is no proposal to approve' });
       return;
     }
-    noteSend();
-    commitRequest = { ...commitRequest, status: 'approved', message, send: reviewSubmissions };
-    res.json({ request: commitRequest });
+    headAtApproval = headCommit(repositoryPath);
+    askAgentToFinish({ status: 'approved', message });
+    res.json(commitState());
+  });
+
+  // The reviewer's yes to a push. Nothing else asks the agent to push.
+  app.post('/api/commit/push', (_req, res) => {
+    const isBusy = commitRequest !== null && commitRequest.status !== 'committed';
+    if (isBusy || !commitState().repo?.canPush) {
+      res.status(409).json({ error: 'There is nothing to push' });
+      return;
+    }
+    askAgentToFinish({ status: 'pushing' });
+    res.json(commitState());
   });
 
   app.get('/api/user-settings', async (_req, res) => {

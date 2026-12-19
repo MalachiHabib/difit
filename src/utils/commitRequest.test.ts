@@ -35,7 +35,17 @@ describe('formatCommitRequest', () => {
       send: 3,
     });
 
-    expect(output).toContain('push only if your rules say to:\n\nfeat: subject');
+    expect(output).toContain("Don't push");
+    expect(output.endsWith('\n\nfeat: subject')).toBe(true);
+  });
+
+  it('says to push only once the reviewer has', () => {
+    const request = { notes: '', message: 'feat: subject', send: 4 };
+
+    expect(formatCommitRequest({ ...request, status: 'committed' })).toBe('');
+    expect(formatCommitRequest({ ...request, status: 'pushing' })).toContain(
+      'The reviewer said to push.',
+    );
   });
 
   it('returns nothing while the reviewer is deciding, or with no request', () => {

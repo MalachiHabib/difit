@@ -19,7 +19,8 @@ const cleanEnv = Object.fromEntries(
   ),
 );
 
-const git = (repoPath: string, args: string[], env?: NodeJS.ProcessEnv): string =>
+/** Runs git in a repository and returns what it prints. If git fails, throws. */
+export const git = (repoPath: string, args: string[], env?: NodeJS.ProcessEnv): string =>
   execFileSync('git', args, {
     cwd: repoPath,
     encoding: 'utf8',

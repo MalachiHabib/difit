@@ -17,6 +17,7 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } 
 import type { CommentThread, DiffChunk, DiffCommentMessage } from '../../types/diff';
 import { GENERAL_THREAD_PATH } from '../../utils/commentFormatting';
 import { useAskMarks } from '../hooks/useAskMarks';
+import { useCommit } from '../hooks/useCommit';
 import {
   diagramsAfter,
   diagramsAt,
@@ -43,6 +44,7 @@ import { AskCode } from './AskCode';
 import { AskPeek } from './AskPeek';
 import { CommentBodyRenderer } from './CommentBodyRenderer';
 import { CommentForm } from './CommentForm';
+import { commitHeading, CommitSteps } from './CommitSteps';
 import { plural, viewIdsOf } from './RoundParts';
 import type { AppearanceSettings } from './SettingsModal';
 
@@ -92,7 +94,14 @@ type Props = {
   onFocused: () => void;
   onLineComment: (file: string, line: number, body: string, code: string) => Promise<void>;
   onStep: (n: number | null) => void;
+  /** Opens an ask in another round. */
+  onOpenAsk: (n: number, threadId: string) => void;
+  /** Changes whenever the code or the commit request does. */
+  commitVersion: string;
 };
+
+/** An ask not settled yet, and the round it's in. */
+type OpenAsk = { n: number; ask: Ask };
 
 /** What the peek shows: the focused ask's file, or a file the round also changed. */
 type Peek = { kind: 'ask' } | { kind: 'also'; file: string };
@@ -108,10 +117,10 @@ export function RoundAsks(props: Props) {
   const asks = useMemo(() => (content ? asksOf(content, histories) : []), [content, histories]);
   const { markOf, setMark } = useAskMarks(reviewKey);
 
-  // What you did after this round, worked out from your own messages: sent in a later round, or
+  // What you did after a round, worked out from your own messages: sent in a later round, or
   // written and waiting for the next send.
-  const followUpOf = (threadId: string): FollowUp | undefined => {
-    for (const later of split.contents.filter((c) => c.round.n > n)) {
+  const followUpOf = (threadId: string, round = n): FollowUp | undefined => {
+    for (const later of split.contents.filter((c) => c.round.n > round)) {
       const part = [...later.general, ...later.threads].find(
         (p) => p.thread.id === threadId && p.sent.length > 0,
       );
@@ -121,7 +130,8 @@ export function RoundAsks(props: Props) {
     if (draft) return { kind: 'draft', body: draft.sent.at(-1)?.body ?? '' };
     return undefined;
   };
-  const isSettled = (id: string) => markOf(n, id) !== undefined || followUpOf(id) !== undefined;
+  const isSettled = (id: string, round = n) =>
+    markOf(round, id) !== undefined || followUpOf(id, round) !== undefined;
 
   const after = content ? (diagramsAfter(content, diagramSource) ?? '') : '';
   const diagrams = useMemo(() => {
@@ -152,7 +162,7 @@ export function RoundAsks(props: Props) {
   const [openedFor, setOpenedFor] = useState<number | null>(null);
   if (openedFor !== n && asks.length > 0) {
     setOpenedFor(n);
-    setSelected(nextOpen(ids, isSettled, null) ?? 'done');
+    setSelected(nextOpen(ids, (id) => isSettled(id), null) ?? 'done');
     setReplyingTo(null);
     setPeek(null);
   }
@@ -238,8 +248,16 @@ export function RoundAsks(props: Props) {
 
   if (!content) return null;
 
-  const settledCount = ids.filter(isSettled).length;
+  const settledCount = ids.filter((id) => isSettled(id)).length;
   const isLatest = !content.next;
+  // The latest round ends the review, so it also answers for what earlier rounds left open.
+  const openAsks: OpenAsk[] = split.contents
+    .filter((c) => c.round.n === n || (isLatest && c.round.n < n))
+    .flatMap((c) =>
+      asksOf(c, histories)
+        .filter((ask) => !isSettled(ask.part.thread.id, c.round.n))
+        .map((ask) => ({ n: c.round.n, ask })),
+    );
   const peekAsk = peek?.kind === 'ask' ? currentAsk : undefined;
   const peekFile = peek?.kind === 'also' ? peek.file : peekAsk?.part.thread.file;
   const peekPlace =
@@ -354,9 +372,15 @@ export function RoundAsks(props: Props) {
           {current === 'done' && (
             <DonePane
               content={content}
-              asks={asks}
-              isSettled={isSettled}
-              onGo={go}
+              open={openAsks}
+              onOpen={(round, id) => (round === n ? go(id) : props.onOpenAsk(round, id))}
+              canFinish={
+                isLatest &&
+                content.round.doneAt !== undefined &&
+                openAsks.length === 0 &&
+                split.drafts.length === 0
+              }
+              commitVersion={props.commitVersion}
               nextRound={rounds.find((r) => r.n === n + 1)}
               isNextLatest={rounds.at(-1)?.n === n + 1}
               onStep={props.onStep}
@@ -869,29 +893,36 @@ function DiagramsPane({
   );
 }
 
-/** The end of the round: what's still open, or that it's reviewed, and the way to the next. */
+/**
+ * The end of the round: what's still open, or that it's reviewed, and the way to the next. The end
+ * of the latest round finishes the work: commit, then push.
+ */
 function DonePane({
   content,
-  asks,
-  isSettled,
+  open,
+  canFinish,
+  commitVersion,
   isNextLatest,
-  onGo,
+  onOpen,
   nextRound,
   onStep,
 }: {
   content: RoundContent;
-  asks: Ask[];
-  isSettled: (id: string) => boolean;
+  open: OpenAsk[];
+  /** Whether nothing is open, unsent or still with the agent. */
+  canFinish: boolean;
+  commitVersion: string;
   isNextLatest: boolean;
-  onGo: (item: Item) => void;
+  onOpen: (n: number, threadId: string) => void;
   nextRound: Round | undefined;
   onStep: (n: number | null) => void;
 }) {
   const n = content.round.n;
   // The send that closed this round is still with the agent, so there's nothing to go on to.
   const waiting = isNextLatest && nextRound !== undefined && !nextRound.doneAt;
-  const open = asks.filter((ask) => !isSettled(ask.part.thread.id));
   const done = open.length === 0;
+  const commit = useCommit(canFinish, commitVersion);
+  const heading = (commit.state && commitHeading(commit.state)) ?? `Round ${n} reviewed`;
   return (
     <div className="flex min-h-full items-start justify-center px-8 py-16">
       <div className="w-full max-w-xl space-y-6">
@@ -906,25 +937,32 @@ function DonePane({
             {done ? <Check size={28} /> : <CircleDashed size={28} />}
           </div>
           <h2 className="text-2xl font-semibold text-github-text-primary">
-            {done ? `Round ${n} reviewed` : `${plural(open.length, 'ask')} still open`}
+            {done ? heading : `${plural(open.length, 'ask')} still open`}
           </h2>
         </div>
 
         {!done && (
           <ul className="space-y-1">
-            {open.map((ask) => (
-              <li key={ask.part.thread.id}>
+            {open.map(({ n: round, ask }) => (
+              <li key={`${round}:${ask.part.thread.id}`}>
                 <button
                   type="button"
-                  onClick={() => onGo(ask.part.thread.id)}
+                  onClick={() => onOpen(round, ask.part.thread.id)}
                   className="flex w-full items-center gap-2 rounded-md border border-github-border px-3 py-2 text-left text-sm text-github-text-primary hover:border-github-accent"
                 >
                   <span className="min-w-0 flex-1 truncate">{firstLine(ask.part.sent)}</span>
+                  {round !== n && (
+                    <span className="shrink-0 text-xs text-github-text-muted">Round {round}</span>
+                  )}
                   <ArrowRight size={14} className="text-github-text-muted" />
                 </button>
               </li>
             ))}
           </ul>
+        )}
+
+        {commit.state && (
+          <CommitSteps state={commit.state} isBusy={commit.isBusy} onAct={commit.act} />
         )}
 
         {nextRound && !waiting && (

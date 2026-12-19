@@ -109,10 +109,19 @@ conventions name a command that generates a module map, start from its output.
 
 ## Approve
 
-On approval, test, fold the edits into the right commits, and commit the way the repo's
-conventions say. Push only if they say to. If the wait output ends with a `Commit` section,
-propose a message with `difit commit propose --port <port> --message "<msg>"`, wait, and commit
-with exactly the approved message. Then stop difit and delete the review directory.
+The user finishes from **Wrap up**, at the end of the last round. Each step wakes your
+`difit comment wait`, and the output ends with what to do. Wait again after each one, with
+`--after <n>`: that is how difit knows you're done.
+
+1. `Commit`, asked: test, then `difit commit propose --port <port> --message "<msg>"`.
+2. `Commit`, approved: fold the edits into the right commits, the way the repo's conventions say,
+   with exactly the approved message. Don't push.
+3. `Push`: the user said yes, so push the branch. Never push without this or their word in chat.
+
+If a commit or a push fails, say why in a general comment before you wait again; difit offers the
+step again. If they approve in chat instead, do the same there, and ask before pushing.
+
+Stop difit and delete the review directory once the user says they're finished.
 
 ## Review directory
 

@@ -43,12 +43,19 @@ interface NoiseChangedWatchEvent {
   timestamp: string;
 }
 
+/** The commit request moved on: a message was proposed, or the agent committed or pushed. */
+interface CommitChangedWatchEvent {
+  type: 'commitChanged';
+  timestamp: string;
+}
+
 export type WatchEvent =
   | ConnectedWatchEvent
   | ReloadWatchEvent
   | ErrorWatchEvent
   | CommentsChangedWatchEvent
-  | NoiseChangedWatchEvent;
+  | NoiseChangedWatchEvent
+  | CommitChangedWatchEvent;
 
 export interface ClientWatchState {
   isWatchEnabled: boolean;

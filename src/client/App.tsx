@@ -144,6 +144,7 @@ function App() {
   // The ask a round should open on, when you come from the list of what's going out.
   const [askFocus, setAskFocus] = useState<string | null>(null);
   const clearAskFocus = useCallback(() => setAskFocus(null), []);
+  const [commitChanges, setCommitChanges] = useState(0);
   const [collapsedFiles, setCollapsedFiles] = useState<Set<string>>(new Set());
   const collapsedInitializedRef = useRef(false);
   const diffScrollContainerRef = useRef<HTMLElement | null>(null);
@@ -652,6 +653,7 @@ function App() {
     handleWatchReload,
     handleCommentsChanged,
     noise.reload,
+    () => setCommitChanges((count) => count + 1),
   );
 
   // The page always shows the branch as it is now. Only a comment being written holds it back.
@@ -1419,6 +1421,11 @@ function App() {
                     focus={askFocus}
                     onFocused={clearAskFocus}
                     onStep={setViewRound}
+                    onOpenAsk={(n, threadId) => {
+                      setAskFocus(threadId);
+                      setViewRound(n);
+                    }}
+                    commitVersion={`${diffDataVersion}:${commitChanges}`}
                   />
                 )}
                 {viewRound === null && (

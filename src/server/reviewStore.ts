@@ -9,8 +9,10 @@ import { keepSnapshot, snapshotWorkingTree } from './snapshot.js';
 
 /** One press of Send to agent: what the reviewer was looking at when they sent. */
 export type ReviewRound = {
-  /** The send number, from 1. */
+  /** Which round it is, from 1. */
   n: number;
+  /** The send that started it. Asking for a commit or a push is a send too, but not a round. */
+  send?: number;
   sentAt: string;
   /** A commit holding the working tree at the send. If the snapshot failed, undefined. */
   snapshot?: string;
@@ -26,6 +28,8 @@ export type StoredReview = {
   rounds: ReviewRound[];
   /** For each thread, a commit holding the code as it was when the thread was written. */
   threadSnapshots: Record<string, string>;
+  /** How many sends there have been, so an agent's `--after` still counts after a relaunch. */
+  sends?: number;
 };
 
 const EMPTY: StoredReview = { threads: [], rounds: [], threadSnapshots: {} };
@@ -54,6 +58,7 @@ export class ReviewStore {
           stored.threadSnapshots && typeof stored.threadSnapshots === 'object'
             ? stored.threadSnapshots
             : {},
+        sends: typeof stored.sends === 'number' ? stored.sends : undefined,
       };
     } catch {
       return structuredClone(EMPTY);
