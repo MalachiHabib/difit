@@ -1,4 +1,4 @@
-import type { CommentThread, DiffCommentMessage } from '../../types/diff';
+import type { CommentThread, DiffChunk, DiffCommentMessage } from '../../types/diff';
 import {
   splitRounds,
   type Round,
@@ -10,6 +10,7 @@ import {
 import { CommentBodyRenderer } from './CommentBodyRenderer';
 import {
   AgentSays,
+  AlsoChanged,
   ChangeTotals,
   Fact,
   plural,
@@ -33,6 +34,7 @@ export function RoundSummary({
   changesBetween,
   diagramSource,
   onShowChange,
+  alsoChanged,
 }: {
   n: number;
   threads: CommentThread[];
@@ -42,6 +44,7 @@ export function RoundSummary({
   changesBetween: (from: number, to?: number) => Promise<RoundChanges | null>;
   diagramSource: string | undefined;
   onShowChange: (thread: CommentThread) => void;
+  alsoChanged: { path: string; chunks: DiffChunk[] }[] | null;
 }) {
   const content = splitRounds(threads, rounds).contents.find((c) => c.round.n === n);
   const changes = useRoundChanges(content, changesBetween, latestChanges);
@@ -77,6 +80,7 @@ export function RoundSummary({
           />
         ))}
       </div>
+      <AlsoChanged files={alsoChanged} />
     </div>
   );
 }

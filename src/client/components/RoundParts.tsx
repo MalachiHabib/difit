@@ -9,6 +9,7 @@ import {
   type ThreadHistory,
   type ThreadSegment,
 } from '../hooks/useRounds';
+import type { DiffChunk } from '../../types/diff';
 import { diagramChanges, openDiagram, viewsOf } from '../utils/diagramEvents';
 
 import { CommentBodyRenderer } from './CommentBodyRenderer';
@@ -44,6 +45,48 @@ export function AgentSays({ label, children }: { label: string; children: ReactN
         {label}
       </div>
       <div className="text-sm text-github-text-primary">{children}</div>
+    </div>
+  );
+}
+
+/** Diff chunks with line numbers on both sides, as a compact unified diff. */
+function ChunksView({ chunks }: { chunks: DiffChunk[] }) {
+  return (
+    <div className="overflow-x-auto rounded border border-github-border font-mono text-[12px] leading-5">
+      {chunks.map((chunk, index) => (
+        <div key={chunk.header}>
+          {index > 0 && (
+            <div className="border-y border-github-border bg-github-bg-tertiary px-2 text-[11px] text-github-text-muted">
+              ⋯
+            </div>
+          )}
+          {chunk.lines.map((line, lineIndex) => {
+            const tone =
+              line.type === 'add'
+                ? 'bg-green-500/10'
+                : line.type === 'delete'
+                  ? 'bg-red-500/10'
+                  : '';
+            const mark = line.type === 'add' ? '+' : line.type === 'delete' ? '−' : ' ';
+            return (
+              <div key={lineIndex} className={`flex ${tone}`}>
+                <span className="w-10 shrink-0 select-none pr-2 text-right text-github-text-muted">
+                  {line.oldLineNumber ?? ''}
+                </span>
+                <span className="w-10 shrink-0 select-none pr-2 text-right text-github-text-muted">
+                  {line.newLineNumber ?? ''}
+                </span>
+                <span
+                  className={`w-4 shrink-0 select-none ${line.type === 'add' ? 'text-green-600' : 'text-red-500'}`}
+                >
+                  {mark}
+                </span>
+                <span className="whitespace-pre pr-4 text-github-text-primary">{line.content}</span>
+              </div>
+            );
+          })}
+        </div>
+      ))}
     </div>
   );
 }
@@ -89,7 +132,11 @@ function SegmentRow({ segment, open }: { segment: ThreadSegment; open?: boolean 
       </button>
       {isOpen && (
         <div className="mt-1">
-          <PatchView patch={segment.patch} />
+          {segment.chunks && segment.chunks.length > 0 ? (
+            <ChunksView chunks={segment.chunks} />
+          ) : (
+            <PatchView patch={segment.patch} />
+          )}
         </div>
       )}
     </div>
@@ -261,4 +308,21 @@ export function useRoundChanges(
   }, [n, nextN, changesBetween]);
   if (!content) return null;
   return content.next ? closed : latestChanges;
+}
+
+/** What a round changed that none of its comments explains. */
+export function AlsoChanged({ files }: { files: { path: string; chunks: DiffChunk[] }[] | null }) {
+  if (!files || files.length === 0) return null;
+  return (
+    <section className="space-y-2">
+      <h2 className="text-sm font-semibold text-github-text-primary">Also changed</h2>
+      <Fact>Changes in this round that none of your comments asked about.</Fact>
+      {files.map((file) => (
+        <div key={file.path} className="space-y-1">
+          <div className="font-mono text-[11px] text-github-text-secondary">{file.path}</div>
+          <ChunksView chunks={file.chunks} />
+        </div>
+      ))}
+    </section>
+  );
 }

@@ -18,6 +18,9 @@ type ThreadSegment = {
   removed: number;
   /** The hunks near the comment, as patch text. */
   patch: string;
+  /** The saved copies of the code this stretch runs between. */
+  from: string;
+  to: string;
 };
 
 /** Where a comment's lines are now, and what changed near them since it was written. */
@@ -86,8 +89,8 @@ export function followRange(hunks: Hunk[], start: number, end: number) {
     if (range.end < start) shiftStart += delta;
     if (range.start <= end) shiftEnd += delta;
   }
-  // A change that starts above the range and runs into it moves the range's start to where that
-  // change now ends, not by its size.
+  // A change that starts above the range and runs into it (or removes its first line) moves the
+  // range's start to where that change now begins, not by its size.
   const into = hunks.find((hunk) => {
     const range = oldRange(hunk);
     return (
@@ -97,10 +100,7 @@ export function followRange(hunks: Hunk[], start: number, end: number) {
       range.end >= start
     );
   });
-  const newStart = Math.max(
-    1,
-    into ? into.newStart + Math.max(0, into.newCount - 1) : start + shiftStart,
-  );
+  const newStart = Math.max(1, into ? into.newStart : start + shiftStart);
   return { start: newStart, end: Math.max(newStart, end + shiftEnd) };
 }
 
@@ -170,6 +170,8 @@ export function buildThreadHistory(
         round: from.round,
         ...countChanges(near),
         patch: near.map((hunk) => hunk.text).join('\n'),
+        from: from.commit,
+        to: to.commit,
       });
     }
     if (removedIn === undefined && removesRange(hunks, range.start, range.end)) {
@@ -186,4 +188,35 @@ export function threadRange(thread: DiffCommentThread) {
   if (thread.position.side === 'old') return undefined;
   const line = thread.position.line;
   return typeof line === 'number' ? { start: line, end: line } : line;
+}
+
+/**
+ * Picks, from a patch with context, the hunks that hold any of the given changes, and gives them
+ * back as patch text for one file, ready to parse.
+ */
+export function hunksHolding(contextPatch: string, changes: Hunk[], path: string): string {
+  const picked = parseHunks(contextPatch).filter((hunk) => {
+    const range = oldRange(hunk);
+    return changes.some((change) => {
+      const inner = oldRange(change);
+      return inner.end >= range.start && inner.start <= range.end;
+    });
+  });
+  if (picked.length === 0) return '';
+  return [
+    `diff --git a/${path} b/${path}`,
+    `--- a/${path}`,
+    `+++ b/${path}`,
+    ...picked.map((hunk) => hunk.text),
+  ].join('\n');
+}
+
+/** Splits a many-file unified patch into one patch per file. */
+export function splitPatchByFile(patch: string): Map<string, string> {
+  const files = new Map<string, string>();
+  for (const part of patch.split(/^(?=diff --git )/m)) {
+    const path = /^\+\+\+ b\/(.+)$/m.exec(part)?.[1] ?? /^--- a\/(.+)$/m.exec(part)?.[1];
+    if (path) files.set(path, part);
+  }
+  return files;
 }

@@ -24,30 +24,8 @@ describe('ReviewBanner', () => {
     expect(container).toBeEmptyDOMElement();
   });
 
-  it('shows the agent working, with how long for', () => {
-    render(
-      <ReviewBanner branch="b" agentState="working" workingSince={new Date().toISOString()} />,
-    );
-    expect(screen.getByRole('status')).toHaveTextContent(/^Working · \d+s$/);
-  });
-
-  it('shows the agent waiting, naming it only in the tooltip', () => {
-    render(<ReviewBanner branch="b" agentState="listening" agentName="pi" />);
-    expect(screen.getByRole('status')).toHaveTextContent(/^Waiting$/);
-    expect(screen.getByRole('status')).toHaveAttribute('title', 'pi is waiting for your next send');
-  });
-
-  it('shows when the agent was last seen while it is away', () => {
-    const oneMinuteAgo = new Date(Date.now() - 60_000).toISOString();
-    render(
-      <ReviewBanner branch="b" agentState="away" agentName="pi" agentLastSeen={oneMinuteAgo} />,
-    );
-    expect(screen.getByRole('status')).toHaveTextContent(/^Away$/);
-    expect(screen.getByRole('status').getAttribute('title')).toMatch(/^pi last seen 1m ago/);
-  });
-
-  it('shows no active agent when it has never called difit', () => {
-    render(<ReviewBanner branch="b" agentState="away" />);
-    expect(screen.getByRole('status')).toHaveTextContent(/^Away$/);
+  it('says nothing about what the agent is doing', () => {
+    render(<ReviewBanner branch="b" />);
+    expect(screen.queryByRole('status')).toBeNull();
   });
 });

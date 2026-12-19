@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 
-import type { CommentThread, DiffCommentMessage } from '../../types/diff';
+import type { CommentThread, DiffChunk, DiffCommentMessage } from '../../types/diff';
 import { GENERAL_THREAD_PATH } from '../../utils/commentFormatting';
 import { isReviewer } from '../../utils/reviewProtocol';
 
@@ -27,7 +27,15 @@ export type FileChange = {
 export type RoundChanges = { files: FileChange[]; patch: string };
 
 /** What changed near a comment in one stretch: before it was sent (round 0), or after send n. */
-export type ThreadSegment = { round: number; added: number; removed: number; patch: string };
+export type ThreadSegment = {
+  round: number;
+  added: number;
+  removed: number;
+  /** The changes alone, as patch text. */
+  patch: string;
+  /** The same changes with a few lines around them, ready for the diff viewer. */
+  chunks?: DiffChunk[];
+};
 
 /** Where a comment's lines are now, and what changed near them since it was written. */
 export type ThreadHistory = {
@@ -205,4 +213,30 @@ export function diagramsAfter(content: RoundContent, current: string | undefined
 /** The diagram source as it was at the send that opened a round. */
 export function diagramsAt(round: Round) {
   return round.diagrams?.map((diagram) => diagram.source).join('\n');
+}
+
+/** What a round changed that none of its comments explains, by file, as diff chunks. */
+export function useAlsoChanged(
+  getApiUrl: (path: string) => string,
+  n: number | null,
+  diffVersion: unknown,
+) {
+  const [files, setFiles] = useState<{
+    n: number;
+    files: { path: string; chunks: DiffChunk[] }[];
+  }>();
+  useEffect(() => {
+    if (n === null) return;
+    let cancelled = false;
+    void getJson<{ files?: { path: string; chunks: DiffChunk[] }[] }>(
+      getApiUrl(`/api/rounds/${n}/also`),
+      { files: [] },
+    ).then((data) => {
+      if (!cancelled) setFiles({ n, files: data.files ?? [] });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [getApiUrl, n, diffVersion]);
+  return files && files.n === n ? files.files : null;
 }

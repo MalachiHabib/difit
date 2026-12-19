@@ -27,7 +27,7 @@ import { DEFAULT_DIFF_VIEW_MODE, normalizeDiffViewMode } from '../utils/diffMode
 import { GENERAL_THREAD_PATH, isPlanThreadPath } from '../utils/commentFormatting';
 import { mergeCommentThreads } from '../utils/commentImports';
 import { getReviewAskTag } from '../utils/reviewAsks';
-import { getAgentState, type ReviewSubmissions } from '../utils/agentStatus';
+import type { ReviewSubmissions } from '../utils/agentStatus';
 import {
   createDiffSelection,
   diffSelectionsEqual,
@@ -42,11 +42,11 @@ import { ConversationsPanel } from './components/ConversationsPanel';
 import { ThreadFooterContext } from './components/CommentThreadCard';
 import { ChangedLines } from './components/Rounds';
 import { asMergedChunks, roundThreadsByFile, useRoundDiff } from './components/RoundView';
-import { RoundSteps, useRoundStep } from './components/RoundSteps';
+import { ArrivalCard, RoundSteps, useArrival, useRoundStep } from './components/RoundSteps';
 import { RoundSummary } from './components/RoundSummary';
 import { ThreadChangesFooter, viewIdsOf } from './components/RoundParts';
 import { DiagramViewsContext } from './components/CommentBodyRenderer';
-import { splitRounds, useRounds, useThreadHistories } from './hooks/useRounds';
+import { splitRounds, useAlsoChanged, useRounds, useThreadHistories } from './hooks/useRounds';
 import { DiffQuickMenu } from './components/DiffQuickMenu';
 import { DiffViewer } from './components/DiffViewer';
 import { FileList } from './components/FileList';
@@ -299,9 +299,11 @@ function App() {
   );
   // Which round the diff shows on its own, or null for the whole change.
   const [viewRound, setViewRound] = useRoundStep(rounds);
+  const arrival = useArrival(rounds, viewRound);
   const [roundTab, setRoundTab] = useState<'summary' | 'changes'>('summary');
   useEffect(() => setRoundTab('summary'), [viewRound]);
   const roundFiles = useRoundDiff(getCommentApiUrl, viewRound, diffDataVersion);
+  const alsoChanged = useAlsoChanged(getCommentApiUrl, viewRound, diffDataVersion);
   const roundFooter = useCallback(
     (thread: CommentThread) => (
       <ThreadChangesFooter history={threadHistories[thread.id]} only={viewRound ?? undefined} />
@@ -1441,21 +1443,30 @@ function App() {
         <ThreadFooterContext.Provider value={roundFooter}>
           {viewRound === null && latestChanges && <ChangedLines files={latestChanges.files} />}
           <div className="h-screen flex flex-col" onClickCapture={handleGlobalClick}>
-            <ReviewBanner
-              repoName={diffData.repoName}
-              branch={diffData.branch}
-              hue={diffData.hue}
-              agentState={
-                submissions || isAgentWorking
-                  ? getAgentState({
-                      working: isAgentWorking,
-                      agentListening: submissions?.agentListening === true,
-                    })
-                  : undefined
-              }
-              workingSince={submissions?.workingSince ?? undefined}
-              agentLastSeen={submissions?.agentLastSeen ?? undefined}
-            />
+            <ReviewBanner repoName={diffData.repoName} branch={diffData.branch} hue={diffData.hue}>
+              <RoundSteps
+                rounds={rounds}
+                step={viewRound}
+                onStep={setViewRound}
+                reviewKey={commentsContextKey ?? 'review'}
+              />
+            </ReviewBanner>
+            {arrival.arrived !== null &&
+              (() => {
+                const round = rounds.find((r) => r.n === arrival.arrived);
+                if (!round) return null;
+                const content = splitRounds(normalizedThreads, rounds).contents.find(
+                  (c) => c.round.n === round.n,
+                );
+                return (
+                  <ArrivalCard
+                    round={round}
+                    comments={(content?.threads.length ?? 0) + (content?.general.length ?? 0)}
+                    onOpen={() => setViewRound(round.n)}
+                    onDismiss={arrival.dismiss}
+                  />
+                );
+              })()}
             <header
               className={`bg-github-bg-secondary border-b border-github-border flex ${
                 isMobile ? 'flex-col' : 'flex-row items-center'
@@ -1656,12 +1667,6 @@ function App() {
                 </div>
               </div>
             </header>
-            <RoundSteps
-              rounds={rounds}
-              step={viewRound}
-              onStep={setViewRound}
-              reviewKey={commentsContextKey ?? 'review'}
-            />
             {revisionOptions && (
               <RevisionDetailModal
                 key={isRevisionModalOpen ? getDiffSelectionKey(selectedRevision) : 'closed'}
@@ -1688,7 +1693,12 @@ function App() {
               <div
                 className={`relative overflow-hidden ${!isDragging ? '!transition-all !duration-300 !ease-in-out' : ''}`}
                 style={{
-                  width: isMobile ? '0px' : isFileTreeOpen ? `${sidebarWidth}px` : '0px',
+                  width:
+                    isMobile || viewRound !== null
+                      ? '0px'
+                      : isFileTreeOpen
+                        ? `${sidebarWidth}px`
+                        : '0px',
                 }}
               >
                 <aside
@@ -1737,7 +1747,7 @@ function App() {
                 </aside>
               </div>
 
-              {!isMobile && (
+              {!isMobile && viewRound === null && (
                 <div
                   className={`bg-github-border hover:bg-github-text-muted cursor-col-resize ${!isDragging ? '!transition-all !duration-300 !ease-in-out' : ''}`}
                   style={{
@@ -1762,6 +1772,7 @@ function App() {
                       latestChanges={latestChanges}
                       changesBetween={changesBetween}
                       diagramSource={lensWidget?.source}
+                      alsoChanged={alsoChanged}
                       onShowChange={(thread) => {
                         setRoundTab('changes');
                         window.setTimeout(() => {
@@ -1952,7 +1963,8 @@ function App() {
                   />
                 </Suspense>
               )}
-              {!isMobile && (
+              {/* A round is its own page: no file tree, no comments panel. */}
+              {!isMobile && viewRound === null && (
                 <ConversationsPanel
                   isOpen={isConversationsOpen}
                   agentWorking={isAgentWorking}

@@ -1,11 +1,18 @@
-import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { ChevronLeft, ChevronRight, CornerDownLeft, X } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 
 import type { Round } from '../hooks/useRounds';
 
 const SEEN_KEY = 'difit.roundsSeen';
 
-/** The rounds this browser has opened, so a round the agent finished since shows as new to you. */
+const timeOf = (iso: string) =>
+  new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+/** A round is ready once the agent has summed it up, or once the next send closed it. */
+const isReady = (round: Round, rounds: Round[]) =>
+  (round.notes?.length ?? 0) > 0 || rounds.some((other) => other.n > round.n);
+
+/** The rounds this browser has opened, so a round that arrived since shows as new to you. */
 function useSeenRounds(reviewKey: string) {
   const [seen, setSeen] = useState<number[]>(() => {
     try {
@@ -30,21 +37,116 @@ function useSeenRounds(reviewKey: string) {
 }
 
 /**
- * Keeps the step the review shows: the whole change (null) or one round. It moves to the newest
- * round whenever a send adds one, so what changed is what you see next.
+ * Keeps the step the review shows: the whole change (null) or one round. It opens on the newest
+ * round. A send doesn't move it: you stay where you are until the round you sent arrives.
  */
 export function useRoundStep(rounds: Round[]) {
   const [step, setStep] = useState<number | null>(null);
-  const latest = rounds.at(-1)?.n;
+  const opened = useRef(false);
   useEffect(() => {
-    if (latest !== undefined) setStep(latest);
-  }, [latest]);
+    if (opened.current || rounds.length === 0) return;
+    opened.current = true;
+    const ready = [...rounds].reverse().find((round) => isReady(round, rounds));
+    setStep(ready?.n ?? null);
+  }, [rounds]);
   return [step, setStep] as const;
 }
 
 /**
- * The review's top level: the whole change, then each round, one at a time. Everything below
- * shows only the step picked here.
+ * Notices a round arriving: the newest round becoming ready while you're elsewhere. Returns that
+ * round until you open it or dismiss it, and marks the tab title meanwhile.
+ */
+export function useArrival(rounds: Round[], step: number | null) {
+  const latest = rounds.at(-1);
+  const latestReady = latest ? isReady(latest, rounds) : false;
+  const [arrived, setArrived] = useState<number | null>(null);
+  const wasReady = useRef<boolean | null>(null);
+  useEffect(() => {
+    // The first look at a review isn't an arrival: only a change while it's open is.
+    if (wasReady.current === false && latestReady && latest && step !== latest.n) {
+      setArrived(latest.n);
+    }
+    wasReady.current = latestReady;
+  }, [latestReady, latest, step]);
+  useEffect(() => {
+    if (arrived !== null && step === arrived) setArrived(null);
+  }, [arrived, step]);
+  useEffect(() => {
+    if (arrived === null) return;
+    const title = document.title;
+    document.title = `● Round ${arrived} ready · ${title}`;
+    return () => {
+      document.title = title;
+    };
+  }, [arrived]);
+  return { arrived, dismiss: () => setArrived(null) };
+}
+
+/**
+ * The card that says a round has arrived. It's the only signal the agent gives: no status while
+ * it works. Enter opens the round.
+ */
+export function ArrivalCard({
+  round,
+  comments,
+  onOpen,
+  onDismiss,
+}: {
+  round: Round;
+  comments: number;
+  onOpen: () => void;
+  onDismiss: () => void;
+}) {
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (target?.closest('input, textarea, [contenteditable="true"]')) return;
+      if (event.key === 'Enter') {
+        event.preventDefault();
+        onOpen();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onOpen]);
+  return (
+    <div
+      role="dialog"
+      aria-label={`Round ${round.n} is ready`}
+      className="fixed bottom-6 right-6 z-50 w-80 rounded-lg border border-github-border bg-github-bg-primary p-4 shadow-xl"
+    >
+      <div className="flex items-start gap-2">
+        <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-[#a371f7]" />
+        <div className="flex-1">
+          <p className="font-semibold text-github-text-primary">Round {round.n} is ready</p>
+          <p className="text-xs text-github-text-secondary">
+            The agent finished the {comments} comment{comments === 1 ? '' : 's'} you sent at{' '}
+            {timeOf(round.sentAt)}.
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={onDismiss}
+          aria-label="Dismiss"
+          className="text-github-text-muted hover:text-github-text-primary"
+        >
+          <X size={14} />
+        </button>
+      </div>
+      <button
+        type="button"
+        onClick={onOpen}
+        className="mt-3 flex w-full items-center justify-center gap-2 rounded-md bg-github-accent py-1.5 text-sm font-semibold text-white"
+      >
+        Open round {round.n} <CornerDownLeft size={13} />
+      </button>
+    </div>
+  );
+}
+
+/**
+ * The review's top level, in the banner: the whole change, then each round, one at a time.
+ * Everything below shows only the step picked here. `[` and `]` move between steps.
  */
 export function RoundSteps({
   rounds,
@@ -58,13 +160,11 @@ export function RoundSteps({
   reviewKey: string;
 }) {
   const { seen, markSeen } = useSeenRounds(reviewKey);
-  // A round counts as seen once you've had it open while the agent's summary was in.
   const current = rounds.find((round) => round.n === step);
-  const hasSummary = (current?.notes?.length ?? 0) > 0;
+  const currentReady = current ? isReady(current, rounds) : false;
   useEffect(() => {
-    if (current && hasSummary) markSeen(current.n);
+    if (current && currentReady) markSeen(current.n);
   });
-  if (rounds.length === 0) return null;
 
   const steps: (number | null)[] = [null, ...rounds.map((round) => round.n)];
   const index = steps.indexOf(step);
@@ -72,43 +172,59 @@ export function RoundSteps({
     const next = steps[index + offset];
     if (next !== undefined) onStep(next);
   };
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (target?.closest('input, textarea, [contenteditable="true"]')) return;
+      if (event.key === '[') go(-1);
+      if (event.key === ']') go(1);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
+
+  if (rounds.length === 0) return null;
 
   return (
-    <nav
-      aria-label="Rounds"
-      className="flex shrink-0 items-center gap-1 border-b border-github-border bg-github-bg-secondary px-3 py-1.5"
-    >
+    <nav aria-label="Rounds" className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto">
       <button
         type="button"
         onClick={() => go(-1)}
         disabled={index <= 0}
-        aria-label="Previous step"
-        className="rounded p-1 text-github-text-secondary hover:bg-github-bg-tertiary disabled:opacity-30"
+        aria-label="Previous step ([)"
+        className="rounded p-1 text-github-text-secondary hover:bg-black/5 disabled:opacity-30"
       >
         <ChevronLeft size={16} />
       </button>
       {steps.map((n, position) => {
         const round = rounds.find((r) => r.n === n);
-        const isNew = round && (round.notes?.length ?? 0) > 0 && !seen.includes(round.n);
+        const ready = round ? isReady(round, rounds) : true;
+        const isNew = round && ready && !seen.includes(round.n);
         const isPicked = n === step;
         return (
-          <div key={n ?? 'whole'} className="flex items-center">
+          <div key={n ?? 'whole'} className="flex shrink-0 items-center">
             {position > 0 && <span className="mx-1 h-px w-4 bg-github-border" aria-hidden />}
             <button
               type="button"
               onClick={() => onStep(n)}
               aria-current={isPicked ? 'step' : undefined}
-              className={`relative flex items-center gap-1.5 rounded-full border px-3 py-1 text-sm ${
+              title={round && !ready ? 'Sent; the agent has not finished it yet' : undefined}
+              className={`flex items-center gap-1.5 rounded-full border px-3 py-1 text-sm ${
                 isPicked
                   ? 'border-github-accent bg-github-accent font-semibold text-white'
-                  : 'border-github-border bg-github-bg-primary text-github-text-secondary hover:text-github-text-primary'
+                  : ready
+                    ? 'border-github-border bg-github-bg-primary text-github-text-primary hover:border-github-accent'
+                    : 'border-dashed border-github-border bg-transparent text-github-text-muted'
               }`}
             >
               {n === null ? 'Whole change' : `Round ${n}`}
-              {isNew && (
+              {round && !ready && (
+                <span className="text-xs font-normal">· sent {timeOf(round.sentAt)}</span>
+              )}
+              {isNew && !isPicked && (
                 <span
                   className="h-2 w-2 rounded-full bg-[#a371f7]"
-                  title="The agent finished this round since you last looked"
+                  title="Arrived since you last looked"
                 />
               )}
             </button>
@@ -119,8 +235,8 @@ export function RoundSteps({
         type="button"
         onClick={() => go(1)}
         disabled={index >= steps.length - 1}
-        aria-label="Next step"
-        className="rounded p-1 text-github-text-secondary hover:bg-github-bg-tertiary disabled:opacity-30"
+        aria-label="Next step (])"
+        className="rounded p-1 text-github-text-secondary hover:bg-black/5 disabled:opacity-30"
       >
         <ChevronRight size={16} />
       </button>

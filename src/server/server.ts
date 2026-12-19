@@ -34,7 +34,15 @@ import { GitDiffParser } from './git-diff.js';
 import { ReviewStore, type ReviewRound } from './reviewStore.js';
 import { pickSessionHue } from './sessionRegistry.js';
 import { parseChanges, patchBetween, snapshotWorkingTree } from './snapshot.js';
-import { buildThreadHistory, threadRange, type Stop, type ThreadHistory } from './threadHistory.js';
+import {
+  buildThreadHistory,
+  hunksHolding,
+  parseHunks,
+  splitPatchByFile,
+  threadRange,
+  type Stop,
+  type ThreadHistory,
+} from './threadHistory.js';
 import { parseUserSettingsPatch, readUserConfig, updateUserClientSettings } from './user-config.js';
 
 import {
@@ -1060,15 +1068,20 @@ export async function startServer(
   // For each comment, where its lines are now and what changed near them, round by round. Worked
   // out from saved copies of the code, never from what the agent says.
   const patchCache = new Map<string, string>();
-  app.get('/api/threads/history', (req, res) => {
-    const session = getOrCreateCommentSession(
-      getCommentSelectionFromQuery(req.query as Record<string, unknown>),
-    );
-    const now = reviewStore?.snapshotNow();
-    if (!now) {
-      res.json({ threads: {} });
-      return;
-    }
+  const cachedPatch = (from: string, to: string, paths: string[], context: number, now: string) => {
+    const key = `${from}:${to}:${context}:${paths.join('\0')}`;
+    const cached = patchCache.get(key);
+    if (cached !== undefined) return cached;
+    const patch = patchBetween(repositoryPath, from, to, paths, context);
+    if (to !== now) patchCache.set(key, patch);
+    return patch;
+  };
+
+  // Turns patch text for one file into the chunks the diff viewer draws.
+  const chunksOf = (patch: string) =>
+    patch ? (parser.parseStdinDiff(patch).files[0]?.chunks ?? []) : [];
+
+  function computeHistories(session: CommentSessionState, now: string) {
     const histories: Record<string, ThreadHistory> = {};
     for (const thread of session.threads) {
       const written = session.threadSnapshots[thread.id];
@@ -1081,16 +1094,84 @@ export async function startServer(
           .map((round) => ({ round: round.n, commit: round.snapshot ?? '' })),
         { round: -1, commit: now },
       ];
-      histories[thread.id] = buildThreadHistory(range.start, range.end, stops, (from, to) => {
-        const key = `${from}:${to}:${thread.filePath}`;
-        const cached = patchCache.get(key);
-        if (cached !== undefined) return cached;
-        const patch = patchBetween(repositoryPath, from, to, [thread.filePath], 0);
-        if (to !== now) patchCache.set(key, patch);
-        return patch;
-      });
+      histories[thread.id] = buildThreadHistory(range.start, range.end, stops, (from, to) =>
+        cachedPatch(from, to, [thread.filePath], 0, now),
+      );
     }
-    res.json({ threads: histories });
+    return histories;
+  }
+
+  // For each comment: where its lines are now and what changed near them, round by round, with
+  // each change as chunks the diff viewer can draw. Worked out from saved copies of the code,
+  // never from what the agent says.
+  app.get('/api/threads/history', (req, res) => {
+    const session = getOrCreateCommentSession(
+      getCommentSelectionFromQuery(req.query as Record<string, unknown>),
+    );
+    const now = reviewStore?.snapshotNow();
+    if (!now) {
+      res.json({ threads: {} });
+      return;
+    }
+    const histories = computeHistories(session, now);
+    const threads = Object.fromEntries(
+      Object.entries(histories).map(([id, history]) => {
+        const path = session.threads.find((thread) => thread.id === id)?.filePath ?? '';
+        return [
+          id,
+          {
+            ...history,
+            segments: history.segments.map((segment) => ({
+              ...segment,
+              chunks: chunksOf(
+                hunksHolding(
+                  cachedPatch(segment.from, segment.to, [path], 3, now),
+                  parseHunks(segment.patch),
+                  path,
+                ),
+              ),
+            })),
+          },
+        ];
+      }),
+    );
+    res.json({ threads });
+  });
+
+  // What a round changed that no comment explains: the hunks of its own diff that sit near none
+  // of the comments that took part in it. Often the most telling part of a round.
+  app.get('/api/rounds/:n/also', (req, res) => {
+    const session = getOrCreateCommentSession(
+      getCommentSelectionFromQuery(req.query as Record<string, unknown>),
+    );
+    const n = Number(req.params.n);
+    const round = session.rounds.find((r) => r.n === n);
+    const now = reviewStore?.snapshotNow();
+    const to = session.rounds.find((r) => r.n === n + 1)?.snapshot ?? now;
+    if (!round?.snapshot || !to || !now) {
+      res.status(404).json({ error: `No snapshot for send ${req.params.n}` });
+      return;
+    }
+    const explained = new Set<string>();
+    for (const [id, history] of Object.entries(computeHistories(session, now))) {
+      const path = session.threads.find((thread) => thread.id === id)?.filePath ?? '';
+      for (const segment of history.segments.filter((s) => s.round === n)) {
+        for (const hunk of parseHunks(segment.patch)) explained.add(`${path}:${hunk.oldStart}`);
+      }
+    }
+    const files = [...splitPatchByFile(cachedPatch(round.snapshot, to, [], 0, now))].flatMap(
+      ([path, patch]) => {
+        const unexplained = parseHunks(patch).filter(
+          (hunk) => !explained.has(`${path}:${hunk.oldStart}`),
+        );
+        if (unexplained.length === 0) return [];
+        const chunks = chunksOf(
+          hunksHolding(cachedPatch(round.snapshot ?? '', to, [path], 3, now), unexplained, path),
+        );
+        return chunks.length > 0 ? [{ path, chunks }] : [];
+      },
+    );
+    res.json({ round: n, files });
   });
 
   // What changed in the working tree since a send: the files, the new-side lines, and the patch.
