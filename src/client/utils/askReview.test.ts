@@ -1,17 +1,21 @@
 import { describe, expect, it } from 'vitest';
 
 import type { CommentThread, DiffChunk, DiffLine } from '../../types/diff';
+import { GENERAL_THREAD_PATH } from '../../utils/commentFormatting';
 import type { RoundThread, ThreadHistory } from '../hooks/useRounds';
 
 import {
   askOutcome,
   askPlace,
   contextChunk,
+  draftSummary,
   focusChunks,
   lensViewsFor,
+  lineNow,
   nextOpen,
   sideBySide,
   viewsNamed,
+  wholeFileRows,
 } from './askReview';
 
 const thread = (file: string): CommentThread =>
@@ -175,5 +179,61 @@ describe('nextOpen', () => {
   });
   it('returns null when every ask is settled', () => {
     expect(nextOpen(ids, () => true, 'a')).toBeNull();
+  });
+});
+
+describe('wholeFileRows', () => {
+  const line = (
+    type: DiffLine['type'],
+    content: string,
+    oldLineNumber?: number,
+    newLineNumber?: number,
+  ): DiffLine => ({ type, content, oldLineNumber, newLineNumber });
+  const chunk = (lines: DiffLine[]): DiffChunk => ({
+    header: '',
+    oldStart: 1,
+    oldLines: 0,
+    newStart: 1,
+    newLines: 0,
+    lines,
+  });
+
+  it('marks added lines and puts removed ones back where they were', () => {
+    const rows = wholeFileRows('a\nB\nc\nd\n', [
+      chunk([
+        line('normal', 'a', 1, 1),
+        line('delete', 'b', 2),
+        line('add', 'B', undefined, 2),
+        line('normal', 'c', 3, 3),
+      ]),
+    ]);
+    expect(rows.map((r) => `${r.type}:${r.content}`)).toEqual([
+      'normal:a',
+      'delete:b',
+      'add:B',
+      'normal:c',
+      'normal:d',
+    ]);
+  });
+
+  it('keeps lines removed at the end of the file', () => {
+    const rows = wholeFileRows('a\n', [chunk([line('normal', 'a', 1, 1), line('delete', 'z', 2)])]);
+    expect(rows.map((r) => r.content)).toEqual(['a', 'z']);
+  });
+});
+
+describe('draftSummary', () => {
+  it('counts line comments and whole-change comments apart', () => {
+    expect(draftSummary([part('src/a.ts'), part('src/b.ts'), part(GENERAL_THREAD_PATH)])).toBe(
+      '2 line comments, 1 on the whole change',
+    );
+    expect(draftSummary([part('src/a.ts')])).toBe('1 line comment');
+  });
+});
+
+describe('lineNow', () => {
+  it('follows a line past lines added and removed above it', () => {
+    const at = lineNow('a\nb\nc\nd\n', 'new\na\nc\nd\n');
+    expect([1, 2, 3, 4].map(at)).toEqual([2, undefined, 3, 4]);
   });
 });

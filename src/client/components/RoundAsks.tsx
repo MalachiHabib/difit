@@ -5,6 +5,7 @@ import {
   Equal,
   GitCompare,
   MessageSquare,
+  Maximize2,
   Reply,
   Send,
   Shapes,
@@ -42,6 +43,7 @@ import {
 import { diagramChanges } from '../utils/diagramEvents';
 
 import { AskCode } from './AskCode';
+import { AskPeek } from './AskPeek';
 import { CommentBodyRenderer } from './CommentBodyRenderer';
 import { CommentForm } from './CommentForm';
 import { ChangeTotals, Fact, plural, timeOf, useRoundChanges, viewIdsOf } from './RoundParts';
@@ -69,6 +71,8 @@ const isTyping = (target: EventTarget | null) =>
   target instanceof Element &&
   target.closest('input, textarea, select, [contenteditable="true"]') !== null;
 
+const lastLine = (line: CommentThread['line']) => (Array.isArray(line) ? line[1] : line);
+
 const hunkCount = (file: AlsoChangedFile) =>
   file.patch ? (file.patch.match(/^@@/gm) ?? []).length : file.chunks.length;
 
@@ -87,11 +91,17 @@ type Props = {
   alsoChanged: AlsoChangedFile[] | null;
   syntaxTheme?: AppearanceSettings['syntaxTheme'];
   reviewKey: string;
+  /** Where round `n`'s own diff comes from. */
+  roundDiffUrl: (n: number) => string;
   onReply: (threadId: string, body: string) => Promise<void>;
   onWholeComment: (body: string) => Promise<void>;
   onSend: () => void;
+  onLineComment: (file: string, line: number, body: string, code: string) => Promise<void>;
   onStep: (n: number | null) => void;
 };
+
+/** What the peek shows: the focused ask's file, or a file the round also changed. */
+type Peek = { kind: 'ask' } | { kind: 'also'; file: string };
 
 /**
  * A round, one ask at a time: a slim index of the comments you sent, and the one in focus with
@@ -145,13 +155,13 @@ export function RoundAsks(props: Props) {
   // Opens on the first ask still open, or on the end card when they're all settled.
   const [selected, setSelected] = useState<Item | null>(null);
   const [replyingTo, setReplyingTo] = useState<string | null>(null);
-  const [composing, setComposing] = useState(false);
+  const [peek, setPeek] = useState<Peek | null>(null);
   const [openedFor, setOpenedFor] = useState<number | null>(null);
   if (openedFor !== n && asks.length > 0) {
     setOpenedFor(n);
     setSelected(nextOpen(ids, isSettled, null) ?? 'done');
     setReplyingTo(null);
-    setComposing(false);
+    setPeek(null);
   }
   const current: Item =
     selected !== null && items.includes(selected) ? selected : (items[0] ?? 'done');
@@ -161,7 +171,7 @@ export function RoundAsks(props: Props) {
   const go = (item: Item) => {
     setSelected(item);
     setReplyingTo(null);
-    setComposing(false);
+    setPeek(null);
     pane.current?.scrollTo({ top: 0 });
   };
   const advance = (from: string) => {
@@ -176,24 +186,34 @@ export function RoundAsks(props: Props) {
     setSelected(id);
     setReplyingTo(id);
   };
-  const wholeComment = () => {
-    go('done');
-    setComposing(true);
-  };
+  const canPeek = currentAsk !== undefined && currentAsk.part.thread.file !== GENERAL_THREAD_PATH;
 
-  const keyState = { current, currentAsk, items, drafts: split.drafts.length };
+  const keyState = { current, currentAsk, items, peek, canPeek };
   const keyRef = useRef(keyState);
   keyRef.current = keyState;
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      const { current: at, currentAsk: ask, items: list, drafts } = keyRef.current;
-      if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
-        if (isTyping(event.target) || drafts === 0) return;
-        event.preventDefault();
-        props.onSend();
+      const {
+        current: at,
+        currentAsk: ask,
+        items: list,
+        peek: open,
+        canPeek: can,
+      } = keyRef.current;
+      if (isTyping(event.target) || event.metaKey || event.ctrlKey || event.altKey) return;
+      // Space opens the whole file around the ask; Space or Esc puts it away.
+      if (open) {
+        if (event.key === ' ' || event.key === 'Escape') {
+          event.preventDefault();
+          setPeek(null);
+        }
         return;
       }
-      if (isTyping(event.target) || event.metaKey || event.ctrlKey || event.altKey) return;
+      if (event.key === ' ' && can) {
+        event.preventDefault();
+        setPeek({ kind: 'ask' });
+        return;
+      }
       const index = list.indexOf(at);
       const move = (offset: number) => {
         const next = list[index + offset];
@@ -204,8 +224,6 @@ export function RoundAsks(props: Props) {
         k: () => move(-1),
         y: () => ask && looksRight(ask.part.thread.id),
         f: () => ask && followUp(ask.part.thread.id),
-        u: () => ask && setMark(n, ask.part.thread.id, null),
-        g: wholeComment,
       };
       const action = actions[event.key];
       if (!action) return;
@@ -220,6 +238,10 @@ export function RoundAsks(props: Props) {
 
   const settledCount = ids.filter(isSettled).length;
   const isLatest = !content.next;
+  const peekAsk = peek?.kind === 'ask' ? currentAsk : undefined;
+  const peekFile = peek?.kind === 'also' ? peek.file : peekAsk?.part.thread.file;
+  const peekPlace =
+    peekAsk && askPlace(peekAsk.part.thread.file, histories[peekAsk.part.thread.id], n);
 
   return (
     <div className="flex min-h-0 flex-1">
@@ -315,55 +337,91 @@ export function RoundAsks(props: Props) {
         <KeyHints />
       </aside>
 
-      <div ref={pane} className="min-w-0 flex-1 overflow-y-auto bg-github-bg-primary">
-        {currentAsk && (
-          <AskPane
-            key={`${n}:${currentAsk.part.thread.id}`}
-            ask={currentAsk}
-            alsoHere={also
-              .filter((f) => f.path === currentAsk.part.thread.file)
-              .reduce((sum, f) => sum + hunkCount(f), 0)}
-            onShowAlso={() => go('also')}
-            index={asks.indexOf(currentAsk)}
-            total={asks.length}
-            content={content}
-            history={histories[currentAsk.part.thread.id]}
-            diagramSource={after}
-            isCurrentSource={isLatest}
+      <div className="relative flex min-w-0 flex-1 flex-col">
+        <div ref={pane} className="min-h-0 flex-1 overflow-y-auto bg-github-bg-primary">
+          {currentAsk && (
+            <AskPane
+              key={`${n}:${currentAsk.part.thread.id}`}
+              ask={currentAsk}
+              alsoHere={also
+                .filter((f) => f.path === currentAsk.part.thread.file)
+                .reduce((sum, f) => sum + hunkCount(f), 0)}
+              onShowAlso={() => go('also')}
+              onPeek={() => setPeek({ kind: 'ask' })}
+              index={asks.indexOf(currentAsk)}
+              total={asks.length}
+              content={content}
+              history={histories[currentAsk.part.thread.id]}
+              diagramSource={after}
+              isCurrentSource={isLatest}
+              syntaxTheme={props.syntaxTheme}
+              mark={markOf(n, currentAsk.part.thread.id)}
+              followUp={followUpOf(currentAsk.part.thread.id)}
+              isReplying={replyingTo === currentAsk.part.thread.id}
+              onLooksRight={() => looksRight(currentAsk.part.thread.id)}
+              onFollowUp={() => followUp(currentAsk.part.thread.id)}
+              onCancelReply={() => setReplyingTo(null)}
+              onReply={async (body) => {
+                const id = currentAsk.part.thread.id;
+                await props.onReply(id, body);
+                setMark(n, id, 'follow');
+                advance(id);
+              }}
+              onUndo={() => setMark(n, currentAsk.part.thread.id, null)}
+            />
+          )}
+          {current === 'also' && (
+            <AlsoPane
+              files={also}
+              syntaxTheme={props.syntaxTheme}
+              n={n}
+              onPeek={(file) => setPeek({ kind: 'also', file })}
+            />
+          )}
+          {current === 'diagrams' && (
+            <DiagramsPane views={diagrams.views} source={after} isCurrent={isLatest} n={n} />
+          )}
+          {current === 'done' && (
+            <DonePane
+              content={content}
+              asks={asks}
+              isSettled={isSettled}
+              drafts={split.drafts}
+              onWholeComment={props.onWholeComment}
+              onSend={props.onSend}
+              onGo={go}
+              nextRound={rounds.find((r) => r.n === n + 1)}
+              isNextLatest={rounds.at(-1)?.n === n + 1}
+              onStep={props.onStep}
+            />
+          )}
+        </div>
+        {peek && peekFile && (
+          <AskPeek
+            key={peekFile}
+            file={peekFile}
+            title={
+              peekAsk ? (
+                <CommentBodyRenderer body={peekAsk.part.sent.map((m) => m.body).join('\n\n')} />
+              ) : (
+                'Changed, though none of your asks explains it'
+              )
+            }
+            when={content.next ? `as Round ${n} closed` : 'as it is now'}
+            at={content.next?.snapshot ?? 'working'}
+            roundDiffUrl={props.roundDiffUrl(n)}
+            mark={peekPlace?.range}
+            gone={peekPlace?.gone}
+            drafts={split.drafts
+              .filter((d) => d.thread.file === peekFile && d.thread.side !== 'old')
+              .map((d) => ({
+                id: d.thread.id,
+                line: histories[d.thread.id]?.end ?? lastLine(d.thread.line),
+                body: d.sent.at(-1)?.body ?? '',
+              }))}
             syntaxTheme={props.syntaxTheme}
-            mark={markOf(n, currentAsk.part.thread.id)}
-            followUp={followUpOf(currentAsk.part.thread.id)}
-            isReplying={replyingTo === currentAsk.part.thread.id}
-            onLooksRight={() => looksRight(currentAsk.part.thread.id)}
-            onFollowUp={() => followUp(currentAsk.part.thread.id)}
-            onCancelReply={() => setReplyingTo(null)}
-            onReply={async (body) => {
-              const id = currentAsk.part.thread.id;
-              await props.onReply(id, body);
-              setMark(n, id, 'follow');
-              advance(id);
-            }}
-            onUndo={() => setMark(n, currentAsk.part.thread.id, null)}
-          />
-        )}
-        {current === 'also' && <AlsoPane files={also} syntaxTheme={props.syntaxTheme} n={n} />}
-        {current === 'diagrams' && (
-          <DiagramsPane views={diagrams.views} source={after} isCurrent={isLatest} n={n} />
-        )}
-        {current === 'done' && (
-          <DonePane
-            content={content}
-            asks={asks}
-            isSettled={isSettled}
-            drafts={split.drafts}
-            composing={composing}
-            onCompose={setComposing}
-            onWholeComment={props.onWholeComment}
-            onSend={props.onSend}
-            onGo={go}
-            nextRound={rounds.find((r) => r.n === n + 1)}
-            isNextLatest={rounds.at(-1)?.n === n + 1}
-            onStep={props.onStep}
+            onComment={(line, body, code) => props.onLineComment(peekFile, line, body, code)}
+            onClose={() => setPeek(null)}
           />
         )}
       </div>
@@ -529,7 +587,7 @@ function KeyHints() {
         <Kbd>f</Kbd> follow up
       </span>
       <span>
-        <Kbd>g</Kbd> whole review
+        <Kbd>space</Kbd> whole file
       </span>
       <span>
         <Kbd>[</Kbd> <Kbd>]</Kbd> rounds
@@ -649,6 +707,7 @@ function AskPane({
   ask,
   alsoHere,
   onShowAlso,
+  onPeek,
   index,
   total,
   content,
@@ -669,6 +728,7 @@ function AskPane({
   /** Changes in the same file this round that no ask explains. */
   alsoHere: number;
   onShowAlso: () => void;
+  onPeek: () => void;
   index: number;
   total: number;
   content: RoundContent;
@@ -744,13 +804,15 @@ function AskPane({
       </div>
 
       {chunks && chunks.length > 0 && (
-        <AskCode
-          chunks={chunks}
-          file={file}
-          syntaxTheme={syntaxTheme}
-          mark={place.gone ? undefined : place.range}
-          gone={place.gone}
-        />
+        <Peekable onPeek={onPeek} hint={<Kbd>space</Kbd>}>
+          <AskCode
+            chunks={chunks}
+            file={file}
+            syntaxTheme={syntaxTheme}
+            mark={place.gone ? undefined : place.range}
+            gone={place.gone}
+          />
+        </Peekable>
       )}
       {ask.outcome === 'unchanged' && chunks && (
         <Fact>
@@ -857,7 +919,6 @@ function Verdict({
           type="button"
           onClick={onUndo}
           className="flex items-center gap-1 text-xs text-github-text-secondary hover:text-github-text-primary"
-          title="Undo (u)"
         >
           <Undo2 size={12} /> Undo
         </button>
@@ -884,14 +945,52 @@ function Verdict({
   );
 }
 
+/** Code that opens the whole file around it. Selecting text in it doesn't. */
+function Peekable({
+  onPeek,
+  hint,
+  label,
+  children,
+}: {
+  onPeek: () => void;
+  hint?: ReactNode;
+  label?: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <div className="space-y-1.5">
+      <div className="flex items-center justify-between gap-3">
+        <span className="font-mono text-xs text-github-text-secondary">{label}</span>
+        <button
+          type="button"
+          onClick={onPeek}
+          className="flex shrink-0 items-center gap-1.5 text-xs text-github-text-secondary hover:text-github-text-primary"
+        >
+          <Maximize2 size={12} /> See the whole file {hint}
+        </button>
+      </div>
+      <div
+        className="cursor-zoom-in rounded-lg hover:ring-2 hover:ring-github-border"
+        onClick={() => {
+          if (window.getSelection()?.isCollapsed !== false) onPeek();
+        }}
+      >
+        {children}
+      </div>
+    </div>
+  );
+}
+
 function AlsoPane({
   files,
   syntaxTheme,
   n,
+  onPeek,
 }: {
   files: AlsoChangedFile[];
   syntaxTheme?: AppearanceSettings['syntaxTheme'];
   n: number;
+  onPeek: (file: string) => void;
 }) {
   return (
     <article className="mx-auto max-w-[1180px] space-y-5 px-8 pb-16 pt-6">
@@ -902,14 +1001,13 @@ function AlsoPane({
         <Fact>Changes none of your asks explains. Worth a look: nobody asked for them.</Fact>
       </header>
       {files.map((file) => (
-        <section key={file.path} className="space-y-1.5">
-          <div className="font-mono text-xs text-github-text-secondary">{file.path}</div>
+        <Peekable key={file.path} label={file.path} onPeek={() => onPeek(file.path)}>
           <AskCode
             chunks={file.patch ? focusChunks(file.chunks, file.patch) : file.chunks}
             file={file.path}
             syntaxTheme={syntaxTheme}
           />
-        </section>
+        </Peekable>
       ))}
     </article>
   );
@@ -960,8 +1058,6 @@ function DonePane({
   isSettled,
   drafts,
   isNextLatest,
-  composing,
-  onCompose,
   onWholeComment,
   onSend,
   onGo,
@@ -973,14 +1069,13 @@ function DonePane({
   isSettled: (id: string) => boolean;
   drafts: RoundThread[];
   isNextLatest: boolean;
-  composing: boolean;
-  onCompose: (open: boolean) => void;
   onWholeComment: (body: string) => Promise<void>;
   onSend: () => void;
   onGo: (item: Item) => void;
   nextRound: Round | undefined;
   onStep: (n: number | null) => void;
 }) {
+  const [composing, onCompose] = useState(false);
   const n = content.round.n;
   const followUps = drafts.length;
   // The send that closed this round is still with the agent: say so once, with no status.
@@ -1096,7 +1191,6 @@ function DonePane({
             >
               <MessageSquare size={14} />
               <span className="flex-1">Comment on the whole review…</span>
-              <Kbd>g</Kbd>
             </button>
           )}
         </div>

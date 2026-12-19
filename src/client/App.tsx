@@ -1764,7 +1764,11 @@ function App() {
                     alsoChanged={alsoChanged}
                     syntaxTheme={settings.syntaxTheme}
                     reviewKey={commentsContextKey ?? 'review'}
+                    roundDiffUrl={(n) => getCommentApiUrl(`/api/rounds/${n}/diff`)}
                     onReply={handleReplyToThread}
+                    onLineComment={(file, line, body, code) =>
+                      handleAddComment(file, line, body, code, 'new')
+                    }
                     onWholeComment={(body) =>
                       handleAddComment(GENERAL_THREAD_PATH, 1, body, undefined, 'new')
                     }

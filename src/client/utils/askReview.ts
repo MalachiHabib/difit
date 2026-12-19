@@ -1,3 +1,5 @@
+import { diffLines } from 'diff';
+
 import type { DiffChunk, DiffLine } from '../../types/diff';
 import { GENERAL_THREAD_PATH } from '../../utils/commentFormatting';
 import type { RoundContent, RoundThread, ThreadHistory } from '../hooks/useRounds';
@@ -260,4 +262,67 @@ export function nextOpen(ids: string[], isSettled: (id: string) => boolean, from
     if (id !== undefined && !isSettled(id)) return id;
   }
   return null;
+}
+
+/**
+ * A whole file as it stood after a round, with the round's changes in place: added lines marked,
+ * and removed lines put back, struck, where they were. `chunks` are the round's chunks for the file.
+ */
+export function wholeFileRows(text: string, chunks: DiffChunk[]): DiffLine[] {
+  const all = text.split('\n');
+  if (all.at(-1) === '') all.pop();
+  const added = new Set<number>();
+  // Removed lines, by the line now in their place.
+  const removedBefore = new Map<number, DiffLine[]>();
+  for (const chunk of chunks) {
+    chunk.lines.forEach((line, index) => {
+      if (line.type === 'add' && line.newLineNumber !== undefined) added.add(line.newLineNumber);
+      if (line.type !== 'delete') return;
+      const next = chunk.lines.slice(index + 1).find((l) => l.type !== 'delete');
+      const previous = chunk.lines
+        .slice(0, index)
+        .reverse()
+        .find((l) => l.type !== 'delete' && l.newLineNumber !== undefined);
+      const anchor = next?.newLineNumber ?? (previous?.newLineNumber ?? 0) + 1;
+      removedBefore.set(anchor, [...(removedBefore.get(anchor) ?? []), line]);
+    });
+  }
+  const rows: DiffLine[] = [];
+  for (let n = 1; n <= all.length + 1; n += 1) {
+    rows.push(...(removedBefore.get(n) ?? []));
+    if (n > all.length) break;
+    rows.push({
+      type: added.has(n) ? 'add' : 'normal',
+      content: all[n - 1] ?? '',
+      newLineNumber: n,
+    });
+  }
+  return rows;
+}
+
+/** What waits for the next send, in words: "2 line comments, 1 on the whole change". */
+export function draftSummary(drafts: RoundThread[]): string {
+  const whole = drafts.filter(isGeneral).length;
+  const lines = drafts.length - whole;
+  const parts = [
+    lines > 0 ? `${lines} line comment${lines === 1 ? '' : 's'}` : '',
+    whole > 0 ? `${whole} on the whole change` : '',
+  ].filter(Boolean);
+  return parts.join(', ');
+}
+
+/** Finds where a line of `then` is in `now`, or undefined when it has changed or gone. */
+export function lineNow(then: string, now: string): (line: number) => number | undefined {
+  const found = new Map<number, number>();
+  let old = 1;
+  let current = 1;
+  for (const part of diffLines(then, now)) {
+    const count = part.count ?? 0;
+    if (!part.added && !part.removed) {
+      for (let i = 0; i < count; i += 1) found.set(old + i, current + i);
+    }
+    if (!part.added) old += count;
+    if (!part.removed) current += count;
+  }
+  return (line) => found.get(line);
 }
