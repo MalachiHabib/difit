@@ -1,10 +1,7 @@
-import React, { useRef, useState } from 'react';
-
-import { applyReviewAsk, REVIEW_ASKS, type ReviewAsk } from '../../utils/reviewAsks';
+import React, { useState } from 'react';
 
 import { CommentBodyRenderer, hasSuggestionInBody } from './CommentBodyRenderer';
 import type { AppearanceSettings } from './SettingsModal';
-import { SuggestionTemplateButton } from './SuggestionTemplateButton';
 
 interface CommentFormProps {
   onSubmit: (body: string) => Promise<void>;
@@ -17,8 +14,6 @@ interface CommentFormProps {
   title?: string;
   submitLabel?: string;
   placeholder?: string;
-  /** Shows the What if and Diagram buttons, which start the comment with that ask. */
-  showAsks?: boolean;
 }
 
 type CommentFormMode = 'edit' | 'preview';
@@ -34,12 +29,10 @@ export function CommentForm({
   title = 'Add a comment',
   submitLabel = 'Submit',
   placeholder = 'Leave a comment...',
-  showAsks = false,
 }: CommentFormProps) {
   const [body, setBody] = useState(initialValue);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [mode, setMode] = useState<CommentFormMode>('edit');
-  const textareaRef = useRef<HTMLTextAreaElement>(null);
   const hasSuggestion = hasSuggestionInBody(body);
   const effectiveMode: CommentFormMode = hasSuggestion ? mode : 'edit';
 
@@ -58,15 +51,6 @@ export function CommentForm({
     } finally {
       setIsSubmitting(false);
     }
-  };
-
-  const handleAsk = (ask: ReviewAsk) => {
-    const next = applyReviewAsk(body, ask);
-    setBody(next);
-    requestAnimationFrame(() => {
-      textareaRef.current?.focus();
-      textareaRef.current?.setSelectionRange(next.length, next.length);
-    });
   };
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
@@ -92,7 +76,7 @@ export function CommentForm({
         <span className="text-sm font-medium" style={{ color: 'var(--color-yellow-path-text)' }}>
           {title}
         </span>
-        {hasSuggestion ? (
+        {hasSuggestion && (
           <div className="flex items-center border border-github-border rounded-md overflow-hidden">
             <button
               type="button"
@@ -117,27 +101,6 @@ export function CommentForm({
               Preview
             </button>
           </div>
-        ) : (
-          <div className="flex items-center gap-1">
-            {showAsks &&
-              REVIEW_ASKS.map((ask) => (
-                <button
-                  key={ask.tag}
-                  type="button"
-                  onClick={() => handleAsk(ask)}
-                  className="text-xs px-2.5 py-1.5 bg-github-bg-tertiary text-github-text-primary border border-github-border rounded hover:opacity-80 transition-all"
-                  title={`Start with "${ask.prefix.trim()}"`}
-                >
-                  {ask.label}
-                </button>
-              ))}
-            <SuggestionTemplateButton
-              selectedCode={selectedCode}
-              value={body}
-              onChange={setBody}
-              textareaRef={textareaRef}
-            />
-          </div>
         )}
       </div>
 
@@ -152,7 +115,6 @@ export function CommentForm({
         </div>
       ) : (
         <textarea
-          ref={textareaRef}
           className="w-full min-h-[60px] mb-2 resize-y bg-github-bg-secondary border border-github-border rounded px-3 py-2 text-github-text-primary text-sm leading-6 focus:outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/30 focus:min-h-[80px] disabled:opacity-50"
           value={body}
           onChange={(e) => setBody(e.target.value)}

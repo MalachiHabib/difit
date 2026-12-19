@@ -22,7 +22,6 @@ import {
 import { DEFAULT_DIFF_VIEW_MODE, normalizeDiffViewMode } from '../utils/diffMode';
 import { GENERAL_THREAD_PATH, isPlanThreadPath } from '../utils/commentFormatting';
 import { mergeCommentThreads } from '../utils/commentImports';
-import { getReviewAskTag } from '../utils/reviewAsks';
 import type { ReviewSubmissions } from '../utils/agentStatus';
 import { createDiffSelection, getDiffSelectionKey } from '../utils/diffSelection';
 
@@ -1047,11 +1046,9 @@ function App() {
       codeContent?: string,
       side?: DiffSide,
     ): Promise<void> => {
-      const askTag = getReviewAskTag(body);
       addThread({
         filePath: file,
         body,
-        ...(askTag ? { tags: [askTag] } : {}),
         side: side || 'new',
         line: typeof line === 'number' ? line : { start: line[0], end: line[1] },
         codeSnapshot:
