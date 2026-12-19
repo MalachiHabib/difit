@@ -140,7 +140,7 @@ function repliedIn(message: DiffCommentMessage, rounds: Round[]): number {
 }
 
 /** One thread's part in a round: what you sent in it, and what the agent said back after. */
-type RoundThread = {
+export type RoundThread = {
   thread: CommentThread;
   sent: DiffCommentMessage[];
   replies: DiffCommentMessage[];

@@ -100,7 +100,7 @@ function SegmentRow({ segment, open }: { segment: ThreadSegment; open?: boolean 
  * What changed near a comment since you wrote it, round by round, from saved copies of the code.
  * `only` limits it to one round.
  */
-function ThreadChanges({
+export function ThreadChanges({
   history,
   only,
   open,
@@ -139,11 +139,18 @@ function ThreadChanges({
 }
 
 /** Under each comment in the diff: what changed near it since you wrote it. */
-export function ThreadChangesFooter({ history }: { history: ThreadHistory | undefined }) {
+export function ThreadChangesFooter({
+  history,
+  only,
+}: {
+  history: ThreadHistory | undefined;
+  /** Shows one round's changes alone. */
+  only?: number;
+}) {
   if (!history) return null;
   return (
     <div className="ml-4 pl-3 pt-1">
-      <ThreadChanges history={history} />
+      <ThreadChanges history={history} only={only} open={only !== undefined} />
     </div>
   );
 }

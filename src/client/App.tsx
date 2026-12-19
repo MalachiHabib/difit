@@ -41,10 +41,12 @@ import { CommentsListModal } from './components/CommentsListModal';
 import { ConversationsPanel } from './components/ConversationsPanel';
 import { ThreadFooterContext } from './components/CommentThreadCard';
 import { ChangedLines } from './components/Rounds';
-import { asMergedChunks, RoundBar, roundThreadsByFile, useRoundDiff } from './components/RoundView';
+import { asMergedChunks, roundThreadsByFile, useRoundDiff } from './components/RoundView';
+import { RoundSteps, useRoundStep } from './components/RoundSteps';
+import { RoundSummary } from './components/RoundSummary';
 import { ThreadChangesFooter, viewIdsOf } from './components/RoundParts';
 import { DiagramViewsContext } from './components/CommentBodyRenderer';
-import { useRounds, useThreadHistories } from './hooks/useRounds';
+import { splitRounds, useRounds, useThreadHistories } from './hooks/useRounds';
 import { DiffQuickMenu } from './components/DiffQuickMenu';
 import { DiffViewer } from './components/DiffViewer';
 import { FileList } from './components/FileList';
@@ -296,11 +298,15 @@ function App() {
     threads.length,
   );
   // Which round the diff shows on its own, or null for the whole change.
-  const [viewRound, setViewRound] = useState<number | null>(null);
+  const [viewRound, setViewRound] = useRoundStep(rounds);
+  const [roundTab, setRoundTab] = useState<'summary' | 'changes'>('summary');
+  useEffect(() => setRoundTab('summary'), [viewRound]);
   const roundFiles = useRoundDiff(getCommentApiUrl, viewRound, diffDataVersion);
   const roundFooter = useCallback(
-    (thread: CommentThread) => <ThreadChangesFooter history={threadHistories[thread.id]} />,
-    [threadHistories],
+    (thread: CommentThread) => (
+      <ThreadChangesFooter history={threadHistories[thread.id]} only={viewRound ?? undefined} />
+    ),
+    [threadHistories, viewRound],
   );
   const [bootstrappedCommentsKey, setBootstrappedCommentsKey] = useState<string | null>(null);
   const hasBootstrappedComments =
@@ -651,6 +657,14 @@ function App() {
         : roundThreadsByFile(normalizedThreads, rounds, threadHistories, viewRound),
     [viewRound, normalizedThreads, rounds, threadHistories],
   );
+  // With a round picked, the side panel lists only that round's comments.
+  const roundPanelThreads = useMemo(() => {
+    if (viewRound === null) return [];
+    const content = splitRounds(sortedConversationThreads, rounds).contents.find(
+      (c) => c.round.n === viewRound,
+    );
+    return [...(content?.general ?? []), ...(content?.threads ?? [])].map((part) => part.thread);
+  }, [viewRound, sortedConversationThreads, rounds]);
   const threadsByFile = useMemo(() => {
     const map = new Map<string, CommentThread[]>();
     normalizedThreads.forEach((thread) => {
@@ -1409,6 +1423,11 @@ function App() {
     setMainView('files');
     window.requestAnimationFrame(() => scrollFileIntoDiffContainer(path));
   };
+  // In a round, files open on the round's own changes.
+  const openRoundFile = (path: string) => {
+    setRoundTab('changes');
+    window.setTimeout(() => scrollFileIntoDiffContainer(path), 50);
+  };
 
   const canOpenInEditor =
     diffData.openInEditorAvailable !== false &&
@@ -1637,6 +1656,12 @@ function App() {
                 </div>
               </div>
             </header>
+            <RoundSteps
+              rounds={rounds}
+              step={viewRound}
+              onStep={setViewRound}
+              reviewKey={commentsContextKey ?? 'review'}
+            />
             {revisionOptions && (
               <RevisionDetailModal
                 key={isRevisionModalOpen ? getDiffSelectionKey(selectedRevision) : 'closed'}
@@ -1687,8 +1712,8 @@ function App() {
                 >
                   <div className="flex-1 overflow-y-auto">
                     <FileList
-                      files={diffData.files}
-                      onScrollToFile={openFile}
+                      files={viewRound !== null ? (roundFiles ?? []) : diffData.files}
+                      onScrollToFile={viewRound !== null ? openRoundFile : openFile}
                       onFileSelected={isMobile ? handleMobileFileSelected : undefined}
                       comments={normalizedThreads}
                       reviewedFiles={viewedFiles}
@@ -1724,7 +1749,31 @@ function App() {
               )}
 
               <div className="flex min-w-0 flex-1 flex-col">
-                {reviewWidgets.length > 0 && (
+                {viewRound !== null && (
+                  <RoundTabs tab={roundTab} onChange={setRoundTab} fileCount={roundFiles?.length} />
+                )}
+                {viewRound !== null && roundTab === 'summary' && (
+                  <div className="min-h-0 flex-1 overflow-y-auto">
+                    <RoundSummary
+                      n={viewRound}
+                      threads={normalizedThreads}
+                      rounds={rounds}
+                      histories={threadHistories}
+                      latestChanges={latestChanges}
+                      changesBetween={changesBetween}
+                      diagramSource={lensWidget?.source}
+                      onShowChange={(thread) => {
+                        setRoundTab('changes');
+                        window.setTimeout(() => {
+                          document
+                            .getElementById(`comment-thread-${thread.id}`)
+                            ?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+                        }, 300);
+                      }}
+                    />
+                  </div>
+                )}
+                {viewRound === null && reviewWidgets.length > 0 && (
                   <MainTabs
                     view={activeView}
                     onChange={setMainView}
@@ -1732,7 +1781,7 @@ function App() {
                     fileCount={diffData.files.length}
                   />
                 )}
-                {activeView === 'overview' && (
+                {viewRound === null && activeView === 'overview' && (
                   <div className="min-h-0 flex-1">
                     <ReviewOverview
                       page
@@ -1745,22 +1794,8 @@ function App() {
                 )}
                 <main
                   ref={diffScrollContainerRef}
-                  className={`flex-1 overflow-y-auto ${activeView === 'overview' ? 'hidden' : ''} ${showMobileCommentsBar ? 'pb-16' : ''}`}
+                  className={`flex-1 overflow-y-auto ${(viewRound !== null ? roundTab !== 'changes' : activeView === 'overview') ? 'hidden' : ''} ${showMobileCommentsBar ? 'pb-16' : ''}`}
                 >
-                  <RoundBar
-                    threads={normalizedThreads}
-                    rounds={rounds}
-                    picked={viewRound}
-                    onPick={setViewRound}
-                    roundFiles={roundFiles}
-                    latestChanges={latestChanges}
-                    changesBetween={changesBetween}
-                    diagramSource={lensWidget?.source}
-                    onSelect={(thread) => {
-                      setViewRound(null);
-                      handleSelectConversation(thread);
-                    }}
-                  />
                   {viewRound !== null ? (
                     roundFiles === null ? (
                       <p className="px-4 text-sm text-github-text-muted">Reading the round…</p>
@@ -1774,6 +1809,7 @@ function App() {
                         return (
                           <div
                             key={`round-${file.path}`}
+                            id={getFileElementId(file.path)}
                             data-file-path={file.path}
                             className="mb-6"
                           >
@@ -1922,7 +1958,7 @@ function App() {
                   agentWorking={isAgentWorking}
                   agentListening={submissions?.agentListening === true}
                   onSendToAgent={() => void handleSendToAgent()}
-                  threads={sortedConversationThreads}
+                  threads={viewRound !== null ? roundPanelThreads : sortedConversationThreads}
                   onSelect={handleSelectConversation}
                   comments={widgetComments}
                 />
@@ -2038,6 +2074,49 @@ function MainTabs({
     >
       {tab('overview', 'Overview', overviewCount, Shapes)}
       {tab('files', 'Files changed', fileCount, FileCode)}
+    </div>
+  );
+}
+
+/** A round's own tabs: its summary, and its changes alone. */
+function RoundTabs({
+  tab,
+  onChange,
+  fileCount,
+}: {
+  tab: 'summary' | 'changes';
+  onChange: (tab: 'summary' | 'changes') => void;
+  fileCount: number | undefined;
+}) {
+  const item = (id: 'summary' | 'changes', label: string, Icon: typeof Shapes) => (
+    <button
+      type="button"
+      role="tab"
+      aria-selected={tab === id}
+      onClick={() => onChange(id)}
+      className={`-mb-px flex items-center gap-2 border-b-2 px-3 py-2 text-sm transition-colors ${
+        tab === id
+          ? 'border-github-accent font-semibold text-github-text-primary'
+          : 'border-transparent text-github-text-secondary hover:text-github-text-primary'
+      }`}
+    >
+      <Icon size={16} className={tab === id ? 'text-github-accent' : ''} />
+      {label}
+      {id === 'changes' && fileCount !== undefined && (
+        <span className="rounded-full bg-github-bg-tertiary px-2 text-xs font-normal text-github-text-secondary">
+          {fileCount}
+        </span>
+      )}
+    </button>
+  );
+  return (
+    <div
+      role="tablist"
+      aria-label="Round"
+      className="flex shrink-0 items-end gap-1 border-b border-github-border bg-github-bg-primary px-4 pt-1"
+    >
+      {item('summary', 'Summary', Shapes)}
+      {item('changes', 'Changes in this round', FileCode)}
     </div>
   );
 }
