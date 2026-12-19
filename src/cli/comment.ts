@@ -25,6 +25,13 @@ function threadLocation(thread: AckThread): string {
   return `${thread.filePath}:L${line}`;
 }
 
+/** Tells the agent how to answer a design question, at the moment it has one. */
+const howToAnswer = (port: number) =>
+  [
+    `Answer with: difit look answer --port ${port} <id> "<markdown>" (or on stdin).`,
+    "Show it rather than describe it: a ```mermaid diagram, or a line that is only `path:from-to`, which difit draws as that code. Don't change any code; the reviewer sends a comment when they want it built.",
+  ].join('\n');
+
 function handleCommandError(error: unknown, port: number): never {
   if (error instanceof TypeError && error.message.includes('fetch failed')) {
     console.error(`Error: Cannot connect to difit server on port ${port}. Is the server running?`);
@@ -192,15 +199,16 @@ export function createCommentCommand(): Command {
       const submissionsUrl = `${base}/api/review-submissions?agent=1${
         agentName ? `&name=${encodeURIComponent(agentName)}` : ''
       }`;
-      const readSends = async () => {
+      const readState = async () => {
         const response = await fetch(submissionsUrl);
         if (!response.ok) throw new Error('This difit server has no "Send to agent" support');
-        return ((await response.json()) as { count: number }).count;
+        const state = (await response.json()) as { count: number; questions?: number };
+        return { sends: state.count, questions: state.questions ?? 0 };
       };
 
       let after = opts.after;
       try {
-        const sends = await readSends();
+        const { sends } = await readState();
         after ??= sends;
         // Waiting again means the agent has finished its turn, unless a send is already queued.
         // With --after it has also dealt with that send, so the round is ready to review.
@@ -219,20 +227,28 @@ export function createCommentCommand(): Command {
 
       for (;;) {
         await new Promise((resolve) => setTimeout(resolve, opts.interval));
-        let sends: number;
+        let state: Awaited<ReturnType<typeof readState>>;
         try {
-          sends = await readSends();
+          state = await readState();
         } catch {
           console.log(`difit on port ${opts.port} has stopped; the review is over.`);
           process.exitCode = 2;
           return;
         }
+        const { sends, questions } = state;
+        if (questions > 0) {
+          const taken = await fetch(`${base}/api/looks/take`, { method: 'POST' });
+          const { text } = (await taken.json()) as { text: string };
+          console.log(`${text}\n\n${howToAnswer(opts.port)}`);
+        }
         if (sends > after) {
           const text = await (await fetch(`${base}/api/comments-output`)).text();
           console.log(text.trim() ? text : 'No comments.');
           console.log(`Send #${sends}. Wait for the next one with --after ${sends}.`);
-          return;
+        } else if (questions > 0) {
+          console.log(`Nothing was sent. Wait again with --after ${after}.`);
         }
+        if (questions > 0 || sends > after) return;
       }
     });
 

@@ -4,6 +4,7 @@ import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'fs';
 import { join, resolve } from 'path';
 
 import type { DiffCommentThread } from '../types/diff.js';
+import type { Look } from '../types/look.js';
 
 import { keepSnapshot, snapshotWorkingTree } from './snapshot.js';
 
@@ -30,6 +31,8 @@ export type StoredReview = {
   threadSnapshots: Record<string, string>;
   /** How many sends there have been, so an agent's `--after` still counts after a relaunch. */
   sends?: number;
+  /** Design conversations the reviewer hasn't settled. */
+  looks?: Look[];
 };
 
 const EMPTY: StoredReview = { threads: [], rounds: [], threadSnapshots: {} };
@@ -59,6 +62,7 @@ export class ReviewStore {
             ? stored.threadSnapshots
             : {},
         sends: typeof stored.sends === 'number' ? stored.sends : undefined,
+        looks: Array.isArray(stored.looks) ? stored.looks : [],
       };
     } catch {
       return structuredClone(EMPTY);

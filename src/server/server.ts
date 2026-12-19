@@ -29,10 +29,13 @@ import {
   resolveEditorOption,
   EDITOR_OPTIONS,
 } from '../utils/editorOptions.js';
+import { formatHeldSpots, formatQuestion, isOpenLook, isWaiting } from '../utils/looks.js';
+import { createId } from '../utils/createId.js';
 import { AGENT_HEADER, type ReviewSubmissions } from '../utils/agentStatus.js';
 import { getFileExtension } from '../utils/fileUtils.js';
 
 import { FileWatcherService } from './file-watcher.js';
+import { enclosing, lookAround } from './lookAround.js';
 import { WidgetFiles } from './widgetFiles.js';
 import { GitDiffParser } from './git-diff.js';
 import { ReviewStore, type ReviewRound } from './reviewStore.js';
@@ -62,6 +65,7 @@ import {
   type RevisionsResponse,
   type ReviewWidget,
 } from '@/types/diff.js';
+import type { Look } from '../types/look.js';
 import {
   createDiffSelection,
   diffSelectionsEqual,
@@ -166,6 +170,7 @@ interface CommentSessionState {
   version: number;
   rounds: ReviewRound[];
   threadSnapshots: Record<string, string>;
+  looks: Look[];
 }
 
 function createResolvedCommentSelection(
@@ -348,6 +353,7 @@ export async function startServer(
       agentListening: isAgentListening(),
       agentName: lastAgentName,
       agentLastSeen: lastAgentSeenAt ? new Date(lastAgentSeenAt).toISOString() : null,
+      questions: untakenLooks().length,
     };
   };
 
@@ -476,12 +482,14 @@ export async function startServer(
       version: threads.length > 0 ? 1 : 0,
       rounds: stored.rounds,
       threadSnapshots: stored.threadSnapshots,
+      looks: stored.looks ?? [],
     });
     noteThreadSnapshots(key, commentSessions.get(key));
     reviewStore?.write(key, {
       threads,
       rounds: stored.rounds,
       threadSnapshots: stored.threadSnapshots,
+      looks: stored.looks,
     });
     const lastRound = stored.rounds.at(-1);
     if (lastRound) {
@@ -507,6 +515,7 @@ export async function startServer(
       rounds: session.rounds,
       threadSnapshots: session.threadSnapshots,
       sends: reviewSubmissions,
+      looks: session.looks,
     });
   }
 
@@ -530,6 +539,8 @@ export async function startServer(
       .filter((widget) => widget.type === 'likec4' && widget.file)
       .map((widget) => ({ path: widget.file?.path ?? '', source: widget.source }));
     session.rounds = [...session.rounds, { n, send, sentAt, snapshot, diagrams }];
+    // A look that became a comment goes out with it, so there's nothing left to come back to.
+    session.looks = openLooks(session);
     saveCommentSession(currentCommentSelection, session);
     fileWatcher.broadcast({
       type: 'commentsChanged',
@@ -550,6 +561,27 @@ export async function startServer(
       version: session.version,
       timestamp: round.doneAt,
     });
+  }
+
+  // Questions an agent has been handed. Kept in memory, so after a relaunch they go out again.
+  const takenQuestions = new Set<string>();
+
+  function openLooks(session: CommentSessionState): Look[] {
+    const threadIds = new Set(session.threads.map((thread) => thread.id));
+    return session.looks.filter((look) => isOpenLook(look, threadIds));
+  }
+
+  function untakenLooks(): Look[] {
+    return openLooks(getOrCreateCommentSession(currentCommentSelection)).filter(
+      (look) => isWaiting(look) && !takenQuestions.has(look.messages.at(-1)?.id ?? ''),
+    );
+  }
+
+  function saveLooks(session: CommentSessionState, looks: Look[]) {
+    session.looks = looks;
+    const selection = currentCommentSelection;
+    if (session === getOrCreateCommentSession(selection)) saveCommentSession(selection, session);
+    fileWatcher.broadcast({ type: 'looksChanged', timestamp: new Date().toISOString() });
   }
 
   function getCommentSelectionFromQuery(query: Record<string, unknown>): DiffSelection {
@@ -585,6 +617,7 @@ export async function startServer(
       version: 0,
       rounds: stored.rounds,
       threadSnapshots: stored.threadSnapshots,
+      looks: ('looks' in stored && stored.looks) || [],
     };
     commentSessions.set(key, nextSession);
     return nextSession;
@@ -1297,7 +1330,8 @@ export async function startServer(
       session.threads.length > 0 ? formatCommentsOutput(session.threads.map(toCommentThread)) : '';
     const commit =
       commitRequest?.send === reviewSubmissions ? formatCommitRequest(commitRequest) : '';
-    res.send([comments, commit].filter(Boolean).join('\n\n'));
+    const held = formatHeldSpots(openLooks(session));
+    res.send([comments, held, commit].filter(Boolean).join('\n\n'));
   });
 
   const readText = (body: unknown, key: string): string | null => {
@@ -1305,6 +1339,145 @@ export async function startServer(
       body && typeof body === 'object' ? (body as Record<string, unknown>)[key] : null;
     return typeof value === 'string' ? value.trim() : null;
   };
+
+  // The code under review as text: the working tree, or the commit being reviewed.
+  const reviewedRef = () => {
+    const target = currentSelection.targetCommitish;
+    return WORKING_TREE_TARGETS.has(target) ? undefined : target;
+  };
+  const readReviewed = async (file: string) =>
+    (await parser.getBlobContent(file, reviewedRef() ?? 'working')).toString('utf8');
+
+  app.get('/api/look-around', async (req, res) => {
+    const { file, line, name } = req.query;
+    const path = parseRepositoryRelativePath(file);
+    if (options.stdinDiff || !path.ok) {
+      res.status(400).json({ error: path.ok ? 'There is no code to look at' : path.error });
+      return;
+    }
+    try {
+      const around = await lookAround({
+        repoPath: repositoryPath,
+        ref: reviewedRef(),
+        read: readReviewed,
+        file: path.path,
+        line: Number(line) || 1,
+        name: typeof name === 'string' ? name : undefined,
+      });
+      res.json({
+        ...around,
+        code: (await readReviewed(path.path))
+          .split('\n')
+          .slice(around.start - 1, around.end)
+          .join('\n'),
+      });
+    } catch {
+      res.status(404).json({ error: 'File not found' });
+    }
+  });
+
+  app.get('/api/looks', (req, res) => {
+    res.json({ looks: getOrCreateCommentSession(getCommentSelectionFromQuery(req.query)).looks });
+  });
+
+  // The reviewer asks about a spot. It reaches a waiting agent without starting a round.
+  app.post('/api/looks', async (req, res) => {
+    const question = readText(req.body, 'body');
+    const file = readText(req.body, 'file');
+    const { id, start, end, viewing } = (req.body ?? {}) as Partial<Look> & {
+      viewing?: unknown;
+    };
+    const session = getOrCreateCommentSession(getCommentSelectionFromQuery(req.query));
+    const known = session.looks.find((look) => look.id === id);
+    const isSpot = file !== null && Number.isInteger(start) && Number.isInteger(end);
+    if (!question || (!known && !isSpot)) {
+      res.status(400).json({ error: 'A question needs text and a place in the code' });
+      return;
+    }
+    const message = {
+      id: createId(),
+      from: 'reviewer' as const,
+      body: question,
+      at: new Date().toISOString(),
+      ...(typeof viewing === 'string' && viewing && { viewing }),
+    };
+    const spotPath = parseRepositoryRelativePath(file);
+    const name =
+      known || !spotPath.ok
+        ? undefined
+        : await readReviewed(spotPath.path).then(
+            (text) => enclosing(text.split('\n'), Number(start))?.name,
+            () => undefined,
+          );
+    const look: Look = known
+      ? { ...known, threadId: undefined, messages: [...known.messages, message] }
+      : {
+          id: createId().slice(0, 8),
+          file: file ?? '',
+          start: Number(start),
+          end: Number(end),
+          ...(name && { name }),
+          messages: [message],
+        };
+    saveLooks(session, [...session.looks.filter((other) => other.id !== look.id), look]);
+    res.json({ look });
+  });
+
+  // Hands the open questions to the agent, once each.
+  app.post('/api/looks/take', (_req, res) => {
+    const looks = untakenLooks();
+    const text = looks
+      .map((look) => {
+        const isFirst = !look.messages.some((message) => takenQuestions.has(message.id));
+        return formatQuestion(look, isFirst);
+      })
+      .join('\n\n');
+    for (const look of looks) for (const message of look.messages) takenQuestions.add(message.id);
+    if (looks.length > 0) markWorking();
+    res.json({ text });
+  });
+
+  app.post('/api/looks/:id/answer', (req, res) => {
+    const body = readText(req.body, 'body');
+    const session = getOrCreateCommentSession(currentCommentSelection);
+    const look = session.looks.find((candidate) => candidate.id === req.params.id);
+    if (!look || !body) {
+      const error = look ? 'An answer needs text' : `No design question ${req.params.id}`;
+      res.status(look ? 400 : 404).json({ error });
+      return;
+    }
+    const answer = { id: createId(), from: 'agent' as const, body, at: new Date().toISOString() };
+    const next = { ...look, messages: [...look.messages, answer] };
+    saveLooks(
+      session,
+      session.looks.map((other) => (other.id === look.id ? next : other)),
+    );
+    res.json({ success: true });
+  });
+
+  // An answer became a comment. The look comes back if that comment is removed before a send.
+  app.post('/api/looks/:id/settle', (req, res) => {
+    const threadId = readText(req.body, 'threadId');
+    const session = getOrCreateCommentSession(getCommentSelectionFromQuery(req.query));
+    if (!threadId) {
+      res.status(400).json({ error: 'Name the comment it became' });
+      return;
+    }
+    saveLooks(
+      session,
+      session.looks.map((look) => (look.id === req.params.id ? { ...look, threadId } : look)),
+    );
+    res.json({ success: true });
+  });
+
+  app.delete('/api/looks/:id', (req, res) => {
+    const session = getOrCreateCommentSession(getCommentSelectionFromQuery(req.query));
+    saveLooks(
+      session,
+      session.looks.filter((look) => look.id !== req.params.id),
+    );
+    res.json({ success: true });
+  });
 
   app.get('/api/commit', (_req, res) => {
     res.json(commitState());

@@ -14,6 +14,8 @@ export type ReviewSubmissions = {
   agentName?: string | null;
   /** When the agent last called difit, as an ISO time. */
   agentLastSeen?: string | null;
+  /** Design questions no agent has picked up yet. */
+  questions?: number;
 };
 
 /** Header CLI calls carry when they come from an agent, named with the agent, like "pi". */

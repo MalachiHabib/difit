@@ -49,13 +49,20 @@ interface CommitChangedWatchEvent {
   timestamp: string;
 }
 
+/** A design conversation changed: a question, an answer, or one was dropped. */
+interface LooksChangedWatchEvent {
+  type: 'looksChanged';
+  timestamp: string;
+}
+
 export type WatchEvent =
   | ConnectedWatchEvent
   | ReloadWatchEvent
   | ErrorWatchEvent
   | CommentsChangedWatchEvent
   | NoiseChangedWatchEvent
-  | CommitChangedWatchEvent;
+  | CommitChangedWatchEvent
+  | LooksChangedWatchEvent;
 
 export interface ClientWatchState {
   isWatchEnabled: boolean;

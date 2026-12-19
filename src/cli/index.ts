@@ -25,6 +25,7 @@ import {
 } from './utils.js';
 import { createCommentCommand } from './comment.js';
 import { createCommitCommand } from './commit.js';
+import { createLookCommand } from './look.js';
 import { loadWidgetFiles } from '../server/widgetFiles.js';
 import { createWidgetCommand } from './widget.js';
 import { createHubCommand } from './hub.js';
@@ -113,6 +114,7 @@ program
   .enablePositionalOptions()
   .addCommand(createCommentCommand())
   .addCommand(createCommitCommand())
+  .addCommand(createLookCommand())
   .addCommand(createWidgetCommand())
   .addCommand(createHubCommand())
   .addCommand(createNoiseCommand())
