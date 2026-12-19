@@ -31,15 +31,13 @@ type Props = {
   syntaxTheme?: AppearanceSettings['syntaxTheme'];
   /** The lines the ask is on, on the new side, marked in the gutter. */
   mark?: { start: number; end: number };
-  /** The ask's lines were removed: show them struck through, with nothing in their place. */
-  gone?: boolean;
 };
 
 /**
  * A stretch of code before and after a round, with line numbers and syntax colour. Side by side
  * when there's room, one column otherwise.
  */
-export function AskCode({ chunks, file, syntaxTheme, mark, gone }: Props) {
+export function AskCode({ chunks, file, syntaxTheme, mark }: Props) {
   const [ref, roomy] = useWide<HTMLDivElement>(820);
   // Code that didn't change reads best once, in one column.
   const still = chunks.every((chunk) => chunk.lines.every((line) => line.type === 'normal'));
@@ -55,7 +53,7 @@ export function AskCode({ chunks, file, syntaxTheme, mark, gone }: Props) {
       code={line.content || ' '}
       filename={file}
       syntaxTheme={syntaxTheme}
-      className={`${CODE} ${gone && line.type === 'delete' && line.content.trim() ? 'line-through decoration-github-danger/70' : ''}`}
+      className={CODE}
     />
   );
   return (
@@ -73,15 +71,9 @@ export function AskCode({ chunks, file, syntaxTheme, mark, gone }: Props) {
         <div key={`${chunk.header}-${index}`}>
           {index > 0 && <Gap />}
           {wide ? (
-            <SplitRows lines={chunk.lines} code={code} marked={marked} gone={gone} />
+            <SplitRows lines={chunk.lines} code={code} marked={marked} />
           ) : (
-            <UnifiedRows
-              lines={chunk.lines}
-              code={code}
-              marked={marked}
-              gone={gone}
-              still={still}
-            />
+            <UnifiedRows lines={chunk.lines} code={code} marked={marked} still={still} />
           )}
         </div>
       ))}
@@ -120,13 +112,10 @@ type RowsProps = {
   lines: DiffLine[];
   code: (line: DiffLine) => ReactNode;
   marked: (line: DiffLine | undefined) => boolean;
-  gone?: boolean;
 };
 
-function SplitRows({ lines, code, marked, gone }: RowsProps) {
+function SplitRows({ lines, code, marked }: RowsProps) {
   const rows = sideBySide(lines);
-  // With the ask's lines removed, the empty after side says so once, beside the first of them.
-  const firstEmpty = rows.findIndex((row) => row.left?.type === 'delete' && !row.right);
   return (
     <>
       {rows.map((row, index) => (
@@ -144,18 +133,11 @@ function SplitRows({ lines, code, marked, gone }: RowsProps) {
               row.right ? tone(row.right) : row.left ? 'bg-github-bg-secondary' : ''
             }`}
           >
-            {row.right ? (
+            {row.right && (
               <>
                 <Gutter n={row.right.newLineNumber} marked={marked(row.right)} />
                 {code(row.right)}
               </>
-            ) : (
-              gone &&
-              index === firstEmpty && (
-                <span className="px-3 font-sans text-xs italic text-github-text-muted">
-                  nothing replaces them
-                </span>
-              )
             )}
           </div>
         </div>
@@ -164,8 +146,7 @@ function SplitRows({ lines, code, marked, gone }: RowsProps) {
   );
 }
 
-function UnifiedRows({ lines, code, marked, gone, still }: RowsProps & { still?: boolean }) {
-  const lastDelete = lines.map((line) => line.type).lastIndexOf('delete');
+function UnifiedRows({ lines, code, marked, still }: RowsProps & { still?: boolean }) {
   return (
     <>
       {lines.map((line, index) => (
@@ -180,11 +161,6 @@ function UnifiedRows({ lines, code, marked, gone, still }: RowsProps & { still?:
             </span>
             {code(line)}
           </div>
-          {gone && index === lastDelete && lines[index + 1]?.type !== 'add' && (
-            <div className="bg-github-bg-secondary py-0.5 pl-[6.5rem] font-sans text-xs italic text-github-text-muted">
-              nothing replaces them
-            </div>
-          )}
         </div>
       ))}
     </>

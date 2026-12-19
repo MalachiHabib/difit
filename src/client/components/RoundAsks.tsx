@@ -655,7 +655,6 @@ function AskPane({
             file={file}
             syntaxTheme={syntaxTheme}
             mark={place.gone ? undefined : place.range}
-            gone={place.gone}
           />
         </Peekable>
       )}
