@@ -34,6 +34,8 @@ export type ThreadHistory = {
   start: number;
   end: number;
   segments: ThreadSegment[];
+  /** The round whose changes removed every line the comment was on, if any. */
+  removedIn?: number;
   /** Where the comment's lines were when each round closed, by round. */
   at: Record<number, { start: number; end: number }>;
 };

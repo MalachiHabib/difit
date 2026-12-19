@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
-import { buildThreadHistory, followRange, hunksNear, parseHunks } from './threadHistory';
+import {
+  buildThreadHistory,
+  followRange,
+  hunksNear,
+  parseHunks,
+  removesRange,
+} from './threadHistory';
 
 // Two lines added above line 10, and line 20 replaced by three lines.
 const PATCH = [
@@ -84,5 +90,42 @@ describe('buildThreadHistory', () => {
       [0, 3, 1],
       [1, 1, 1],
     ]);
+  });
+});
+
+describe('removed lines', () => {
+  // Lines 5 and 6 deleted outright.
+  const hunks = parseHunks(['@@ -5,2 +4,0 @@', '-', '-export function close() {}'].join('\n'));
+
+  it('knows a range was deleted with nothing in its place', () => {
+    expect(removesRange(hunks, 6, 6)).toBe(true);
+    expect(removesRange(hunks, 5, 6)).toBe(true);
+    expect(removesRange(hunks, 4, 6)).toBe(false);
+  });
+
+  it('puts a deleted range on the line the deletion now follows', () => {
+    expect(followRange(hunks, 6, 6)).toEqual({ start: 4, end: 4 });
+    expect(followRange(hunks, 5, 5)).toEqual({ start: 4, end: 4 });
+  });
+
+  it('records the round that removed the lines', () => {
+    const history = buildThreadHistory(
+      6,
+      6,
+      [
+        { round: 0, commit: 'a' },
+        { round: 2, commit: 'b' },
+        { round: -1, commit: 'c' },
+      ],
+      (from) =>
+        from === 'a' ? '' : ['@@ -5,2 +4,0 @@', '-', '-export function close() {}'].join('\n'),
+    );
+    expect(history.removedIn).toBe(2);
+    expect(history.start).toBe(4);
+  });
+
+  it('does not call a replaced line removed', () => {
+    const replaced = parseHunks(['@@ -6 +6 @@', '-old', '+new'].join('\n'));
+    expect(removesRange(replaced, 6, 6)).toBe(false);
   });
 });

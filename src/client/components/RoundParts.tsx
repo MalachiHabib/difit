@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronRight, GitCompare } from 'lucide-react';
+import { ChevronDown, ChevronRight, GitCompare, Trash2 } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 
 import {
@@ -111,20 +111,33 @@ export function ThreadChanges({
 }) {
   if (!history) return null;
   const segments = history.segments.filter((s) => only === undefined || s.round === only);
-  if (segments.length === 0) {
-    return (
+  const removed =
+    history.removedIn !== undefined && (only === undefined || only === history.removedIn) ? (
       <p className="flex items-center gap-1.5">
-        <GitCompare size={11} className="text-github-text-muted" />
+        <Trash2 size={11} className="text-red-500" />
         <Fact>
-          {only === undefined
-            ? 'Nothing changed here since you wrote this.'
-            : `Nothing changed here in ${segmentLabel(only).toLowerCase()}.`}
+          {segmentLabel(history.removedIn)} removed the lines this comment was on. It now sits where
+          they were.
         </Fact>
       </p>
+    ) : null;
+  if (segments.length === 0) {
+    return (
+      removed ?? (
+        <p className="flex items-center gap-1.5">
+          <GitCompare size={11} className="text-github-text-muted" />
+          <Fact>
+            {only === undefined
+              ? 'Nothing changed here since you wrote this.'
+              : `Nothing changed here in ${segmentLabel(only).toLowerCase()}.`}
+          </Fact>
+        </p>
+      )
     );
   }
   return (
     <div className="space-y-1">
+      {removed}
       {only === undefined && (
         <p className="flex items-center gap-1.5">
           <GitCompare size={11} className="text-[#a371f7]" />

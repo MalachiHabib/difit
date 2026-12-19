@@ -26,6 +26,8 @@ export type ThreadHistory = {
   start: number;
   end: number;
   segments: ThreadSegment[];
+  /** The round whose changes removed every line the comment was on, if any. */
+  removedIn?: number;
   /** Where the comment's lines were when each round closed, by round (0 for before the first send). */
   at: Record<number, { start: number; end: number }>;
 };
@@ -84,8 +86,39 @@ export function followRange(hunks: Hunk[], start: number, end: number) {
     if (range.end < start) shiftStart += delta;
     if (range.start <= end) shiftEnd += delta;
   }
-  const newStart = Math.max(1, start + shiftStart);
+  // A change that starts above the range and runs into it moves the range's start to where that
+  // change now ends, not by its size.
+  const into = hunks.find((hunk) => {
+    const range = oldRange(hunk);
+    return (
+      hunk.oldCount > 0 &&
+      (range.start < start || hunk.newCount === 0) &&
+      range.start <= start &&
+      range.end >= start
+    );
+  });
+  const newStart = Math.max(
+    1,
+    into ? into.newStart + Math.max(0, into.newCount - 1) : start + shiftStart,
+  );
   return { start: newStart, end: Math.max(newStart, end + shiftEnd) };
+}
+
+/**
+ * Tells whether a patch removed every line of a range without putting anything in their place.
+ * The comment then points at code that no longer exists.
+ */
+export function removesRange(hunks: Hunk[], start: number, end: number): boolean {
+  let covered = 0;
+  for (let line = start; line <= end; line += 1) {
+    const hunk = hunks.find((h) => {
+      const range = oldRange(h);
+      return h.oldCount > 0 && line >= range.start && line <= range.end;
+    });
+    if (!hunk || hunk.newCount > 0) return false;
+    covered += 1;
+  }
+  return covered > 0;
 }
 
 /** Picks the hunks that come within `slack` lines of an old-side range. */
@@ -121,6 +154,7 @@ export function buildThreadHistory(
   let range = { start, end };
   const segments: ThreadSegment[] = [];
   const at: ThreadHistory['at'] = {};
+  let removedIn: number | undefined;
   for (let index = 0; index + 1 < stops.length; index += 1) {
     const from = stops[index];
     const to = stops[index + 1];
@@ -138,10 +172,13 @@ export function buildThreadHistory(
         patch: near.map((hunk) => hunk.text).join('\n'),
       });
     }
+    if (removedIn === undefined && removesRange(hunks, range.start, range.end)) {
+      removedIn = from.round;
+    }
     range = followRange(hunks, range.start, range.end);
     at[from.round] = range;
   }
-  return { ...range, segments, at };
+  return { ...range, segments, at, ...(removedIn === undefined ? {} : { removedIn }) };
 }
 
 /** The line range a thread was written against, or undefined for comments on the base side. */
