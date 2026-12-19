@@ -1,0 +1,214 @@
+import { ChevronUp, MessageSquare, Send, X } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+
+import type { CommentThread } from '../../types/diff';
+import { GENERAL_THREAD_PATH } from '../../utils/commentFormatting';
+import type { Round, RoundThread } from '../hooks/useRounds';
+import { draftSummary } from '../utils/askReview';
+
+import { CommentForm } from './CommentForm';
+import { timeOf } from './RoundParts';
+
+type Props = {
+  rounds: Round[];
+  /** What you wrote since the last send. */
+  drafts: RoundThread[];
+  onWholeComment: (body: string) => Promise<void>;
+  /** Goes to where a comment is. */
+  onJump: (thread: CommentThread) => void;
+  /** Takes back a message that hasn't been sent. */
+  onRemove: (threadId: string, messageId: string) => void;
+  onSend: () => Promise<void>;
+};
+
+const placeOf = ({ thread }: RoundThread) => {
+  if (thread.file === GENERAL_THREAD_PATH) return 'whole change';
+  const line = Array.isArray(thread.line) ? thread.line[0] : thread.line;
+  return `${thread.file.split('/').at(-1)}:${line}`;
+};
+
+/**
+ * The one place feedback goes out from, on every screen: what waits for the next send, a comment
+ * on the whole change, and Send. With nothing written it says how to start, or what comes next.
+ */
+export function SendBar({ rounds, drafts, onWholeComment, onJump, onRemove, onSend }: Props) {
+  const [panel, setPanel] = useState<'list' | 'whole' | null>(null);
+  const [isSending, setIsSending] = useState(false);
+  const bar = useRef<HTMLDivElement>(null);
+  const canSend = drafts.length > 0 && !isSending;
+  // The list has nothing to show once its last comment is gone.
+  const open = panel === 'list' && drafts.length === 0 ? null : panel;
+
+  const send = async () => {
+    if (!canSend) return;
+    setIsSending(true);
+    setPanel(null);
+    try {
+      await onSend();
+    } finally {
+      setIsSending(false);
+    }
+  };
+  const sendRef = useRef(send);
+  sendRef.current = send;
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== 'Enter' || !(event.metaKey || event.ctrlKey)) return;
+      // In a comment box the same keys add the comment.
+      if (event.target instanceof Element && event.target.closest('input, textarea')) return;
+      event.preventDefault();
+      void sendRef.current();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+  useEffect(() => {
+    if (open !== 'list') return;
+    const onDown = (event: PointerEvent) => {
+      if (event.target instanceof Node && !bar.current?.contains(event.target)) setPanel(null);
+    };
+    window.addEventListener('pointerdown', onDown);
+    return () => window.removeEventListener('pointerdown', onDown);
+  }, [open]);
+
+  const latest = rounds.at(-1);
+  // The agent has the latest send until it sums the round up.
+  const waiting = latest !== undefined && (latest.notes?.length ?? 0) === 0;
+  const nextRound = (latest?.n ?? 0) + 1;
+
+  return (
+    <div
+      ref={bar}
+      data-own-keys
+      role="region"
+      aria-label="Next round"
+      className="relative z-30 shrink-0 border-t border-github-border bg-github-bg-secondary"
+      onKeyDown={(event) => {
+        if (event.key === 'Escape') setPanel(null);
+      }}
+    >
+      {open === 'whole' && (
+        <div className="absolute bottom-full right-4 mb-2 w-[min(560px,calc(100vw-2rem))] rounded-lg border border-github-border bg-github-bg-primary p-3 shadow-xl">
+          <CommentForm
+            embedded
+            title="On the whole change"
+            submitLabel="Add comment"
+            placeholder="Anything that isn't about one line…"
+            onSubmit={async (body) => {
+              await onWholeComment(body);
+              setPanel(null);
+            }}
+            onCancel={() => setPanel(null)}
+          />
+        </div>
+      )}
+      {open === 'list' && (
+        <ul className="absolute bottom-full left-4 mb-2 max-h-[50vh] w-[min(560px,calc(100vw-2rem))] overflow-y-auto rounded-lg border border-github-border bg-github-bg-primary p-1.5 shadow-xl">
+          {drafts.flatMap((draft) =>
+            draft.sent.map((message) => {
+              const isNew = draft.thread.messages[0]?.id === message.id;
+              const isWhole = draft.thread.file === GENERAL_THREAD_PATH;
+              // A new comment on the whole change lives only here, so there's nowhere to go.
+              const isHere = isWhole && isNew;
+              const text = (
+                <>
+                  <span className="block font-mono text-[11px] text-github-text-muted">
+                    {placeOf(draft)}
+                    {!isNew && ' · follow-up'}
+                  </span>
+                  <span
+                    className={`block text-sm text-github-text-primary ${isHere ? 'whitespace-pre-wrap' : 'truncate'}`}
+                  >
+                    {message.body}
+                  </span>
+                </>
+              );
+              return (
+                <li
+                  key={message.id}
+                  className={`flex items-start rounded-md ${isHere ? '' : 'hover:bg-github-bg-tertiary'}`}
+                >
+                  {isHere ? (
+                    <div className="min-w-0 flex-1 px-2.5 py-1.5">{text}</div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPanel(null);
+                        onJump(draft.thread);
+                      }}
+                      className="min-w-0 flex-1 px-2.5 py-1.5 text-left"
+                    >
+                      {text}
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    aria-label="Remove this comment"
+                    title="Remove"
+                    onClick={() => onRemove(draft.thread.id, message.id)}
+                    className="m-1.5 rounded p-1 text-github-text-muted hover:text-github-danger"
+                  >
+                    <X size={13} />
+                  </button>
+                </li>
+              );
+            }),
+          )}
+        </ul>
+      )}
+
+      <div className="flex min-h-12 flex-wrap items-center gap-x-3 gap-y-1.5 px-4 py-1.5 text-sm">
+        <div className="min-w-0 flex-1">
+          {drafts.length > 0 ? (
+            <button
+              type="button"
+              aria-expanded={open === 'list'}
+              onClick={() => setPanel(open === 'list' ? null : 'list')}
+              className="flex items-center gap-1.5 rounded-md px-2 py-1 text-left hover:bg-github-bg-tertiary"
+            >
+              <span className="font-semibold text-github-text-primary">Next round</span>
+              <span className="text-github-text-secondary">· {draftSummary(drafts)}</span>
+              <ChevronUp
+                size={14}
+                className={`text-github-text-muted ${open === 'list' ? 'rotate-180' : ''}`}
+              />
+            </button>
+          ) : (
+            <p className="px-2 text-github-text-secondary">
+              <span className="font-semibold text-github-text-primary">
+                {latest === undefined
+                  ? 'Nothing sent yet'
+                  : waiting
+                    ? `Sent ${timeOf(latest.sentAt)}`
+                    : 'Next round'}
+              </span>{' '}
+              {latest === undefined
+                ? '· Comment on any line or the whole change, then Send. The agent answers as Round 1.'
+                : waiting
+                  ? `· The agent's answer opens here as Round ${latest.n}.`
+                  : `· Follow up on an ask or comment on any line, then Send. The agent answers as Round ${nextRound}.`}
+            </p>
+          )}
+        </div>
+        <button
+          type="button"
+          aria-expanded={open === 'whole'}
+          onClick={() => setPanel(open === 'whole' ? null : 'whole')}
+          className="flex shrink-0 items-center gap-1.5 rounded-md px-2.5 py-1.5 text-sm text-github-text-secondary hover:bg-github-bg-tertiary hover:text-github-text-primary"
+        >
+          <MessageSquare size={14} /> Comment on the whole change
+        </button>
+        <button
+          type="button"
+          onClick={() => void send()}
+          disabled={!canSend}
+          className="flex shrink-0 items-center gap-2 rounded-md bg-github-accent px-3.5 py-1.5 text-sm font-semibold text-white hover:opacity-90 disabled:bg-github-bg-tertiary disabled:text-github-text-muted"
+        >
+          <Send size={14} /> Send
+          <span className="font-mono text-xs font-normal opacity-80">⌘↵</span>
+        </button>
+      </div>
+    </div>
+  );
+}

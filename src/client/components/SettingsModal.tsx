@@ -2,6 +2,7 @@ import { Settings, X } from 'lucide-react';
 import { useState, useEffect } from 'react';
 import { useHotkeysContext } from 'react-hotkeys-hook';
 
+import type { DiffViewMode } from '../../types/diff';
 import {
   CUSTOM_EDITOR_ID,
   DEFAULT_EDITOR_OPTION,
@@ -16,7 +17,6 @@ import {
   getThemesForResolvedTheme,
   isSyntaxThemeForResolvedTheme,
 } from '../utils/themeLoader';
-import { Checkbox } from './Checkbox';
 import { Tooltip } from './Tooltip';
 
 interface EditorSettings {
@@ -33,7 +33,6 @@ interface AppearanceSettings {
   editor: EditorSettings;
   colorVision: ColorVisionMode;
   autoViewedPatterns: string[];
-  showViewedProgress: boolean;
 }
 
 interface SettingsModalProps {
@@ -41,6 +40,8 @@ interface SettingsModalProps {
   onClose: () => void;
   settings: AppearanceSettings;
   onSettingsChange: (settings: AppearanceSettings) => void;
+  diffMode: DiffViewMode;
+  onDiffModeChange: (mode: DiffViewMode) => void;
 }
 
 type SettingsSection = 'appearance' | 'review' | 'system';
@@ -58,7 +59,6 @@ const DEFAULT_SETTINGS: AppearanceSettings = {
   },
   colorVision: 'normal',
   autoViewedPatterns: [],
-  showViewedProgress: false,
 };
 
 const FONT_FAMILIES = [
@@ -71,6 +71,11 @@ const FONT_FAMILIES = [
   { name: 'SF Mono', value: 'SF Mono, Consolas, "Liberation Mono", monospace' },
   { name: 'Fira Code', value: '"Fira Code", "Courier New", monospace' },
   { name: 'JetBrains Mono', value: '"JetBrains Mono", "Courier New", monospace' },
+];
+
+const DIFF_MODES: { id: DiffViewMode; label: string }[] = [
+  { id: 'split', label: 'Side by side' },
+  { id: 'unified', label: 'One column' },
 ];
 
 const COLOR_VISION_MODES = [
@@ -97,7 +102,14 @@ const SETTINGS_SECTIONS = [
   },
 ] as const;
 
-export function SettingsModal({ isOpen, onClose, settings, onSettingsChange }: SettingsModalProps) {
+export function SettingsModal({
+  isOpen,
+  onClose,
+  settings,
+  onSettingsChange,
+  diffMode,
+  onDiffModeChange,
+}: SettingsModalProps) {
   const [autoViewedPatternsInput, setAutoViewedPatternsInput] = useState(
     formatAutoViewedPatterns(settings.autoViewedPatterns),
   );
@@ -352,14 +364,30 @@ export function SettingsModal({ isOpen, onClose, settings, onSettingsChange }: S
 
             {activeSection === 'review' && (
               <div className="space-y-6">
-                <Checkbox
-                  checked={settings.showViewedProgress}
-                  onChange={(showViewedProgress) =>
-                    onSettingsChange({ ...settings, showViewedProgress })
-                  }
-                  label="Show how many files you've viewed"
-                  title="Show the viewed files count and progress bar in the top bar"
-                />
+                <div>
+                  <label className="block text-sm font-medium text-github-text-primary mb-2">
+                    Diff layout
+                  </label>
+                  <div className="flex gap-2">
+                    {DIFF_MODES.map((mode) => {
+                      const isSelected = diffMode === mode.id;
+                      return (
+                        <button
+                          key={mode.id}
+                          type="button"
+                          onClick={() => onDiffModeChange(mode.id)}
+                          className={`px-3 py-2 text-sm rounded border transition-colors ${
+                            isSelected
+                              ? 'bg-github-accent text-white border-github-accent'
+                              : 'bg-github-bg-tertiary text-github-text-secondary border-github-border hover:text-github-text-primary'
+                          }`}
+                        >
+                          {mode.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
               </div>
             )}
 

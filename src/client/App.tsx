@@ -1,17 +1,14 @@
+import { Settings, PanelLeft, Keyboard, Shapes, FileText, FileCode } from 'lucide-react';
 import {
-  Columns,
-  AlignLeft,
-  Settings,
-  PanelLeftClose,
-  PanelLeft,
-  PanelRight,
-  PanelRightClose,
-  Keyboard,
-  Shapes,
-  FileText,
-  FileCode,
-} from 'lucide-react';
-import { useState, useEffect, useCallback, useRef, useMemo, lazy, Suspense } from 'react';
+  useState,
+  useEffect,
+  useCallback,
+  useRef,
+  useMemo,
+  lazy,
+  Suspense,
+  type ReactNode,
+} from 'react';
 
 import {
   type DiffCommentThread,
@@ -21,42 +18,35 @@ import {
   type DiffSide,
   type LineNumber,
   type CommentThread,
-  type RevisionsResponse,
 } from '../types/diff';
 import { DEFAULT_DIFF_VIEW_MODE, normalizeDiffViewMode } from '../utils/diffMode';
 import { GENERAL_THREAD_PATH, isPlanThreadPath } from '../utils/commentFormatting';
 import { mergeCommentThreads } from '../utils/commentImports';
 import { getReviewAskTag } from '../utils/reviewAsks';
 import type { ReviewSubmissions } from '../utils/agentStatus';
-import {
-  createDiffSelection,
-  diffSelectionsEqual,
-  getDiffSelectionKey,
-  normalizeBaseMode,
-} from '../utils/diffSelection';
+import { createDiffSelection, getDiffSelectionKey } from '../utils/diffSelection';
 
-import { CommentsDropdown } from './components/CommentsDropdown';
-import { CommitPanel } from './components/CommitPanel';
-import { CommentsListModal } from './components/CommentsListModal';
-import { ConversationsPanel } from './components/ConversationsPanel';
 import { ThreadFooterContext } from './components/CommentThreadCard';
 import { ChangedLines } from './components/Rounds';
 import { ArrivalCard, RoundSteps, useArrival, useRoundStep } from './components/RoundSteps';
 import { RoundAsks } from './components/RoundAsks';
-import { askPlace } from './utils/askReview';
 import { ThreadChangesFooter, viewIdsOf } from './components/RoundParts';
 import { DiagramViewsContext } from './components/CommentBodyRenderer';
-import { splitRounds, useAlsoChanged, useRounds, useThreadHistories } from './hooks/useRounds';
-import { DiffQuickMenu } from './components/DiffQuickMenu';
+import {
+  splitRounds,
+  useAlsoChanged,
+  useRounds,
+  useThreadHistories,
+  type Round,
+} from './hooks/useRounds';
 import { DiffViewer } from './components/DiffViewer';
 import { FileList } from './components/FileList';
 import { HelpModal } from './components/HelpModal';
 import { NoiseFilterButton } from './components/NoiseFilterButton';
 import { ReloadButton } from './components/ReloadButton';
 import { ReviewBanner } from './components/ReviewBanner';
-import { RevisionDetailModal } from './components/RevisionDetailModal';
+import { SendBar } from './components/SendBar';
 import { SettingsModal } from './components/SettingsModal';
-import { SparkleAnimation } from './components/SparkleAnimation';
 import { WordHighlightProvider } from './contexts/WordHighlightContext';
 import { useAppearanceSettings } from './hooks/useAppearanceSettings';
 import { useNoiseFilter } from './hooks/useNoiseFilter';
@@ -70,7 +60,6 @@ import { useViewport } from './hooks/useViewport';
 import { fetchClientSettings, saveClientSettings } from './services/userSettings';
 import { hasMultipleCommentAuthors } from './utils/commentAuthors';
 import { getNewMessageIds, isUnsent } from './utils/commentFreshness';
-import { copyTextToClipboard } from './utils/clipboard';
 import { getFileElementId } from './utils/domUtils';
 import { findCommentPosition } from './utils/navigation/positionHelpers';
 import { resolveEventSourceUrl } from './utils/eventSourceUrl';
@@ -91,8 +80,6 @@ const EMPTY_COMMENT_THREADS: CommentThread[] = [];
 const EMPTY_MERGED_CHUNKS: MergedChunk[] = [];
 const DIFF_VIEW_MODE_STORAGE_KEY = 'difit.diffViewMode';
 const SIDEBAR_WIDTH_STORAGE_KEY = 'difit.sidebarWidth';
-const SIDEBAR_OPEN_STORAGE_KEY = 'difit.sidebarOpen';
-const CONVERSATIONS_OPEN_STORAGE_KEY = 'difit.conversationsOpen';
 const SIDEBAR_MIN_WIDTH = 200;
 const SIDEBAR_MAX_WIDTH = 600;
 const SIDEBAR_DEFAULT_WIDTH = 280;
@@ -143,22 +130,6 @@ const getStoredSidebarWidth = (): number | null => {
 
 const getInitialSidebarWidth = () => getStoredSidebarWidth() ?? SIDEBAR_DEFAULT_WIDTH;
 
-const getStoredSidebarOpen = (): boolean | null => {
-  if (typeof window === 'undefined') {
-    return null;
-  }
-  const stored = window.localStorage.getItem(SIDEBAR_OPEN_STORAGE_KEY);
-  if (stored === 'true') {
-    return true;
-  }
-  if (stored === 'false') {
-    return false;
-  }
-  return null;
-};
-
-const getInitialFileTreeOpen = () => getStoredSidebarOpen() ?? true;
-
 function App() {
   const [rawDiffData, setDiffData] = useState<DiffResponse | null>(null);
   const noise = useNoiseFilter(rawDiffData);
@@ -168,44 +139,21 @@ function App() {
   const [ignoreWhitespace, setIgnoreWhitespace] = useState(true);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [isCopiedAll, setIsCopiedAll] = useState(false);
-  const [isSentToAgent, setIsSentToAgent] = useState(false);
-  const [isAgentWorking, setIsAgentWorking] = useState(false);
   const [submissions, setSubmissions] = useState<ReviewSubmissions | null>(null);
   const [sidebarWidth, setSidebarWidth] = useState(getInitialSidebarWidth);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
-  const [isFileTreeOpen, setIsFileTreeOpen] = useState(getInitialFileTreeOpen);
+  const [isFileTreeOpen, setIsFileTreeOpen] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
-  const [showSparkles, setShowSparkles] = useState(false);
-  const [hasTriggeredSparkles, setHasTriggeredSparkles] = useState(false);
-  const [isCommentsListOpen, setIsCommentsListOpen] = useState(false);
   const [planFocus, setPlanFocus] = useState<PlanFocus | null>(null);
-  // Null until the reviewer picks a tab, so a review with diagrams opens on the overview.
-  const [mainView, setMainView] = useState<'overview' | 'files' | null>(null);
-  const [isConversationsOpen, setIsConversationsOpen] = useState(
-    () => window.localStorage.getItem(CONVERSATIONS_OPEN_STORAGE_KEY) !== 'false',
-  );
-  const toggleConversations = (open: boolean) => {
-    setIsConversationsOpen(open);
-    window.localStorage.setItem(CONVERSATIONS_OPEN_STORAGE_KEY, String(open));
-  };
-  const [isRevisionModalOpen, setIsRevisionModalOpen] = useState(false);
+  // The whole change opens on its code, where comments go. Diagrams are a tab away.
+  const [mainView, setMainView] = useState<'overview' | 'files'>('files');
+  // The ask a round should open on, when you come from the list of what's going out.
+  const [askFocus, setAskFocus] = useState<string | null>(null);
+  const clearAskFocus = useCallback(() => setAskFocus(null), []);
   const [collapsedFiles, setCollapsedFiles] = useState<Set<string>>(new Set());
   const collapsedInitializedRef = useRef(false);
   const diffScrollContainerRef = useRef<HTMLElement | null>(null);
 
-  // Revision selector state
-  const [revisionOptions, setRevisionOptions] = useState<RevisionsResponse | null>(null);
-  const [selectedRevision, setSelectedRevision] = useState<DiffSelection>(
-    createDiffSelection('', ''),
-  );
-  const [resolvedBaseRevision, setResolvedBaseRevision] = useState<string>('');
-  const [resolvedTargetRevision, setResolvedTargetRevision] = useState<string>('');
-  const hasUserSelectedRevisionRef = useRef(false);
-  const currentRequestedBaseModeRef = useRef(selectedRevision.baseMode);
-  currentRequestedBaseModeRef.current = diffData?.requestedBaseMode ?? selectedRevision.baseMode;
-  const selectedRevisionRef = useRef(selectedRevision);
-  selectedRevisionRef.current = selectedRevision;
   const diffRequestIdRef = useRef(0);
   const activeDiffAbortControllerRef = useRef<AbortController | null>(null);
   const resolvedSelection = useMemo<DiffSelection | null>(() => {
@@ -228,7 +176,7 @@ function App() {
   }, [resolvedSelection]);
 
   const { settings, updateSettings } = useAppearanceSettings();
-  const { isMobile, isDesktop } = useViewport();
+  const { isMobile } = useViewport();
 
   // New diff-aware comment system
   const {
@@ -241,7 +189,6 @@ function App() {
     removeMessage,
     updateMessage,
     clearAllComments,
-    generateAllCommentsPrompt,
   } = useDiffComments(
     resolvedSelection?.baseCommitish,
     resolvedSelection?.targetCommitish,
@@ -251,7 +198,6 @@ function App() {
     resolvedSelection?.baseMode,
   );
 
-  const showMobileCommentsBar = isMobile && threads.length > 0;
   const commentsContextKey = useMemo(() => {
     if (!resolvedSelectionKey) {
       return null;
@@ -304,9 +250,11 @@ function App() {
   // A round takes over the page: no file tree, no comments panel, no diff-only controls.
   const inRound = viewRound !== null;
   const roundFooter = useCallback(
-    (thread: CommentThread) => (
-      <ThreadChangesFooter history={threadHistories[thread.id]} only={viewRound ?? undefined} />
-    ),
+    (thread: CommentThread) =>
+      // Nothing can have happened to a comment that hasn't gone out.
+      thread.isUnsent && thread.messages.length === 1 ? null : (
+        <ThreadChangesFooter history={threadHistories[thread.id]} only={viewRound ?? undefined} />
+      ),
     [threadHistories, viewRound],
   );
   const [bootstrappedCommentsKey, setBootstrappedCommentsKey] = useState<string | null>(null);
@@ -635,22 +583,11 @@ function App() {
       }),
     [threads, threadHistories, fileLineIndexByPath, widgetFilePaths, submissions?.lastSubmittedAt],
   );
-  // Conversations follow the diff's file order, then line, so the panel reads top to bottom like the page.
-  const sortedConversationThreads = useMemo(() => {
-    const fileOrder = new Map(diffData?.files.map((file, index) => [file.path, index]));
-    const startLine = (thread: CommentThread) =>
-      Array.isArray(thread.line) ? thread.line[0] : thread.line;
-    return [...normalizedThreads].sort(
-      (a, b) =>
-        (fileOrder.get(a.file) ?? -1) - (fileOrder.get(b.file) ?? -1) ||
-        a.file.localeCompare(b.file) ||
-        startLine(a) - startLine(b),
-    );
-  }, [normalizedThreads, diffData]);
   const showAuthorBadges = useMemo(
     () => hasMultipleCommentAuthors(normalizedThreads.flatMap((thread) => thread.messages)),
     [normalizedThreads],
   );
+  const split = useMemo(() => splitRounds(normalizedThreads, rounds), [normalizedThreads, rounds]);
   const threadsByFile = useMemo(() => {
     const map = new Map<string, CommentThread[]>();
     normalizedThreads.forEach((thread) => {
@@ -673,7 +610,7 @@ function App() {
   // The latest threads, so a send right after a new message includes it.
   const threadsRef = useRef(threads);
   threadsRef.current = threads;
-  const fetchDiffDataRef = useRef<((selection?: DiffSelection) => Promise<void>) | null>(null);
+  const fetchDiffDataRef = useRef<(() => Promise<void>) | null>(null);
   const handleWatchReload = useCallback(async () => {
     await fetchDiffDataRef.current?.();
   }, []);
@@ -720,19 +657,6 @@ function App() {
             lineIndex: cursor.lineIndex,
           });
         }
-      },
-      onCopyAllComments: () => {
-        if (threads.length > 0) {
-          void handleCopyAllComments();
-        }
-      },
-      onDeleteAllComments: () => {
-        if (threads.length > 0 && confirm('Delete all comments?')) {
-          clearAllComments();
-        }
-      },
-      onShowCommentsList: () => {
-        setIsCommentsListOpen(true);
       },
       onRefresh: () => {
         reload();
@@ -807,75 +731,47 @@ function App() {
     document.addEventListener('mouseup', handleMouseUp);
   };
 
-  const fetchDiffData = useCallback(
-    async (selection?: DiffSelection) => {
-      const requestId = diffRequestIdRef.current + 1;
-      diffRequestIdRef.current = requestId;
-      activeDiffAbortControllerRef.current?.abort();
-      const controller = new AbortController();
-      activeDiffAbortControllerRef.current = controller;
-      try {
-        const requestedSelection =
-          selection ??
-          (hasUserSelectedRevisionRef.current ? selectedRevisionRef.current : undefined);
-        const params = new URLSearchParams({
-          ignoreWhitespace: String(ignoreWhitespace),
-        });
-        if (requestedSelection?.baseCommitish) params.set('base', requestedSelection.baseCommitish);
-        if (requestedSelection?.targetCommitish)
-          params.set('target', requestedSelection.targetCommitish);
-        if (requestedSelection?.baseMode === 'merge-base')
-          params.set('baseMode', requestedSelection.baseMode);
-
-        const response = await fetch(`/api/diff?${params}`, {
-          signal: controller.signal,
-        });
-        if (!response.ok) throw new Error('Failed to fetch diff data');
-        const data = (await response.json()) as DiffResponse;
-        if (diffRequestIdRef.current !== requestId) {
-          return;
-        }
-        setDiffData(data);
-        setDiffDataVersion((prev) => prev + 1);
-        if (data.title) document.title = data.title;
-        else if (data.branch) document.title = `${data.branch} · difit`;
-
-        // Update resolved revision state from server response
-        setResolvedBaseRevision(
-          data.baseCommitish && data.requestedBaseMode !== 'merge-base' ? data.baseCommitish : '',
-        );
-        if (data.targetCommitish) setResolvedTargetRevision(data.targetCommitish);
-
-        if (!hasUserSelectedRevisionRef.current) {
-          const requestedBase = data.requestedBaseCommitish ?? data.baseCommitish;
-          const requestedTarget = data.requestedTargetCommitish ?? data.targetCommitish;
-          if (requestedBase && requestedTarget) {
-            setSelectedRevision(
-              createDiffSelection(requestedBase, requestedTarget, data.requestedBaseMode),
-            );
-          }
-        }
-
-        // Lock files are now automatically marked as viewed by useViewedFiles hook
-      } catch (err) {
-        if ((err as { name?: string } | null)?.name === 'AbortError') {
-          return;
-        }
-        if (diffRequestIdRef.current !== requestId) {
-          return;
-        }
-        setError(err instanceof Error ? err.message : 'Unknown error');
-      } finally {
-        if (activeDiffAbortControllerRef.current === controller) {
-          activeDiffAbortControllerRef.current = null;
-        }
-        if (diffRequestIdRef.current === requestId) {
-          setLoading(false);
-        }
+  const fetchDiffData = useCallback(async () => {
+    const requestId = diffRequestIdRef.current + 1;
+    diffRequestIdRef.current = requestId;
+    activeDiffAbortControllerRef.current?.abort();
+    const controller = new AbortController();
+    activeDiffAbortControllerRef.current = controller;
+    try {
+      const params = new URLSearchParams({
+        ignoreWhitespace: String(ignoreWhitespace),
+      });
+      const response = await fetch(`/api/diff?${params}`, {
+        signal: controller.signal,
+      });
+      if (!response.ok) throw new Error('Failed to fetch diff data');
+      const data = (await response.json()) as DiffResponse;
+      if (diffRequestIdRef.current !== requestId) {
+        return;
       }
-    },
-    [ignoreWhitespace],
-  );
+      setDiffData(data);
+      setDiffDataVersion((prev) => prev + 1);
+      if (data.title) document.title = data.title;
+      else if (data.branch) document.title = `${data.branch} · difit`;
+
+      // Lock files are now automatically marked as viewed by useViewedFiles hook
+    } catch (err) {
+      if ((err as { name?: string } | null)?.name === 'AbortError') {
+        return;
+      }
+      if (diffRequestIdRef.current !== requestId) {
+        return;
+      }
+      setError(err instanceof Error ? err.message : 'Unknown error');
+    } finally {
+      if (activeDiffAbortControllerRef.current === controller) {
+        activeDiffAbortControllerRef.current = null;
+      }
+      if (diffRequestIdRef.current === requestId) {
+        setLoading(false);
+      }
+    }
+  }, [ignoreWhitespace]);
   fetchDiffDataRef.current = fetchDiffData;
 
   useEffect(() => {
@@ -926,15 +822,6 @@ function App() {
         }
       }
 
-      if (typeof client.sidebarOpen === 'boolean') {
-        setIsFileTreeOpen(client.sidebarOpen);
-      } else {
-        const localSidebarOpen = getStoredSidebarOpen();
-        if (localSidebarOpen !== null) {
-          seed.sidebarOpen = localSidebarOpen;
-        }
-      }
-
       if (Object.keys(seed).length > 0) {
         saveClientSettings(seed);
       }
@@ -959,55 +846,6 @@ function App() {
     }
     saveClientSettings({ sidebarWidth });
   }, [sidebarWidth]);
-
-  const skipInitialSidebarOpenSaveRef = useRef(true);
-  useEffect(() => {
-    try {
-      window.localStorage.setItem(SIDEBAR_OPEN_STORAGE_KEY, String(isFileTreeOpen));
-    } catch {
-      // Ignore localStorage errors (e.g. disabled storage).
-    }
-    if (skipInitialSidebarOpenSaveRef.current) {
-      skipInitialSidebarOpenSaveRef.current = false;
-      return;
-    }
-    saveClientSettings({ sidebarOpen: isFileTreeOpen });
-  }, [isFileTreeOpen]);
-
-  // Fetch revision options on mount
-  useEffect(() => {
-    fetch('/api/revisions')
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data: RevisionsResponse | null) => {
-        setRevisionOptions(data);
-        if (
-          data?.resolvedBase &&
-          normalizeBaseMode(currentRequestedBaseModeRef.current) !== 'merge-base'
-        ) {
-          setResolvedBaseRevision((prev) => prev || data.resolvedBase || '');
-        }
-        if (data?.resolvedTarget) {
-          setResolvedTargetRevision((prev) => prev || data.resolvedTarget || '');
-        }
-      })
-      .catch(() => setRevisionOptions(null));
-  }, []);
-
-  // Handle revision change
-  const handleRevisionChange = useCallback(
-    async (nextSelection: DiffSelection) => {
-      // Skip if no actual change
-      if (diffSelectionsEqual(nextSelection, selectedRevision)) return;
-
-      hasUserSelectedRevisionRef.current = true;
-      selectedRevisionRef.current = nextSelection;
-      setSelectedRevision(nextSelection);
-      setLoading(true);
-      setError(null);
-      await fetchDiffData(nextSelection);
-    },
-    [fetchDiffData, selectedRevision],
-  );
 
   // Clear comments and viewed files on initial load if requested via CLI flag
   const hasCleanedRef = useRef(false);
@@ -1093,25 +931,6 @@ function App() {
     threads,
   ]);
 
-  // Trigger sparkle animation when all files are viewed
-  useEffect(() => {
-    if (diffData) {
-      // Reset the trigger flag when not all files are viewed
-      if (viewedFiles.size < diffData.files.length) {
-        setHasTriggeredSparkles(false);
-      }
-      // Show sparkles when all files are viewed and not already triggered
-      else if (viewedFiles.size === diffData.files.length && !hasTriggeredSparkles) {
-        setShowSparkles(true);
-        setHasTriggeredSparkles(true);
-        // Hide sparkles after animation completes
-        setTimeout(() => {
-          setShowSparkles(false);
-        }, 1000);
-      }
-    }
-  }, [viewedFiles.size, diffData, hasTriggeredSparkles]);
-
   // Send comments to server whenever they change and before page unload
   useEffect(() => {
     if (!hasBootstrappedComments) {
@@ -1177,7 +996,6 @@ function App() {
         if (!response.ok) return;
         const data = (await response.json()) as ReviewSubmissions;
         setSubmissions(data);
-        setIsAgentWorking(data.working === true);
       } catch {
         // The server is gone; the heartbeat already reports that.
       }
@@ -1221,20 +1039,13 @@ function App() {
       const response = await fetch('/api/review-submissions', { method: 'POST' });
       if (!response.ok) throw new Error(`${response.status} ${response.statusText}`);
       const data = (await response.json().catch(() => null)) as Partial<ReviewSubmissions> | null;
-      if (typeof data?.count === 'number') {
-        setSubmissions(data as ReviewSubmissions);
-        setIsAgentWorking(data.working === true);
-      } else {
-        setIsAgentWorking(true);
-      }
-      setIsSentToAgent(true);
-      setTimeout(() => setIsSentToAgent(false), 2000);
+      if (typeof data?.count === 'number') setSubmissions(data as ReviewSubmissions);
     } catch (error) {
       console.error('Failed to send comments to the agent:', error);
     }
   };
 
-  // Asks the agent in the chat to hide what the reviewer described, and sends it straight away.
+  // Asks the agent to hide what the reviewer described. It waits in the bar like any comment.
   const handleDescribeNoise = async (description: string) => {
     await handleAddComment(
       GENERAL_THREAD_PATH,
@@ -1243,24 +1054,6 @@ function App() {
       undefined,
       'new',
     );
-    window.setTimeout(() => void handleSendToAgent(), 50);
-  };
-
-  const handleCopyAllComments = async () => {
-    try {
-      const prompt = generateAllCommentsPrompt({
-        requestedBaseCommitish: diffData?.requestedBaseCommitish,
-        requestedTargetCommitish: diffData?.requestedTargetCommitish,
-        baseMode: normalizeBaseMode(diffData?.requestedBaseMode),
-        resolvedBaseCommitish: diffData?.baseCommitish,
-        resolvedTargetCommitish: diffData?.targetCommitish,
-      });
-      await copyTextToClipboard(prompt);
-      setIsCopiedAll(true);
-      setTimeout(() => setIsCopiedAll(false), 2000);
-    } catch (error) {
-      console.error('Failed to copy all comments prompt:', error);
-    }
   };
 
   const handleReplyToThread = useCallback(
@@ -1280,7 +1073,7 @@ function App() {
     }
   };
 
-  // Jumps to a thread from the conversations panel and flashes it, so the eye lands on it.
+  // Jumps to a thread in the whole change and flashes it, so the eye lands on it.
   const handleSelectConversation = (thread: CommentThread) => {
     // A plan thread opens its page and scrolls to the block.
     const page = (diffData?.widgets ?? [])
@@ -1300,6 +1093,31 @@ function App() {
       card.classList.add('ring-2', 'ring-github-accent');
       window.setTimeout(() => card.classList.remove('ring-2', 'ring-github-accent'), 1500);
     }, 50);
+  };
+
+  // Goes to where an unsent comment is: a follow-up on its ask, a new comment on its line.
+  const handleJumpToDraft = (thread: CommentThread) => {
+    const asked = [...split.contents]
+      .reverse()
+      .find((content) =>
+        [...content.general, ...content.threads].some(
+          (part) => part.thread.id === thread.id && part.sent.length > 0,
+        ),
+      );
+    if (asked) {
+      setAskFocus(thread.id);
+      setViewRound(asked.round.n);
+      return;
+    }
+    setViewRound(null);
+    // The whole change has to be on screen before it can scroll.
+    window.setTimeout(() => handleSelectConversation(thread), 50);
+  };
+
+  // Moving between steps picks up code that changed meanwhile, so a step never opens out of date.
+  const goToStep = (n: number | null) => {
+    setViewRound(n);
+    if (shouldReload) reload();
   };
 
   const handleOpenInEditor = useCallback(
@@ -1407,7 +1225,7 @@ function App() {
     onUpdateMessage: updateMessage,
   };
 
-  const activeView = mainView ?? (reviewWidgets.length > 0 ? 'overview' : 'files');
+  const activeView = reviewWidgets.length > 0 ? mainView : 'files';
   const openFile = (path: string) => {
     setMainView('files');
     window.requestAnimationFrame(() => scrollFileIntoDiffContainer(path));
@@ -1429,249 +1247,66 @@ function App() {
               <RoundSteps
                 rounds={rounds}
                 step={viewRound}
-                onStep={setViewRound}
+                onStep={goToStep}
                 reviewKey={commentsContextKey ?? 'review'}
               />
+              <div className="ml-auto flex shrink-0 items-center gap-1.5">
+                {/* Only shown when there's something to load. */}
+                <ReloadButton
+                  shouldReload={shouldReload}
+                  isReloading={watchState.isReloading}
+                  onReload={reload}
+                  changeType={watchState.lastChangeType}
+                  compact={isMobile}
+                />
+                {planWidgets.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setPlanFocus({ page: 0 })}
+                    title="Open the plan"
+                    className="flex items-center gap-1.5 rounded-md border border-github-accent bg-github-accent/10 px-2.5 py-1 text-xs font-semibold text-github-accent hover:bg-github-accent/20"
+                  >
+                    <FileText size={14} />
+                    View plan
+                  </button>
+                )}
+                {isMobile && !inRound && (
+                  <button
+                    type="button"
+                    onClick={() => setIsFileTreeOpen(!isFileTreeOpen)}
+                    className="rounded p-1.5 text-github-text-secondary hover:text-github-text-primary"
+                    aria-expanded={isFileTreeOpen}
+                    aria-controls="file-tree-panel"
+                    aria-label="Files"
+                  >
+                    <PanelLeft size={18} />
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setIsSettingsOpen(true)}
+                  className="rounded p-1.5 text-github-text-secondary hover:text-github-text-primary"
+                  title="Settings"
+                  aria-label="Settings"
+                >
+                  <Settings size={18} />
+                </button>
+              </div>
             </ReviewBanner>
             {arrival.arrived !== null &&
               (() => {
                 const round = rounds.find((r) => r.n === arrival.arrived);
                 if (!round) return null;
-                const content = splitRounds(normalizedThreads, rounds).contents.find(
-                  (c) => c.round.n === round.n,
-                );
+                const content = split.contents.find((c) => c.round.n === round.n);
                 return (
                   <ArrivalCard
                     round={round}
                     comments={(content?.threads.length ?? 0) + (content?.general.length ?? 0)}
-                    onOpen={() => setViewRound(round.n)}
+                    onOpen={() => goToStep(round.n)}
                     onDismiss={arrival.dismiss}
                   />
                 );
               })()}
-            <header
-              className={`bg-github-bg-secondary border-b border-github-border flex ${
-                isMobile ? 'flex-col' : 'flex-row items-center'
-              }`}
-            >
-              <div
-                className={`flex items-center justify-between w-full ${
-                  isMobile ? 'px-3 py-2 gap-3' : 'px-4 py-3 gap-4 w-auto'
-                } ${!isDragging ? '!transition-all !duration-300 !ease-in-out' : ''}`}
-                style={{
-                  width: isMobile
-                    ? '100%'
-                    : inRound
-                      ? '248px'
-                      : isFileTreeOpen
-                        ? `${sidebarWidth}px`
-                        : 'auto',
-                  minWidth: isMobile ? '0px' : isFileTreeOpen && !inRound ? '200px' : 'auto',
-                  maxWidth: isMobile ? 'none' : isFileTreeOpen && !inRound ? '600px' : 'none',
-                }}
-              >
-                <div className="flex items-center gap-1">
-                  {inRound ? null : (
-                    <button
-                      onClick={() => setIsFileTreeOpen(!isFileTreeOpen)}
-                      className="p-2 text-github-text-secondary hover:text-github-text-primary hover:bg-github-bg-tertiary rounded transition-colors"
-                      title={isFileTreeOpen ? 'Collapse file tree' : 'Expand file tree'}
-                      aria-expanded={isFileTreeOpen}
-                      aria-controls="file-tree-panel"
-                      aria-label="Toggle file tree panel"
-                    >
-                      {isFileTreeOpen ? <PanelLeftClose size={18} /> : <PanelLeft size={18} />}
-                    </button>
-                  )}
-                  <button
-                    onClick={() => setIsSettingsOpen(true)}
-                    className="p-2 text-github-text-secondary hover:text-github-text-primary hover:bg-github-bg-tertiary rounded transition-colors"
-                    title="Settings"
-                  >
-                    <Settings size={18} />
-                  </button>
-                </div>
-              </div>
-              {!isMobile && (
-                <div
-                  className={`border-r border-github-border ${!isDragging ? '!transition-all !duration-300 !ease-in-out' : ''}`}
-                  style={{
-                    width: isFileTreeOpen || inRound ? '4px' : '0px',
-                    height: 'calc(100% - 16px)',
-                    margin: '8px 0',
-                    transform: 'translateX(-2px)',
-                  }}
-                />
-              )}
-              <div
-                className={`flex-1 flex flex-wrap items-center justify-between ${
-                  isMobile ? 'px-3 pb-2 gap-3' : 'px-4 py-3 gap-4'
-                }`}
-              >
-                <div className={`flex flex-wrap items-center ${isMobile ? 'gap-2' : 'gap-3'}`}>
-                  {!isMobile && !inRound && (
-                    <div className="flex bg-github-bg-tertiary border border-github-border rounded-md p-1">
-                      <button
-                        onClick={() => handleDiffModeChange('split')}
-                        className={`px-3 py-1.5 text-xs font-medium rounded transition-all duration-200 flex items-center gap-1.5 cursor-pointer ${
-                          diffMode === 'split'
-                            ? 'bg-github-bg-primary text-github-text-primary shadow-sm'
-                            : 'text-github-text-secondary hover:text-github-text-primary'
-                        }`}
-                      >
-                        <Columns size={14} />
-                        Split
-                      </button>
-                      <button
-                        onClick={() => handleDiffModeChange('unified')}
-                        className={`px-3 py-1.5 text-xs font-medium rounded transition-all duration-200 flex items-center gap-1.5 cursor-pointer ${
-                          diffMode === 'unified'
-                            ? 'bg-github-bg-primary text-github-text-primary shadow-sm'
-                            : 'text-github-text-secondary hover:text-github-text-primary'
-                        }`}
-                      >
-                        <AlignLeft size={14} />
-                        Unified
-                      </button>
-                    </div>
-                  )}
-                  {!inRound && (
-                    <NoiseFilterButton
-                      noise={noise}
-                      ignoreWhitespace={ignoreWhitespace}
-                      onIgnoreWhitespaceChange={setIgnoreWhitespace}
-                      onDescribe={(description) => void handleDescribeNoise(description)}
-                    />
-                  )}
-                  {/* File Watch Reload Button */}
-                  <ReloadButton
-                    shouldReload={shouldReload}
-                    isReloading={watchState.isReloading}
-                    onReload={reload}
-                    changeType={watchState.lastChangeType}
-                    compact={isMobile}
-                  />
-                </div>
-                <div
-                  className={`flex flex-wrap items-center text-sm text-github-text-secondary ${
-                    isMobile ? 'gap-3' : 'gap-4'
-                  }`}
-                >
-                  {planWidgets.length > 0 && (
-                    <button
-                      type="button"
-                      onClick={() => setPlanFocus({ page: 0 })}
-                      title="Open the plan"
-                      className="flex items-center gap-1.5 rounded-md border border-github-accent bg-github-accent/10 px-2.5 py-1.5 text-xs font-semibold text-github-accent hover:bg-github-accent/20"
-                    >
-                      <FileText size={14} />
-                      View plan
-                    </button>
-                  )}
-                  {!isMobile && <CommitPanel />}
-                  {!isMobile && threads.length > 0 && (
-                    <CommentsDropdown
-                      commentsCount={threads.length}
-                      isSent={isSentToAgent}
-                      onSend={() => void handleSendToAgent()}
-                      isCopiedAll={isCopiedAll}
-                      onCopyAll={handleCopyAllComments}
-                      onDeleteAll={clearAllComments}
-                      onViewAll={() => setIsCommentsListOpen(true)}
-                    />
-                  )}
-                  {settings.showViewedProgress && !inRound && (
-                    <div className="flex flex-col gap-1 items-center">
-                      <div className="text-xs relative">
-                        {viewedFiles.size === diffData.files.length
-                          ? 'All diffs difit-ed!'
-                          : `${viewedFiles.size} / ${diffData.files.length} files viewed`}
-                        <SparkleAnimation isActive={showSparkles} />
-                      </div>
-                      <div
-                        className="relative h-2 bg-github-bg-tertiary rounded-full overflow-hidden"
-                        style={{
-                          width: '90px',
-                          border: '1px solid var(--color-github-border)',
-                        }}
-                      >
-                        <div
-                          className="absolute top-0 right-0 h-full transition-all duration-300 ease-out"
-                          style={{
-                            width: `${((diffData.files.length - viewedFiles.size) / diffData.files.length) * 100}%`,
-                            backgroundColor: (() => {
-                              const remainingPercent =
-                                ((diffData.files.length - viewedFiles.size) /
-                                  diffData.files.length) *
-                                100;
-                              if (remainingPercent > 50) return 'var(--color-github-accent)'; // green
-                              if (remainingPercent > 20) return 'var(--color-github-warning)'; // yellow
-                              return 'var(--color-github-danger)'; // red
-                            })(),
-                          }}
-                        />
-                      </div>
-                    </div>
-                  )}
-                  {inRound ? null : revisionOptions ? (
-                    <DiffQuickMenu
-                      options={revisionOptions}
-                      selection={selectedRevision}
-                      resolvedBaseRevision={resolvedBaseRevision}
-                      resolvedTargetRevision={resolvedTargetRevision}
-                      onSelectDiff={(selection) => void handleRevisionChange(selection)}
-                      onOpenAdvanced={() => setIsRevisionModalOpen(true)}
-                      compact={!isDesktop}
-                    />
-                  ) : (
-                    <span className="text-xs">
-                      Reviewing:{' '}
-                      <code className="bg-github-bg-tertiary px-1.5 py-0.5 rounded text-xs text-github-text-primary">
-                        {diffData.commit.includes('...') ? (
-                          <>
-                            <span className="text-github-text-secondary font-medium">
-                              {diffData.commit.split('...')[0]}...
-                            </span>
-                            <span className="font-medium">{diffData.commit.split('...')[1]}</span>
-                          </>
-                        ) : (
-                          diffData.commit
-                        )}
-                      </code>
-                    </span>
-                  )}
-                  {!isMobile && !inRound && (
-                    <button
-                      type="button"
-                      onClick={() => toggleConversations(!isConversationsOpen)}
-                      aria-expanded={isConversationsOpen}
-                      aria-label="Toggle conversations panel"
-                      title={isConversationsOpen ? 'Hide conversations' : 'Show conversations'}
-                      className="relative rounded p-2 text-github-text-secondary transition-colors hover:bg-github-bg-tertiary hover:text-github-text-primary"
-                    >
-                      {isConversationsOpen ? (
-                        <PanelRightClose size={18} />
-                      ) : (
-                        <PanelRight size={18} />
-                      )}
-                    </button>
-                  )}
-                </div>
-              </div>
-            </header>
-            {revisionOptions && (
-              <RevisionDetailModal
-                key={isRevisionModalOpen ? getDiffSelectionKey(selectedRevision) : 'closed'}
-                isOpen={isRevisionModalOpen}
-                onClose={() => setIsRevisionModalOpen(false)}
-                options={revisionOptions}
-                selection={selectedRevision}
-                resolvedBaseRevision={resolvedBaseRevision}
-                resolvedTargetRevision={resolvedTargetRevision}
-                onApply={(selection) => void handleRevisionChange(selection)}
-              />
-            )}
-
             {isMobile && isFileTreeOpen && (
               <button
                 type="button"
@@ -1685,12 +1320,7 @@ function App() {
               <div
                 className={`relative overflow-hidden ${!isDragging ? '!transition-all !duration-300 !ease-in-out' : ''}`}
                 style={{
-                  width:
-                    isMobile || viewRound !== null
-                      ? '0px'
-                      : isFileTreeOpen
-                        ? `${sidebarWidth}px`
-                        : '0px',
+                  width: isMobile || inRound ? '0px' : `${sidebarWidth}px`,
                 }}
               >
                 <aside
@@ -1742,9 +1372,7 @@ function App() {
               {!isMobile && viewRound === null && (
                 <div
                   className={`bg-github-border hover:bg-github-text-muted cursor-col-resize ${!isDragging ? '!transition-all !duration-300 !ease-in-out' : ''}`}
-                  style={{
-                    width: isFileTreeOpen ? '4px' : '0px',
-                  }}
+                  style={{ width: '4px' }}
                   onMouseDown={handleMouseDown}
                   title="Drag to resize file list"
                 />
@@ -1769,20 +1397,33 @@ function App() {
                     onLineComment={(file, line, body, code) =>
                       handleAddComment(file, line, body, code, 'new')
                     }
-                    onWholeComment={(body) =>
-                      handleAddComment(GENERAL_THREAD_PATH, 1, body, undefined, 'new')
-                    }
-                    onSend={() => void handleSendToAgent()}
-                    onStep={setViewRound}
+                    focus={askFocus}
+                    onFocused={clearAskFocus}
+                    onStep={goToStep}
                   />
                 )}
-                {viewRound === null && reviewWidgets.length > 0 && (
+                {viewRound === null && (
                   <MainTabs
                     view={activeView}
                     onChange={setMainView}
                     overviewCount={reviewWidgets.length}
                     fileCount={diffData.files.length}
-                  />
+                    caption={
+                      shouldReload
+                        ? 'The code has changed since this loaded'
+                        : wholeChangeCaption(diffData, rounds)
+                    }
+                  >
+                    {/* Hidden code is never hidden quietly: the control shows while anything is. */}
+                    {(noise.hideImports || noise.hiddenPaths.length > 0) && (
+                      <NoiseFilterButton
+                        noise={noise}
+                        ignoreWhitespace={ignoreWhitespace}
+                        onIgnoreWhitespaceChange={setIgnoreWhitespace}
+                        onDescribe={(description) => void handleDescribeNoise(description)}
+                      />
+                    )}
+                  </MainTabs>
                 )}
                 {viewRound === null && activeView === 'overview' && (
                   <div className="min-h-0 flex-1">
@@ -1797,7 +1438,7 @@ function App() {
                 )}
                 <main
                   ref={diffScrollContainerRef}
-                  className={`flex-1 overflow-y-auto ${viewRound !== null || activeView === 'overview' ? 'hidden' : ''} ${showMobileCommentsBar ? 'pb-16' : ''}`}
+                  className={`flex-1 overflow-y-auto ${viewRound !== null || activeView === 'overview' ? 'hidden' : ''}`}
                 >
                   {diffData.files.map((file, fileIndex) => {
                     const fileThreads = threadsByFile.get(file.path) ?? EMPTY_COMMENT_THREADS;
@@ -1899,42 +1540,18 @@ function App() {
                   />
                 </Suspense>
               )}
-              {/* A round is its own page: no file tree, no comments panel. */}
-              {!isMobile && viewRound === null && (
-                <ConversationsPanel
-                  isOpen={isConversationsOpen}
-                  agentWorking={isAgentWorking}
-                  agentListening={submissions?.agentListening === true}
-                  onSendToAgent={() => void handleSendToAgent()}
-                  threads={sortedConversationThreads}
-                  placeOf={(thread) => {
-                    // Removed lines show where they were, never a line number that's now other code.
-                    const history = threadHistories[thread.id];
-                    return history?.removedIn === undefined
-                      ? undefined
-                      : askPlace(thread.file, history, history.removedIn).text;
-                  }}
-                  onSelect={handleSelectConversation}
-                  comments={widgetComments}
-                />
-              )}
             </div>
 
-            {showMobileCommentsBar && (
-              <div className="fixed bottom-0 left-0 right-0 z-20 bg-github-bg-secondary border-t border-github-border px-4 py-2 flex justify-end">
-                <CommentsDropdown
-                  commentsCount={threads.length}
-                  isSent={isSentToAgent}
-                  onSend={() => void handleSendToAgent()}
-                  isCopiedAll={isCopiedAll}
-                  onCopyAll={handleCopyAllComments}
-                  onDeleteAll={clearAllComments}
-                  onViewAll={() => setIsCommentsListOpen(true)}
-                  direction="up"
-                  compact
-                />
-              </div>
-            )}
+            <SendBar
+              rounds={rounds}
+              drafts={split.drafts}
+              onWholeComment={(body) =>
+                handleAddComment(GENERAL_THREAD_PATH, 1, body, undefined, 'new')
+              }
+              onJump={handleJumpToDraft}
+              onRemove={removeMessage}
+              onSend={handleSendToAgent}
+            />
 
             {isSettingsOpen && (
               <SettingsModal
@@ -1942,6 +1559,8 @@ function App() {
                 onClose={() => setIsSettingsOpen(false)}
                 settings={settings}
                 onSettingsChange={updateSettings}
+                diffMode={diffMode}
+                onDiffModeChange={handleDiffModeChange}
               />
             )}
 
@@ -1953,34 +1572,8 @@ function App() {
                 focus={planFocus}
                 comments={widgetComments}
                 onClose={() => setPlanFocus(null)}
-                actions={
-                  threads.length > 0 && (
-                    <CommentsDropdown
-                      commentsCount={threads.length}
-                      isSent={isSentToAgent}
-                      onSend={() => void handleSendToAgent()}
-                      isCopiedAll={isCopiedAll}
-                      onCopyAll={handleCopyAllComments}
-                      onDeleteAll={clearAllComments}
-                      onViewAll={() => setIsCommentsListOpen(true)}
-                    />
-                  )
-                }
               />
             )}
-
-            <CommentsListModal
-              isOpen={isCommentsListOpen}
-              onClose={() => setIsCommentsListOpen(false)}
-              onNavigate={handleNavigateToComment}
-              comments={normalizedThreads}
-              showAuthorBadges={showAuthorBadges}
-              onRemoveThread={removeThread}
-              onReplyToThread={handleReplyToThread}
-              onRemoveMessage={removeMessage}
-              onUpdateMessage={updateMessage}
-              syntaxTheme={settings.syntaxTheme}
-            />
           </div>
         </ThreadFooterContext.Provider>
       </DiagramViewsContext.Provider>
@@ -1990,17 +1583,31 @@ function App() {
 
 export default App;
 
-/** Shows the Overview and Files changed tabs above the review. */
+/** Says which code the whole change shows, and how far it goes. */
+function wholeChangeCaption(diff: DiffResponse, rounds: Round[]) {
+  // A review of commits stays on those commits; only the working tree moves with the rounds.
+  if (!['.', 'working', 'staged'].includes(diff.targetCommitish ?? '.')) return diff.commit;
+  const latest = rounds.at(-1);
+  return latest
+    ? `Everything so far, as the code is now · includes Round ${latest.n}`
+    : 'Everything, as the code is now';
+}
+
+/** Names what's below: the changed files, or the review's diagrams when it has some. */
 function MainTabs({
   view,
   onChange,
   overviewCount,
   fileCount,
+  caption,
+  children,
 }: {
   view: 'overview' | 'files';
   onChange: (view: 'overview' | 'files') => void;
   overviewCount: number;
   fileCount: number;
+  caption: string;
+  children?: ReactNode;
 }) {
   const tab = (id: 'overview' | 'files', label: string, count: number, Icon: typeof Shapes) => (
     <button
@@ -2022,13 +1629,13 @@ function MainTabs({
     </button>
   );
   return (
-    <div
-      role="tablist"
-      aria-label="Review"
-      className="flex shrink-0 items-end gap-1 border-b border-github-border bg-github-bg-primary px-4 pt-1"
-    >
-      {tab('overview', 'Overview', overviewCount, Shapes)}
-      {tab('files', 'Files changed', fileCount, FileCode)}
+    <div className="flex shrink-0 items-center gap-3 border-b border-github-border bg-github-bg-primary px-4 pt-1">
+      <div role="tablist" aria-label="Review" className="flex items-end gap-1">
+        {tab('files', 'Files changed', fileCount, FileCode)}
+        {overviewCount > 0 && tab('overview', 'Diagrams', overviewCount, Shapes)}
+      </div>
+      <span className="ml-auto truncate text-xs text-github-text-muted">{caption}</span>
+      {children}
     </div>
   );
 }

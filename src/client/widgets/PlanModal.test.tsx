@@ -90,15 +90,4 @@ describe('PlanModal', () => {
     expect(isPlanWidget({ type: 'html', source: 'x' })).toBe(true);
     expect(isPlanWidget({ type: 'mermaid', source: 'x' })).toBe(false);
   });
-  it('shows the actions it is given in the header', () => {
-    render(
-      <PlanModal
-        plans={plans.slice(0, 1)}
-        onClose={vi.fn()}
-        actions={<button>Send to agent</button>}
-      />,
-    );
-
-    expect(screen.getByRole('button', { name: 'Send to agent' })).toBeInTheDocument();
-  });
 });

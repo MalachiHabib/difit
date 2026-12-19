@@ -23,8 +23,7 @@ function hueOf(text: string): number {
  * review. It says nothing about what the agent is doing; a round arriving is the only signal.
  */
 export function ReviewBanner({ repoName, branch, hue: reviewHue, children }: ReviewBannerProps) {
-  if (!branch) return null;
-  const hue = reviewHue ?? hueOf(`${repoName ?? ''}:${branch}`);
+  const hue = reviewHue ?? hueOf(`${repoName ?? ''}:${branch ?? ''}`);
   const accent = `hsl(${hue}, 70%, 50%)`;
 
   return (
@@ -37,10 +36,12 @@ export function ReviewBanner({ repoName, branch, hue: reviewHue, children }: Rev
         backgroundColor: `hsla(${hue}, 70%, 50%, 0.14)`,
       }}
     >
-      <span className="flex min-w-0 shrink-0 items-center gap-2 font-mono text-base">
-        <GitBranch size={20} className="shrink-0" style={{ color: accent }} />
-        <span className="truncate font-bold text-github-text-primary">{branch}</span>
-      </span>
+      {branch && (
+        <span className="flex min-w-0 shrink-0 items-center gap-2 font-mono text-base">
+          <GitBranch size={20} className="shrink-0" style={{ color: accent }} />
+          <span className="truncate font-bold text-github-text-primary">{branch}</span>
+        </span>
+      )}
       {children}
     </div>
   );

@@ -14,7 +14,7 @@ difit is a toolbox. It doesn't decide how the user works; the user does, once pe
   label it. Run as many reviews as you like.
 - **One hub:** `difit hub --ensure` starts the hub if it isn't running and prints its URL. It lists
   every running review. A launch prints `hubUrl`, the hub link to that review.
-- **Talk on lines:** `difit comment wait` blocks until the user presses **Send to agent**.
+- **Talk on lines:** `difit comment wait` blocks until the user presses **Send**.
   `comment add`, `ack`, `get` and `remove` answer, mark done and tidy threads.
 - **Rounds:** each send is a round. `difit round note` adds your short account of the latest one;
   difit itself shows what changed in the code.

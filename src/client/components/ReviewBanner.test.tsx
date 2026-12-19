@@ -19,9 +19,9 @@ describe('ReviewBanner', () => {
     expect(screen.getByRole('banner').style.borderLeft).not.toBe(first);
   });
 
-  it('shows nothing without a branch', () => {
-    const { container } = render(<ReviewBanner />);
-    expect(container).toBeEmptyDOMElement();
+  it('keeps its controls without a branch', () => {
+    render(<ReviewBanner>Settings</ReviewBanner>);
+    expect(screen.getByRole('banner')).toHaveTextContent('Settings');
   });
 
   it('says nothing about what the agent is doing', () => {

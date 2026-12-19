@@ -251,7 +251,7 @@ interface BranchInfo {
   current: boolean;
 }
 
-export interface CommitInfo {
+interface CommitInfo {
   hash: string;
   shortHash: string;
   message: string;

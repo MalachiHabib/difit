@@ -31,7 +31,6 @@ const baseSettings = {
   colorVision: 'normal' as const,
   autoViewedPatterns: [],
   commentStyle: 'classic' as const,
-  showViewedProgress: true,
 };
 
 describe('SettingsModal', () => {
@@ -42,6 +41,8 @@ describe('SettingsModal', () => {
         onClose={vi.fn()}
         settings={baseSettings}
         onSettingsChange={vi.fn()}
+        diffMode="split"
+        onDiffModeChange={vi.fn()}
       />,
       { wrapper },
     );
@@ -71,6 +72,29 @@ describe('SettingsModal', () => {
     expect(screen.getByRole('button', { name: /^System/ })).toHaveAttribute('aria-pressed', 'true');
   });
 
+  it('calls onDiffModeChange with unified when One column is clicked', () => {
+    const onDiffModeChange = vi.fn();
+
+    render(
+      <SettingsModal
+        isOpen={true}
+        onClose={vi.fn()}
+        settings={baseSettings}
+        onSettingsChange={vi.fn()}
+        diffMode="split"
+        onDiffModeChange={onDiffModeChange}
+      />,
+      { wrapper },
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /^Review/ }));
+    expect(screen.getByText('Diff layout')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'One column' }));
+
+    expect(onDiffModeChange).toHaveBeenCalledWith('unified');
+  });
+
   it('shows the deuteranopia explanation only while the button is hovered', async () => {
     render(
       <SettingsModal
@@ -78,6 +102,8 @@ describe('SettingsModal', () => {
         onClose={vi.fn()}
         settings={baseSettings}
         onSettingsChange={vi.fn()}
+        diffMode="split"
+        onDiffModeChange={vi.fn()}
       />,
       { wrapper },
     );
@@ -110,6 +136,8 @@ describe('SettingsModal', () => {
         onClose={vi.fn()}
         settings={baseSettings}
         onSettingsChange={vi.fn()}
+        diffMode="split"
+        onDiffModeChange={vi.fn()}
       />,
       { wrapper },
     );
@@ -134,6 +162,8 @@ describe('SettingsModal', () => {
         onClose={vi.fn()}
         settings={baseSettings}
         onSettingsChange={onSettingsChange}
+        diffMode="split"
+        onDiffModeChange={vi.fn()}
       />,
       { wrapper },
     );
@@ -161,6 +191,8 @@ describe('SettingsModal', () => {
         onClose={vi.fn()}
         settings={baseSettings}
         onSettingsChange={onSettingsChange}
+        diffMode="split"
+        onDiffModeChange={vi.fn()}
       />,
       { wrapper },
     );
@@ -185,6 +217,8 @@ describe('SettingsModal', () => {
           editor: { id: 'none', command: '', argsTemplate: '' },
         }}
         onSettingsChange={vi.fn()}
+        diffMode="split"
+        onDiffModeChange={vi.fn()}
       />,
       { wrapper },
     );
@@ -205,6 +239,8 @@ describe('SettingsModal', () => {
           editor: { id: 'custom', command: '', argsTemplate: '' },
         }}
         onSettingsChange={vi.fn()}
+        diffMode="split"
+        onDiffModeChange={vi.fn()}
       />,
       { wrapper },
     );
@@ -234,6 +270,8 @@ describe('SettingsModal', () => {
           editor: { id: 'custom', command: 'mate', argsTemplate: '-l %line %file' },
         }}
         onSettingsChange={vi.fn()}
+        diffMode="split"
+        onDiffModeChange={vi.fn()}
       />,
       { wrapper },
     );
@@ -259,6 +297,8 @@ describe('SettingsModal', () => {
         onClose={vi.fn()}
         settings={customBase}
         onSettingsChange={onSettingsChange}
+        diffMode="split"
+        onDiffModeChange={vi.fn()}
       />,
       { wrapper },
     );
@@ -289,6 +329,8 @@ describe('SettingsModal', () => {
         onClose={vi.fn()}
         settings={baseSettings}
         onSettingsChange={onSettingsChange}
+        diffMode="split"
+        onDiffModeChange={vi.fn()}
       />,
       { wrapper },
     );

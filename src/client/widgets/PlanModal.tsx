@@ -1,5 +1,5 @@
 import { FileText, X } from 'lucide-react';
-import { useEffect, useRef, useState, type ReactNode, type SyntheticEvent } from 'react';
+import { useEffect, useRef, useState, type SyntheticEvent } from 'react';
 import { createPortal } from 'react-dom';
 
 import type { CommentThread, ReviewWidget } from '../../types/diff';
@@ -43,12 +43,10 @@ type PlanModalProps = {
   /** Thread actions, so the page's blocks take comments. */
   comments?: WidgetComments;
   focus?: PlanFocus;
-  /** Controls shown in the header next to the close button. */
-  actions?: ReactNode;
 };
 
 /** Shows the review's plan pages in a dialog over the diff, one tab per page, with their comments beside them. */
-export function PlanModal({ plans, onClose, comments, focus, actions }: PlanModalProps) {
+export function PlanModal({ plans, onClose, comments, focus }: PlanModalProps) {
   const [selected, setSelected] = useState(focus?.page ?? 0);
   const [frameDoc, setFrameDoc] = useState<Document | null>(null);
   const [draft, setDraft] = useState<{ line: number; snapshot: string } | null>(null);
@@ -119,7 +117,6 @@ export function PlanModal({ plans, onClose, comments, focus, actions }: PlanModa
           </span>
           <PlanTabs plans={plans} active={active} onSelect={selectPage} />
           <div className="ml-auto flex items-center gap-2">
-            {actions}
             <button
               type="button"
               onClick={onClose}

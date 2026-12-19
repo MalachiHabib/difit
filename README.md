@@ -1,7 +1,7 @@
 # difit
 
 A local diff viewer for reviewing changes together with a coding agent. The agent opens a review
-with questions on the lines that need a decision; you answer inline, press **Send to agent**, and
+with questions on the lines that need a decision; you answer inline, press **Send**, and
 watch it act. One hub window shows every running review.
 
 difit is a toolbox, not a workflow. How you work (base branch, branch names, diagrams, commits,
@@ -35,7 +35,7 @@ to save your answers in the repo's agent instructions.
 | ----------------------------------------------- | ---------------------------------------------------- |
 | `difit . <base> --background`                   | Open a review, print `{ port, url, pid, hubUrl }`    |
 | `difit hub --ensure`                            | Start the hub if it isn't running, print its URL     |
-| `difit comment wait --port <p>`                 | Wait for **Send to agent**, print the comments       |
+| `difit comment wait --port <p>`                 | Wait for **Send**, print the comments                |
 | `difit comment add / ack / get / remove`        | Answer, mark done, read and tidy threads             |
 | `difit commit propose --port <p> --message <m>` | Propose a commit message for approval                |
 | `difit noise hide --port <p> '<glob>'`          | Hide files from this repo's diffs, in every worktree |

@@ -85,7 +85,7 @@ describe('CommentThreadCard', () => {
     expect(screen.queryByTitle('Delete reply')).not.toBeInTheDocument();
   });
 
-  it('keeps resolve available for root comments even when not authored by the user', () => {
+  it('lets you remove a note the agent left on its own', () => {
     render(
       <CommentThreadCard
         thread={{
@@ -104,17 +104,17 @@ describe('CommentThreadCard', () => {
       />,
     );
 
-    expect(screen.getByTitle('Resolve thread')).toBeInTheDocument();
+    expect(screen.getByTitle('Remove thread')).toBeInTheDocument();
     expect(screen.queryByTitle('Edit message')).not.toBeInTheDocument();
   });
 
-  it('resolves a root comment immediately without asking', async () => {
+  it('removes an unsent comment without asking', async () => {
     const user = userEvent.setup();
     const onRemoveThread = vi.fn();
 
     render(
       <CommentThreadCard
-        thread={mockThread}
+        thread={{ ...mockThread, isUnsent: true, messages: [mockThread.messages[0]!] }}
         onRemoveThread={onRemoveThread}
         onReplyToThread={vi.fn().mockResolvedValue(undefined)}
         onRemoveMessage={vi.fn()}
@@ -122,10 +122,27 @@ describe('CommentThreadCard', () => {
       />,
     );
 
-    await user.click(screen.getByTitle('Resolve thread'));
+    await user.click(screen.getByTitle('Remove thread'));
 
-    expect(screen.queryByText('Resolve?')).not.toBeInTheDocument();
     expect(onRemoveThread).toHaveBeenCalledWith('thread-1');
+  });
+
+  it('starts an answered comment as one line, and keeps it on record', async () => {
+    const user = userEvent.setup();
+    render(
+      <CommentThreadCard
+        thread={{ ...mockThread, isUnsent: false }}
+        onRemoveThread={vi.fn()}
+        onReplyToThread={vi.fn().mockResolvedValue(undefined)}
+        onRemoveMessage={vi.fn()}
+        onUpdateMessage={vi.fn()}
+      />,
+    );
+
+    expect(screen.queryByText('Reply comment')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Expand thread' }));
+    expect(screen.getByText('Reply comment')).toBeInTheDocument();
+    expect(screen.queryByTitle('Remove thread')).not.toBeInTheDocument();
   });
 
   it('cancels the inline delete confirmation with the cancel button', async () => {
@@ -208,14 +225,12 @@ describe('CommentThreadCard', () => {
 
     // Messages and actions are hidden; a one-line summary with the count remains
     expect(screen.queryByText('Reply comment')).not.toBeInTheDocument();
-    expect(screen.queryByTitle('Resolve thread')).not.toBeInTheDocument();
     expect(screen.getByText('Root comment')).toBeInTheDocument();
     expect(screen.getByLabelText('2 messages in thread')).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Expand thread' }));
 
     expect(screen.getByText('Reply comment')).toBeInTheDocument();
-    expect(screen.getByTitle('Resolve thread')).toBeInTheDocument();
   });
 
   it('expands a collapsed thread by clicking the summary line', async () => {

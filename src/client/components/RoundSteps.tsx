@@ -113,7 +113,7 @@ export function ArrivalCard({
     <div
       role="dialog"
       aria-label={`Round ${round.n} is ready`}
-      className="fixed bottom-6 right-6 z-50 w-80 rounded-lg border border-github-border bg-github-bg-primary p-4 shadow-xl"
+      className="fixed bottom-16 right-6 z-50 w-80 rounded-lg border border-github-border bg-github-bg-primary p-4 shadow-xl"
     >
       <div className="flex items-start gap-2">
         <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-[#a371f7]" />
@@ -183,12 +183,11 @@ export function RoundSteps({
     return () => window.removeEventListener('keydown', onKey);
   });
 
-  if (rounds.length === 0) return null;
-
   return (
     <nav aria-label="Rounds" className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto">
       <button
         type="button"
+        hidden={rounds.length === 0}
         onClick={() => go(-1)}
         disabled={index <= 0}
         aria-label="Previous step ([)"
@@ -231,8 +230,17 @@ export function RoundSteps({
           </div>
         );
       })}
+      {rounds.length === 0 && (
+        <span className="flex shrink-0 items-center">
+          <span className="mx-1 h-px w-4 bg-github-border" aria-hidden />
+          <span className="rounded-full border border-dashed border-github-border px-3 py-1 text-sm text-github-text-muted">
+            Round 1 <span className="text-xs">· after your first send</span>
+          </span>
+        </span>
+      )}
       <button
         type="button"
+        hidden={rounds.length === 0}
         onClick={() => go(1)}
         disabled={index >= steps.length - 1}
         aria-label="Next step (])"

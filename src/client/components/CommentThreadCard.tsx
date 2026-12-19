@@ -1,4 +1,4 @@
-import { Check, ChevronDown, ChevronRight, Edit2, MessageSquare, Trash2 } from 'lucide-react';
+import { Check, ChevronDown, ChevronRight, Edit2, MessageSquare, Trash2, X } from 'lucide-react';
 import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
 
 import { type CommentThread, type DiffCommentMessage } from '../../types/diff';
@@ -219,7 +219,17 @@ export function CommentThreadCard({
   const footer = useContext(ThreadFooterContext)(thread);
   const [isReplying, setIsReplying] = useState(false);
   const [isWritingOther, setIsWritingOther] = useState(false);
-  const [isCollapsed, setIsCollapsed] = useState(false);
+  // A comment the agent answered starts as one line: its round holds the whole exchange.
+  const [isCollapsed, setIsCollapsed] = useState(() => {
+    const last = thread.messages.at(-1);
+    return (
+      thread.isUnsent === false &&
+      last !== undefined &&
+      isReviewer(thread.messages[0]?.author) &&
+      !isReviewer(last.author) &&
+      !optionAnswer(thread)
+    );
+  });
   const [showAllReplies, setShowAllReplies] = useState(false);
 
   const toggleCollapsed = (e: React.MouseEvent) => {
@@ -236,6 +246,13 @@ export function CommentThreadCard({
   // The agent's latest options stay pickable as buttons; a reply in your own words works too.
   const answer =
     isReviewer(lastMessage.author) && !thread.isUnsent ? undefined : optionAnswer(thread);
+
+  // What you sent stays on record: only a comment that hasn't gone out can be taken back, or a
+  // note the agent left on its own.
+  const isAgentNote = !thread.messages.some((message) => isReviewer(message.author));
+  const canRemove =
+    isAgentNote ||
+    (thread.isUnsent !== false && thread.messages.every((message) => isReviewer(message.author)));
 
   return (
     <div
@@ -303,19 +320,19 @@ export function CommentThreadCard({
             </button>
           )}
         </div>
-        {!isCollapsed && (
+        {!isCollapsed && canRemove && (
           <button
             type="button"
             onClick={(e) => {
               e.stopPropagation();
               onRemoveThread(thread.id);
             }}
-            className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded border border-github-border bg-github-bg-primary px-2 py-1 text-xs font-medium text-github-accent transition-all hover:bg-github-bg-secondary"
-            title="Resolve thread"
-            aria-label="Resolve thread"
+            className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded border border-github-border bg-github-bg-primary px-2 py-1 text-xs font-medium text-github-text-secondary transition-all hover:bg-github-bg-secondary"
+            title="Remove thread"
+            aria-label="Remove thread"
           >
-            <Check size={12} />
-            Resolve
+            <X size={12} />
+            Remove
           </button>
         )}
       </div>

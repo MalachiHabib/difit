@@ -30,9 +30,6 @@ export function useKeyboardNavigation({
   reviewedFiles,
   onToggleReviewed,
   onCreateComment,
-  onCopyAllComments,
-  onDeleteAllComments,
-  onShowCommentsList,
   onRefresh,
   getHoveredFileIndex,
   enabled = true,
@@ -552,42 +549,6 @@ export function useKeyboardNavigation({
     },
     { ...hotkeyOptions, useKey: true, preventDefault: false },
     [moveToCenterOfViewport],
-  );
-
-  // Copy all comments prompt - available in both navigation and comments-list scopes
-  useHotkeys(
-    'shift+c',
-    () => {
-      if (onCopyAllComments) {
-        onCopyAllComments();
-      }
-    },
-    { ...hotkeyOptions, scopes: ['navigation', 'comments-list'] },
-    [onCopyAllComments],
-  );
-
-  // Delete all comments - available in both navigation and comments-list scopes
-  useHotkeys(
-    'shift+d',
-    () => {
-      if (onDeleteAllComments) {
-        onDeleteAllComments();
-      }
-    },
-    { ...hotkeyOptions, scopes: ['navigation', 'comments-list'] },
-    [onDeleteAllComments],
-  );
-
-  // Show comments list
-  useHotkeys(
-    'shift+l',
-    () => {
-      if (onShowCommentsList) {
-        onShowCommentsList();
-      }
-    },
-    hotkeyOptions,
-    [onShowCommentsList],
   );
 
   return {

@@ -37,7 +37,7 @@ vi.mock('./hooks/useDiffComments', () => ({
     applyCommentImports: mockApplyCommentImports,
     generatePrompt: vi.fn(),
     generateThreadPrompt: vi.fn(),
-    generateAllCommentsPrompt: mockGenerateAllCommentsPrompt,
+    generateAllCommentsPrompt: vi.fn(),
   })),
 }));
 
@@ -124,7 +124,6 @@ let mockComments: DiffCommentThread[] = [];
 const mockReplaceThreads = vi.fn();
 const mockClearAllComments = vi.fn();
 const mockApplyCommentImports = vi.fn(() => []);
-const mockGenerateAllCommentsPrompt = vi.fn(() => 'formatted prompt');
 
 function createMockThread({
   id,
@@ -174,7 +173,6 @@ beforeEach(() => {
   mockViewedFiles = new Set<string>();
   mockHasLoadedInitialViewedFiles = true;
   mockReplaceThreads.mockReset();
-  mockGenerateAllCommentsPrompt.mockClear();
 });
 
 const mockDiffResponse: DiffResponse = {
@@ -206,37 +204,6 @@ describe('App Component - Clear Comments Functionality', () => {
     mockFetch(mockDiffResponse);
   });
 
-  describe('Copy All Prompt Button', () => {
-    it('should generate Copy All Prompt with requested and resolved diff context', async () => {
-      mockComments = [
-        createMockThread({ id: 'test-1', filePath: 'test.ts', line: 10, body: 'Test comment' }),
-      ];
-      mockFetch({
-        ...mockDiffResponse,
-        baseCommitish: 'abcdef1',
-        targetCommitish: '1234567',
-        requestedBaseCommitish: 'main',
-        requestedTargetCommitish: 'feature/docs-update',
-        requestedBaseMode: 'merge-base',
-      });
-
-      renderApp();
-
-      fireEvent.click(await screen.findByTitle('More options'));
-      fireEvent.click(await screen.findByText(/Copy All Prompt/));
-
-      await waitFor(() => {
-        expect(mockGenerateAllCommentsPrompt).toHaveBeenCalledWith({
-          requestedBaseCommitish: 'main',
-          requestedTargetCommitish: 'feature/docs-update',
-          baseMode: 'merge-base',
-          resolvedBaseCommitish: 'abcdef1',
-          resolvedTargetCommitish: '1234567',
-        });
-      });
-    });
-  });
-
   describe('Send to agent Button', () => {
     it('records a review submission on the server', async () => {
       mockComments = [
@@ -245,66 +212,12 @@ describe('App Component - Clear Comments Functionality', () => {
 
       renderApp();
 
-      fireEvent.click(await screen.findByText('Send to agent'));
+      const sendButton = await screen.findByRole('button', { name: /^Send/ });
+      fireEvent.click(sendButton);
 
       await waitFor(() => {
         expect(global.fetch).toHaveBeenCalledWith('/api/review-submissions', { method: 'POST' });
       });
-      expect(await screen.findByText('Sent to agent')).toBeInTheDocument();
-    });
-  });
-
-  describe('Resolve All Conversations Button', () => {
-    it('should not show delete button when no comments exist', async () => {
-      mockComments = [];
-
-      renderApp();
-
-      await waitFor(() => {
-        // Resolve All Conversations should not be visible without comments (dropdown doesn't exist)
-        expect(screen.queryByText('Copy All Prompt')).not.toBeInTheDocument();
-        expect(screen.queryByText('Resolve All Conversations')).not.toBeInTheDocument();
-      });
-    });
-
-    it('should show delete button when comments exist', async () => {
-      mockComments = [
-        createMockThread({ id: 'test-1', filePath: 'test.ts', line: 10, body: 'Test comment' }),
-      ];
-
-      renderApp();
-
-      await waitFor(() => {
-        // Find and click the dropdown toggle button (chevron)
-        const dropdownToggle = screen.getByTitle('More options');
-        fireEvent.click(dropdownToggle);
-      });
-
-      await waitFor(() => {
-        expect(screen.getByText('Resolve All Conversations')).toBeInTheDocument();
-      });
-    });
-
-    it('should call clearAllComments immediately when delete button is clicked', async () => {
-      mockComments = [
-        createMockThread({ id: '1', filePath: 'test.ts', line: 10, body: 'Comment 1' }),
-        createMockThread({ id: '2', filePath: 'test.ts', line: 20, body: 'Comment 2' }),
-      ];
-
-      renderApp();
-
-      await waitFor(() => {
-        // First, open the dropdown
-        const dropdownToggle = screen.getByTitle('More options');
-        fireEvent.click(dropdownToggle);
-      });
-
-      await waitFor(() => {
-        const deleteButton = screen.getByText('Resolve All Conversations');
-        fireEvent.click(deleteButton);
-      });
-
-      expect(mockClearAllComments).toHaveBeenCalled();
     });
   });
 
@@ -652,53 +565,25 @@ describe('App Component - Comment sync', () => {
     );
     addEventListenerSpy.mockRestore();
   });
-
-  it('shows author badges in the comments modal when the diff has multiple authors', async () => {
-    mockComments = [
-      createMockThread({ id: 'test-1', filePath: 'test.ts', line: 10, body: 'User comment' }),
-      createMockThread({
-        id: 'test-2',
-        filePath: 'other.ts',
-        line: 20,
-        body: 'Reviewer comment',
-        author: 'Reviewer',
-      }),
-    ];
-    mockFetch({
-      ...mockDiffResponse,
-      files: [
-        ...mockDiffResponse.files,
-        {
-          path: 'other.ts',
-          status: 'modified',
-          additions: 1,
-          deletions: 1,
-          chunks: [],
-        },
-      ],
-    });
-
-    renderApp();
-
-    fireEvent.click(await screen.findByTitle('More options'));
-    fireEvent.click(await screen.findByText('View All Comments'));
-
-    expect(await screen.findByText('User')).toBeInTheDocument();
-    expect(screen.getByText('Reviewer')).toBeInTheDocument();
-  });
 });
 
 describe('App Component - Diff Mode Persistence', () => {
+  const openDiffLayoutSettings = async () => {
+    fireEvent.click(await screen.findByRole('button', { name: 'Settings' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Review' }));
+  };
+
   it('initializes the selected view mode from localStorage', async () => {
     mockFetch(mockDiffResponse);
     window.localStorage.setItem('difit.diffViewMode', 'unified');
 
     renderApp();
+    await openDiffLayoutSettings();
 
-    const unifiedButton = await screen.findByRole('button', { name: 'Unified' });
+    const unifiedButton = await screen.findByRole('button', { name: 'One column' });
 
     await waitFor(() => {
-      expect(unifiedButton).toHaveClass('bg-github-bg-primary');
+      expect(unifiedButton).toHaveClass('bg-github-accent');
     });
   });
 
@@ -706,8 +591,9 @@ describe('App Component - Diff Mode Persistence', () => {
     mockFetch(mockDiffResponse);
 
     renderApp();
+    await openDiffLayoutSettings();
 
-    const unifiedButton = await screen.findByRole('button', { name: 'Unified' });
+    const unifiedButton = await screen.findByRole('button', { name: 'One column' });
     fireEvent.click(unifiedButton);
 
     expect(window.localStorage.getItem('difit.diffViewMode')).toBe('unified');
@@ -724,31 +610,33 @@ describe('App Component - Diff Mode Persistence', () => {
     mockFetch(mockDiffResponse);
 
     renderApp();
+    await openDiffLayoutSettings();
 
-    const unifiedButton = await screen.findByRole('button', { name: 'Unified' });
+    const unifiedButton = await screen.findByRole('button', { name: 'One column' });
     fireEvent.click(unifiedButton);
 
     await waitFor(() => {
-      expect(unifiedButton).toHaveClass('bg-github-bg-primary');
+      expect(unifiedButton).toHaveClass('bg-github-accent');
     });
 
     const refreshButton = await screen.findByRole('button', { name: 'Refresh' });
     fireEvent.click(refreshButton);
 
     await waitFor(() => {
-      // 4 calls: initial /api/diff, /api/revisions, initial /api/comments sync, and refresh /api/diff
+      // 3 calls: initial /api/diff, initial /api/comments-json, and refresh /api/diff
       const calls = mockGlobalFetch.mock.calls.filter(
         ([url]) =>
           url !== '/api/review-submissions' &&
           url !== '/api/commit' &&
+          url !== '/api/user-settings' &&
           !String(url).startsWith('/api/rounds') &&
           !String(url).startsWith('/api/threads/history'),
       );
-      expect(calls).toHaveLength(4);
+      expect(calls).toHaveLength(3);
     });
 
     await waitFor(() => {
-      expect(unifiedButton).toHaveClass('bg-github-bg-primary');
+      expect(unifiedButton).toHaveClass('bg-github-accent');
     });
     mockWatchState.shouldReload = false;
     mockWatchState.lastChangeType = null;
@@ -760,91 +648,6 @@ describe('App Component - Merge-base selection', () => {
     vi.clearAllMocks();
     mockComments = [];
     mockConfirm.mockReturnValue(false);
-  });
-
-  it('clears the resolved base revision after switching to a merge-base quick diff', async () => {
-    const initialDiffResponse: DiffResponse = {
-      ...mockDiffResponse,
-      baseCommitish: '88aabb0',
-      targetCommitish: '.',
-      requestedBaseCommitish: 'HEAD',
-      requestedTargetCommitish: '.',
-    };
-    const mergeBaseDiffResponse: DiffResponse = {
-      ...mockDiffResponse,
-      baseCommitish: '1122334',
-      targetCommitish: '.',
-      requestedBaseCommitish: 'origin/main',
-      requestedTargetCommitish: '.',
-      requestedBaseMode: 'merge-base',
-    };
-    const revisionsResponse = {
-      specialOptions: [{ value: '.', label: 'All Uncommitted Changes' }],
-      branches: [],
-      commits: [
-        {
-          hash: '88aabb0fffff1111222233334444555566667777',
-          shortHash: '88aabb0',
-          message: 'stale direct base',
-        },
-        {
-          hash: '1122334fffff1111222233334444555566667777',
-          shortHash: '1122334',
-          message: 'merge base',
-        },
-      ],
-      originDefaultBranch: 'origin/main',
-    };
-
-    vi.mocked(global.fetch).mockImplementation((input) => {
-      const url = String(input);
-
-      if (url.includes('/api/revisions')) {
-        return Promise.resolve({
-          ok: true,
-          json: async () => revisionsResponse,
-        } as Response);
-      }
-
-      if (url.includes('/api/diff')) {
-        const response =
-          url.includes('base=origin%2Fmain') && url.includes('baseMode=merge-base')
-            ? mergeBaseDiffResponse
-            : initialDiffResponse;
-
-        return Promise.resolve({
-          ok: true,
-          json: async () => response,
-          blob: async () => ({ size: 1024 }),
-        } as Response);
-      }
-
-      return Promise.resolve({
-        ok: true,
-        json: async () => ({}),
-      } as Response);
-    });
-
-    renderApp();
-
-    fireEvent.click(await screen.findByRole('button', { name: /Revision menu:/ }));
-    fireEvent.click(
-      await screen.findByRole('button', { name: 'origin/main...Uncommitted (merge-base)' }),
-    );
-
-    await waitFor(() => {
-      expect(
-        screen.getByRole('button', {
-          name: 'Revision menu: origin/main...Uncommitted Changes (merge-base)',
-        }),
-      ).toBeInTheDocument();
-    });
-
-    expect(
-      screen.queryByRole('button', {
-        name: 'Revision menu: 88aabb0...Uncommitted Changes (merge-base)',
-      }),
-    ).not.toBeInTheDocument();
   });
 
   it('uses resolved revisions for persisted diff state identity', async () => {
@@ -882,196 +685,6 @@ describe('App Component - Merge-base selection', () => {
       undefined,
     );
   });
-
-  it('ignores stale resolvedBase from /api/revisions on initial merge-base load', async () => {
-    const mergeBaseDiffResponse: DiffResponse = {
-      ...mockDiffResponse,
-      baseCommitish: '1122334',
-      targetCommitish: '.',
-      requestedBaseCommitish: 'origin/main',
-      requestedTargetCommitish: '.',
-      requestedBaseMode: 'merge-base',
-    };
-    const revisionsResponse = {
-      specialOptions: [{ value: '.', label: 'All Uncommitted Changes' }],
-      branches: [],
-      commits: [
-        {
-          hash: '88aabb0fffff1111222233334444555566667777',
-          shortHash: '88aabb0',
-          message: 'stale direct base',
-        },
-      ],
-      originDefaultBranch: 'origin/main',
-      resolvedBase: '88aabb0',
-      resolvedTarget: '1122334',
-    };
-
-    let resolveRevisions: (() => void) | null = null;
-
-    vi.mocked(global.fetch).mockImplementation((input) => {
-      const url = String(input);
-
-      if (url.includes('/api/revisions')) {
-        return new Promise<Response>((resolve) => {
-          resolveRevisions = () =>
-            resolve({
-              ok: true,
-              json: async () => revisionsResponse,
-            } as Response);
-        });
-      }
-
-      if (url.includes('/api/diff')) {
-        return Promise.resolve({
-          ok: true,
-          json: async () => mergeBaseDiffResponse,
-          blob: async () => ({ size: 1024 }),
-        } as Response);
-      }
-
-      return Promise.resolve({
-        ok: true,
-        json: async () => ({}),
-      } as Response);
-    });
-
-    renderApp();
-
-    await waitFor(() => {
-      expect(screen.getByText('Reviewing:')).toBeInTheDocument();
-    });
-
-    await act(async () => {
-      resolveRevisions?.();
-    });
-
-    await waitFor(() => {
-      expect(
-        screen.getByRole('button', {
-          name: 'Revision menu: origin/main...Uncommitted Changes (merge-base)',
-        }),
-      ).toBeInTheDocument();
-    });
-
-    expect(
-      screen.queryByRole('button', {
-        name: 'Revision menu: 88aabb0...Uncommitted Changes (merge-base)',
-      }),
-    ).not.toBeInTheDocument();
-  });
-});
-
-describe('App Component - Revision-aware refetching', () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    mockComments = [];
-    mockConfirm.mockReturnValue(false);
-  });
-
-  it('keeps the selected revisions when refetching without explicit revision params', async () => {
-    const diffResponse: DiffResponse = {
-      ...mockDiffResponse,
-      requestedBaseCommitish: 'HEAD^',
-      requestedTargetCommitish: 'HEAD',
-    };
-
-    vi.mocked(global.fetch).mockImplementation((input: string | URL | Request) => {
-      const url =
-        typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
-
-      if (url.includes('/api/revisions')) {
-        return Promise.resolve({
-          ok: true,
-          json: async () => ({
-            specialOptions: [],
-            branches: [],
-            commits: [
-              {
-                hash: 'abc1234',
-                shortHash: 'abc1234',
-                message: 'Test commit',
-              },
-            ],
-          }),
-        } as Response);
-      }
-
-      if (url.startsWith('/api/comments?')) {
-        return Promise.resolve({
-          ok: true,
-          json: async () => ({ success: true }),
-        } as Response);
-      }
-
-      return Promise.resolve({
-        ok: true,
-        json: async () => diffResponse,
-        blob: async () => ({ size: 1024 }),
-      } as Response);
-    });
-
-    renderApp();
-
-    fireEvent.click(await screen.findByRole('button', { name: /Revision menu:/ }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Previous commit' }));
-
-    await waitFor(() => {
-      const diffCalls = vi
-        .mocked(global.fetch)
-        .mock.calls.filter(([url]) => typeof url === 'string' && url.startsWith('/api/diff'));
-      expect(diffCalls).toHaveLength(2);
-      expect(String(diffCalls[1]?.[0])).toContain('base=HEAD%5E%5E');
-      expect(String(diffCalls[1]?.[0])).toContain('target=HEAD%5E');
-    });
-
-    fireEvent.click(screen.getByRole('button', { name: /Noise/ }));
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Ignore whitespace changes' }));
-
-    await waitFor(() => {
-      const diffCalls = vi
-        .mocked(global.fetch)
-        .mock.calls.filter(([url]) => typeof url === 'string' && url.startsWith('/api/diff'));
-      expect(diffCalls).toHaveLength(3);
-      expect(String(diffCalls[2]?.[0])).toContain('base=HEAD%5E%5E');
-      expect(String(diffCalls[2]?.[0])).toContain('target=HEAD%5E');
-    });
-  });
-});
-
-describe('App Component - Sidebar persistence', () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    mockComments = [];
-    mockConfirm.mockReturnValue(false);
-    vi.mocked(useViewport).mockReturnValue({ isMobile: false, isDesktop: true });
-    mockFetch(mockDiffResponse);
-  });
-
-  it('restores file tree open state from localStorage', async () => {
-    window.localStorage.setItem('difit.sidebarOpen', 'false');
-
-    renderApp();
-
-    const toggleButton = await screen.findByRole('button', { name: /toggle file tree panel/i });
-    expect(toggleButton).toHaveAttribute('aria-expanded', 'false');
-  });
-
-  it('persists file tree open state when toggled', async () => {
-    renderApp();
-
-    const toggleButton = await screen.findByRole('button', { name: /toggle file tree panel/i });
-
-    fireEvent.click(toggleButton);
-    await waitFor(() => {
-      expect(window.localStorage.getItem('difit.sidebarOpen')).toBe('false');
-    });
-
-    fireEvent.click(toggleButton);
-    await waitFor(() => {
-      expect(window.localStorage.getItem('difit.sidebarOpen')).toBe('true');
-    });
-  });
 });
 
 describe('App Component - Mobile sidebar auto-close', () => {
@@ -1090,9 +703,13 @@ describe('App Component - Mobile sidebar auto-close', () => {
     mockFetch(mockDiffResponse);
     renderApp();
 
-    // Sidebar toggle button
-    const toggleButton = await screen.findByRole('button', { name: /toggle file tree panel/i });
-    expect(toggleButton).toHaveAttribute('aria-expanded', 'true');
+    const toggleButton = await screen.findByRole('button', { name: 'Files' });
+    expect(toggleButton).toHaveAttribute('aria-expanded', 'false');
+
+    fireEvent.click(toggleButton);
+    await waitFor(() => {
+      expect(toggleButton).toHaveAttribute('aria-expanded', 'true');
+    });
 
     // Wait for file list to render, then click the file row
     const fileRow = await screen.findByTitle('test.ts');

@@ -39,9 +39,6 @@ export interface UseKeyboardNavigationProps {
   reviewedFiles: Set<string>;
   onToggleReviewed: (filePath: string) => void;
   onCreateComment?: () => void;
-  onCopyAllComments?: () => void;
-  onDeleteAllComments?: () => void;
-  onShowCommentsList?: () => void;
   onRefresh?: () => void;
   isModalOpen?: boolean;
   getHoveredFileIndex?: () => number | null;

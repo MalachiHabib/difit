@@ -7,7 +7,6 @@ import {
   MessageSquare,
   Maximize2,
   Reply,
-  Send,
   Shapes,
   Sparkles,
   Trash2,
@@ -26,7 +25,6 @@ import {
   type Round,
   type RoundChanges,
   type RoundContent,
-  type RoundThread,
   type ThreadHistory,
 } from '../hooks/useRounds';
 import {
@@ -67,9 +65,10 @@ type Item = string;
 
 type FollowUp = { kind: 'sent'; round: number; body: string } | { kind: 'draft'; body: string };
 
+/** Typing, or on a control that has its own use for the keys. */
 const isTyping = (target: EventTarget | null) =>
   target instanceof Element &&
-  target.closest('input, textarea, select, [contenteditable="true"]') !== null;
+  target.closest('input, textarea, select, [contenteditable="true"], [data-own-keys]') !== null;
 
 const lastLine = (line: CommentThread['line']) => (Array.isArray(line) ? line[1] : line);
 
@@ -94,8 +93,9 @@ type Props = {
   /** Where round `n`'s own diff comes from. */
   roundDiffUrl: (n: number) => string;
   onReply: (threadId: string, body: string) => Promise<void>;
-  onWholeComment: (body: string) => Promise<void>;
-  onSend: () => void;
+  /** An ask to open on, once. */
+  focus: string | null;
+  onFocused: () => void;
   onLineComment: (file: string, line: number, body: string, code: string) => Promise<void>;
   onStep: (n: number | null) => void;
 };
@@ -167,6 +167,15 @@ export function RoundAsks(props: Props) {
     selected !== null && items.includes(selected) ? selected : (items[0] ?? 'done');
   const currentAsk = asks.find((ask) => ask.part.thread.id === current);
 
+  const { focus, onFocused } = props;
+  useEffect(() => {
+    if (focus === null) return;
+    setSelected(focus);
+    setReplyingTo(null);
+    setPeek(null);
+    onFocused();
+  }, [focus, onFocused]);
+
   const pane = useRef<HTMLDivElement>(null);
   const go = (item: Item) => {
     setSelected(item);
@@ -237,6 +246,7 @@ export function RoundAsks(props: Props) {
   if (!content) return null;
 
   const settledCount = ids.filter(isSettled).length;
+  const done = settledCount === asks.length;
   const isLatest = !content.next;
   const peekAsk = peek?.kind === 'ask' ? currentAsk : undefined;
   const peekFile = peek?.kind === 'also' ? peek.file : peekAsk?.part.thread.file;
@@ -314,12 +324,8 @@ export function RoundAsks(props: Props) {
               isCurrent={current === 'done'}
               onClick={() => go('done')}
               icon={<Check size={13} className="text-github-text-muted" />}
-              label={isLatest ? 'Wrap up and send' : 'Wrap up'}
-              detail={
-                split.drafts.length > 0
-                  ? `${plural(split.drafts.length, 'follow-up')} ready`
-                  : 'whole-review comment'
-              }
+              label="Wrap up"
+              detail={done ? 'every ask settled' : `${asks.length - settledCount} still open`}
             />
           </div>
           <div className="space-y-0.5 px-4 pb-3 pt-1">
@@ -386,9 +392,7 @@ export function RoundAsks(props: Props) {
               content={content}
               asks={asks}
               isSettled={isSettled}
-              drafts={split.drafts}
-              onWholeComment={props.onWholeComment}
-              onSend={props.onSend}
+              followUps={split.drafts.length}
               onGo={go}
               nextRound={rounds.find((r) => r.n === n + 1)}
               isNextLatest={rounds.at(-1)?.n === n + 1}
@@ -1056,10 +1060,8 @@ function DonePane({
   content,
   asks,
   isSettled,
-  drafts,
+  followUps,
   isNextLatest,
-  onWholeComment,
-  onSend,
   onGo,
   nextRound,
   onStep,
@@ -1067,17 +1069,14 @@ function DonePane({
   content: RoundContent;
   asks: Ask[];
   isSettled: (id: string) => boolean;
-  drafts: RoundThread[];
+  /** Comments waiting for the next send. */
+  followUps: number;
   isNextLatest: boolean;
-  onWholeComment: (body: string) => Promise<void>;
-  onSend: () => void;
   onGo: (item: Item) => void;
   nextRound: Round | undefined;
   onStep: (n: number | null) => void;
 }) {
-  const [composing, onCompose] = useState(false);
   const n = content.round.n;
-  const followUps = drafts.length;
   // The send that closed this round is still with the agent: say so once, with no status.
   const waiting = isNextLatest && (nextRound?.notes?.length ?? 0) === 0;
   const open = asks.filter((ask) => !isSettled(ask.part.thread.id));
@@ -1100,7 +1099,7 @@ function DonePane({
           </h2>
           <p className="mt-1 text-sm text-github-text-secondary">
             {followUps > 0
-              ? `${plural(followUps, 'follow-up')} ready to send`
+              ? `${plural(followUps, 'comment')} ready. Send ${followUps === 1 ? 'it' : 'them'} from the bar below.`
               : waiting && nextRound
                 ? `Sent at ${timeOf(nextRound.sentAt)}. Round ${nextRound.n} opens here when the agent is done.`
                 : content.next
@@ -1128,36 +1127,6 @@ function DonePane({
           </ul>
         )}
 
-        {followUps > 0 && (
-          <ul className="space-y-1 rounded-lg border border-github-border p-2">
-            <li className="px-1 text-[11px] font-semibold uppercase tracking-wide text-github-text-muted">
-              Goes with the send
-            </li>
-            {drafts.map((draft) => (
-              <li key={draft.thread.id} className="flex gap-2 px-1 text-sm">
-                <Reply size={13} className="mt-1 shrink-0 text-github-warning" />
-                <span className="min-w-0 flex-1 truncate text-github-text-primary">
-                  {firstLine(draft.sent.slice(-1))}
-                </span>
-                <span className="shrink-0 font-mono text-[11px] text-github-text-muted">
-                  {draft.thread.file === GENERAL_THREAD_PATH
-                    ? 'whole review'
-                    : draft.thread.file.split('/').at(-1)}
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
-        {followUps > 0 && (
-          <button
-            type="button"
-            onClick={onSend}
-            className="flex w-full items-center justify-center gap-2 rounded-lg bg-github-accent px-4 py-3 text-base font-semibold text-white shadow-sm hover:opacity-90"
-          >
-            <Send size={16} /> Send to agent
-            <span className="ml-1 rounded bg-white/20 px-1.5 font-mono text-xs">⌘↵</span>
-          </button>
-        )}
         {nextRound && !waiting && (
           <button
             type="button"
@@ -1167,33 +1136,6 @@ function DonePane({
             On to Round {nextRound.n} <ArrowRight size={14} /> <Kbd>]</Kbd>
           </button>
         )}
-
-        <div className="rounded-lg border border-github-border bg-github-bg-secondary">
-          {composing ? (
-            <div className="p-3">
-              <CommentForm
-                embedded
-                title="On the whole review · goes with your next send"
-                submitLabel="Add comment"
-                placeholder="Anything that isn't about one line…"
-                onSubmit={async (body) => {
-                  await onWholeComment(body);
-                  onCompose(false);
-                }}
-                onCancel={() => onCompose(false)}
-              />
-            </div>
-          ) : (
-            <button
-              type="button"
-              onClick={() => onCompose(true)}
-              className="flex w-full items-center gap-2 px-4 py-3 text-left text-sm text-github-text-secondary hover:text-github-text-primary"
-            >
-              <MessageSquare size={14} />
-              <span className="flex-1">Comment on the whole review…</span>
-            </button>
-          )}
-        </div>
       </div>
     </div>
   );
