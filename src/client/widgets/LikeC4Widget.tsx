@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import { getResolvedTheme, type ResolvedTheme } from '../utils/appearanceTheme';
 
 import { CommentForm } from '../components/CommentForm';
+import { PageScroll } from '../components/DiagramZoom';
 
 import { describeSubject, findSourceLine, type DiagramSubject } from './likec4SourceLine';
 import type { WidgetProps } from './registry';
@@ -94,6 +95,8 @@ export default function LikeC4Widget({ source, fullscreen, onComment }: WidgetPr
     setViewId(id);
   };
   const subjectLine = subject && findSourceLine(source, subject);
+  // On its own screen there's no page to scroll, so a plain scroll moves the diagram.
+  const Frame = fullscreen ? 'div' : PageScroll;
 
   return (
     <div className={`flex flex-col ${fullscreen ? 'h-full' : 'h-[60vh]'}`}>
@@ -121,7 +124,7 @@ export default function LikeC4Widget({ source, fullscreen, onComment }: WidgetPr
         </div>
       )}
       {/* LikeC4 sets z-indexes up to about 1000 on its panels, so isolate keeps them below difit's overlays. */}
-      <div className="relative isolate min-h-0 flex-1">
+      <Frame className="relative isolate min-h-0 flex-1">
         <LikeC4ModelProvider likec4model={parsed.model}>
           <ReactLikeC4
             viewId={activeViewId}
@@ -174,7 +177,7 @@ export default function LikeC4Widget({ source, fullscreen, onComment }: WidgetPr
             />
           </div>
         )}
-      </div>
+      </Frame>
     </div>
   );
 }

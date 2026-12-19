@@ -1,7 +1,8 @@
-import { LikeC4ModelProvider, ReactLikeC4 } from '@likec4/diagram';
+import { LikeC4ModelProvider, ReactLikeC4, type OnInitialized } from '@likec4/diagram';
 import { Maximize2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
+import { PageScroll, ZoomButtons } from '../components/DiagramZoom';
 import { openDiagram } from '../utils/diagramEvents';
 
 import { parse, useResolvedTheme } from './LikeC4Widget';
@@ -37,6 +38,7 @@ export default function InlineDiagram({
 }) {
   const [parsed, setParsed] = useState<Parsed | null>(null);
   const theme = useResolvedTheme();
+  const [canvas, setCanvas] = useState<Parameters<OnInitialized>[0] | null>(null);
   useEffect(() => {
     let cancelled = false;
     void parseOnce(source).then((result) => !cancelled && setParsed(result));
@@ -63,7 +65,7 @@ export default function InlineDiagram({
           <Maximize2 size={12} /> Open
         </button>
       </figcaption>
-      <div className="relative isolate h-[240px]">
+      <PageScroll className="relative isolate h-[240px]">
         {!parsed && <p className="p-3 text-xs text-github-text-muted">Drawing the diagram…</p>}
         {parsed && 'errors' in parsed && (
           <p className="p-3 text-xs text-github-danger">{parsed.errors[0]}</p>
@@ -82,13 +84,19 @@ export default function InlineDiagram({
               enableRelationshipBrowser={false}
               controls={false}
               fitViewPadding="18%"
-              pannable={false}
-              zoomable={false}
+              onInitialized={setCanvas}
               style={{ width: '100%', height: '100%' }}
             />
           </LikeC4ModelProvider>
         )}
-      </div>
+        {model && view && canvas && (
+          <ZoomButtons
+            onIn={() => void canvas.xyflow.zoomIn({ duration: 150 })}
+            onOut={() => void canvas.xyflow.zoomOut({ duration: 150 })}
+            onFit={() => canvas.diagram.fitDiagram()}
+          />
+        )}
+      </PageScroll>
     </figure>
   );
 }

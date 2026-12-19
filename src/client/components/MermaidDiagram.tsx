@@ -2,6 +2,8 @@ import { useEffect, useId, useRef, useState } from 'react';
 
 import { getResolvedTheme, type ResolvedTheme } from '../utils/appearanceTheme';
 
+import { ZoomPane } from './DiagramZoom';
+
 type MermaidDiagramProps = {
   chart: string;
   /** Replaces the default bordered frame classes. */
@@ -19,8 +21,7 @@ const loadMermaid = () => {
   return mermaidModulePromise;
 };
 
-const DEFAULT_FRAME_CLASSES =
-  'overflow-x-auto rounded border border-github-border bg-github-bg-secondary p-3';
+const DEFAULT_FRAME_CLASSES = 'rounded border border-github-border bg-github-bg-secondary p-3';
 
 const readPaletteKey = () =>
   `${getResolvedTheme()}:${document.documentElement.getAttribute('data-color-vision') ?? ''}`;
@@ -165,10 +166,8 @@ export function MermaidDiagram({ chart, className, onRender }: MermaidDiagramPro
   }
 
   return (
-    <div
-      ref={containerRef}
-      aria-label="Mermaid diagram"
-      className={`mermaid-diagram ${className ?? DEFAULT_FRAME_CLASSES}`}
-    />
+    <ZoomPane className={className ?? DEFAULT_FRAME_CLASSES}>
+      <div ref={containerRef} aria-label="Mermaid diagram" className="mermaid-diagram h-full" />
+    </ZoomPane>
   );
 }

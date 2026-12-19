@@ -24,7 +24,7 @@ export function MermaidWidget({ source, files, onOpenFile, fullscreen }: WidgetP
         className={
           fullscreen
             ? 'mermaid-fullscreen min-h-0 flex-1 p-6'
-            : 'overflow-x-auto p-4 [&_svg]:mx-auto'
+            : 'p-4 [&_.mermaid-diagram_svg]:mx-auto'
         }
         onRender={(svg) => setSummary(linkDiagramToFiles(svg, files, onOpenFile))}
       />

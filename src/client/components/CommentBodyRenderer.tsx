@@ -16,7 +16,7 @@ import type { AppearanceSettings } from './SettingsModal';
 const COMMENT_REMARK_PLUGINS = [remarkGfm, remarkBreaks];
 
 const MERMAID_FRAME_CLASSES =
-  'my-2 overflow-x-auto rounded-md border border-github-border bg-github-bg-secondary p-3';
+  'my-2 rounded-md border border-github-border bg-github-bg-secondary p-3';
 
 const transformCommentUrl = (url: string) => (isSafeUrl(url) ? url : '');
 
