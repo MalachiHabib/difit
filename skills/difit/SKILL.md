@@ -21,6 +21,10 @@ difit is a toolbox. It doesn't decide how the user works; the user does, once pe
 - **Commit and push:** once every comment is settled, the last round's **Wrap up** offers **Commit**:
   propose a message with `difit commit propose`, and commit once they approve it. Then it asks
   whether to push. Push only when they say so.
+- **Look closer:** `d` on a line, or **Look closer** in a comment box, shows the code with what uses it
+  and what it uses, and the user can ask you about it there. A question reaches your
+  `difit comment wait` without starting a round; answer with `difit look answer`. They turn an answer
+  into a comment with **Build this**.
 - **Hide noise:** `difit noise hide '<glob>'` hides files from this repo's diffs, in every worktree.
 - **Check widgets:** `difit widget check <files>`.
 - **Skills:** `steer-review` for the user's own work, `peer-review` for someone else's.

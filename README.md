@@ -38,6 +38,7 @@ to save your answers in the repo's agent instructions.
 | `difit comment wait --port <p>`                 | Wait for **Send**, print the comments                |
 | `difit comment add / ack / get / remove`        | Answer, mark done, read and tidy threads             |
 | `difit commit propose --port <p> --message <m>` | Propose a commit message for approval                |
+| `difit look answer --port <p> <id> '<md>'`      | Answer a question asked while looking closer at code |
 | `difit noise hide --port <p> '<glob>'`          | Hide files from this repo's diffs, in every worktree |
 | `difit widget check <files>`                    | Check a diagram, Markdown or plan page widget        |
 

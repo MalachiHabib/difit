@@ -84,6 +84,21 @@ Keep review edits uncommitted so they show live and acks stay on their lines. Re
 the base moves; then add `--clean` and re-add the open threads (the user's with
 `"author": "User"`).
 
+## Design questions
+
+The user can look closer at one spot and ask about it. That isn't a send: `difit comment wait`
+prints `Design question <id>` with the place, and how to answer.
+
+- Answer with `difit look answer --port <port> <id> "<markdown>"`, then wait again with the same
+  `--after <n>`. Answer first, before other work: the user is waiting on that screen.
+- Show it, don't describe it. A line that is only `` `src/a.ts:10-24` `` draws that code, so never
+  paste existing code. Use a ` ```mermaid ` diagram for how parts interact, and a short code block for
+  code that doesn't exist yet. One or two sentences around them.
+- When they ask for another way, give one proposal and what it costs. The user can turn any answer
+  into a comment as it stands, so it must make sense on its own.
+- Don't change code for a question. A comment that starts `Build this:` is the go-ahead.
+- A send may list code that is still being designed. Leave that code alone and do the rest.
+
 ## Diagrams
 
 When the user asks to see something, write it into `discuss.c4` (LikeC4). It reloads live, so
