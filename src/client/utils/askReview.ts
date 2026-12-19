@@ -251,6 +251,41 @@ export function viewsNamed(body: string, known: ReadonlySet<string>): string[] {
   return ids;
 }
 
+/** What you said on an ask after its round: in which later round, or not sent yet. */
+export type FollowUp = {
+  /** The round it went out in. Undefined while it waits for the next send. */
+  round?: number;
+  /** Replies on the ask, and comments on lines, which say where they are. */
+  messages: { id: string; body: string; place?: string }[];
+};
+
+/**
+ * Finds what you did about an ask after round `n`, from your own messages: replies on it, and the
+ * line comments `isLinked` says were written from its file. If you did nothing, returns undefined.
+ */
+export function followUpOn(
+  threadId: string,
+  n: number,
+  { contents, drafts }: { contents: RoundContent[]; drafts: RoundThread[] },
+  isLinked: (commentId: string) => boolean,
+): FollowUp | undefined {
+  const messagesIn = (parts: RoundThread[]) =>
+    parts
+      .filter(({ thread }) => thread.id === threadId || isLinked(thread.id))
+      .flatMap(({ thread, sent }) => {
+        const line = Array.isArray(thread.line) ? thread.line[1] : thread.line;
+        const place =
+          thread.id === threadId ? undefined : `${thread.file.split('/').at(-1)}:${line}`;
+        return sent.map(({ id, body }) => ({ id, body, place }));
+      });
+  for (const later of contents.filter((content) => content.round.n > n)) {
+    const messages = messagesIn([...later.general, ...later.threads]);
+    if (messages.length > 0) return { round: later.round.n, messages };
+  }
+  const messages = messagesIn(drafts);
+  return messages.length > 0 ? { messages } : undefined;
+}
+
 /**
  * The next ask still open after `from`, going round to the start. Returns null when every ask is
  * settled.

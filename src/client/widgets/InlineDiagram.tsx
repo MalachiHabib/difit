@@ -65,7 +65,7 @@ export default function InlineDiagram({
           <Maximize2 size={12} /> Open
         </button>
       </figcaption>
-      <PageScroll className="relative isolate h-[240px]">
+      <PageScroll className="relative isolate h-[min(480px,60vh)]">
         {!parsed && <p className="p-3 text-xs text-github-text-muted">Drawing the diagram…</p>}
         {parsed && 'errors' in parsed && (
           <p className="p-3 text-xs text-github-danger">{parsed.errors[0]}</p>
@@ -83,7 +83,7 @@ export default function InlineDiagram({
               enableRelationshipDetails={false}
               enableRelationshipBrowser={false}
               controls={false}
-              fitViewPadding="18%"
+              fitViewPadding="6%"
               onInitialized={setCanvas}
               style={{ width: '100%', height: '100%' }}
             />

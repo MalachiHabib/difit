@@ -1415,8 +1415,8 @@ function App() {
                     reviewKey={commentsContextKey ?? 'review'}
                     roundDiffUrl={(n) => getCommentApiUrl(`/api/rounds/${n}/diff`)}
                     onReply={handleReplyToThread}
-                    onLineComment={(file, line, body, code) =>
-                      handleAddComment(file, line, body, code, 'new')
+                    onLineComment={(filePath, line, body, content) =>
+                      addThread({ filePath, body, side: 'new', line, codeSnapshot: { content } }).id
                     }
                     focus={askFocus}
                     onFocused={clearAskFocus}

@@ -32,11 +32,13 @@ import {
   asksOf,
   contextChunk,
   focusChunks,
+  followUpOn,
   lensViewsFor,
   nextOpen,
   viewsNamed,
   type Ask,
   type AskOutcome,
+  type FollowUp,
 } from '../utils/askReview';
 import { diagramChanges } from '../utils/diagramEvents';
 
@@ -64,8 +66,6 @@ const OUTCOMES: Record<AskOutcome, { icon: typeof Check; tone: string; short: st
 /** What the pane shows: an ask by its thread id, or 'also', 'diagrams' or 'done'. */
 type Item = string;
 
-type FollowUp = { kind: 'sent'; round: number; body: string } | { kind: 'draft'; body: string };
-
 /** Typing, or on a control that has its own use for the keys. */
 const isTyping = (target: EventTarget | null) =>
   target instanceof Element &&
@@ -92,7 +92,8 @@ type Props = {
   /** An ask to open on, once. */
   focus: string | null;
   onFocused: () => void;
-  onLineComment: (file: string, line: number, body: string, code: string) => Promise<void>;
+  /** Adds a comment on a line and gives its id. */
+  onLineComment: (file: string, line: number, body: string, code: string) => string;
   onStep: (n: number | null) => void;
   /** Opens an ask in another round. */
   onOpenAsk: (n: number, threadId: string) => void;
@@ -115,21 +116,10 @@ export function RoundAsks(props: Props) {
   const split = useMemo(() => splitRounds(threads, rounds), [threads, rounds]);
   const content = split.contents.find((c) => c.round.n === n);
   const asks = useMemo(() => (content ? asksOf(content, histories) : []), [content, histories]);
-  const { markOf, setMark } = useAskMarks(reviewKey);
+  const { markOf, setMark, linkComment, isLinked } = useAskMarks(reviewKey);
 
-  // What you did after a round, worked out from your own messages: sent in a later round, or
-  // written and waiting for the next send.
-  const followUpOf = (threadId: string, round = n): FollowUp | undefined => {
-    for (const later of split.contents.filter((c) => c.round.n > round)) {
-      const part = [...later.general, ...later.threads].find(
-        (p) => p.thread.id === threadId && p.sent.length > 0,
-      );
-      if (part) return { kind: 'sent', round: later.round.n, body: part.sent[0]?.body ?? '' };
-    }
-    const draft = split.drafts.find((d) => d.thread.id === threadId);
-    if (draft) return { kind: 'draft', body: draft.sent.at(-1)?.body ?? '' };
-    return undefined;
-  };
+  const followUpOf = (threadId: string, round = n) =>
+    followUpOn(threadId, round, split, (commentId) => isLinked(commentId, round, threadId));
   const isSettled = (id: string, round = n) =>
     markOf(round, id) !== undefined || followUpOf(id, round) !== undefined;
 
@@ -410,7 +400,10 @@ export function RoundAsks(props: Props) {
                 body: d.sent.at(-1)?.body ?? '',
               }))}
             syntaxTheme={props.syntaxTheme}
-            onComment={(line, body, code) => props.onLineComment(peekFile, line, body, code)}
+            onComment={(line, body, code) => {
+              const id = props.onLineComment(peekFile, line, body, code);
+              if (peekAsk) linkComment(id, n, peekAsk.part.thread.id);
+            }}
             onClose={() => setPeek(null)}
           />
         )}
@@ -751,13 +744,20 @@ function Verdict({
         <Reply size={16} className="mt-0.5 text-github-warning" />
         <div className="min-w-0 flex-1">
           <p className="text-sm font-semibold text-github-text-primary">
-            {followUp.kind === 'sent'
+            {followUp.round !== undefined
               ? `You followed up in Round ${followUp.round}`
               : 'Your follow-up'}
           </p>
-          <div className="text-sm text-github-text-secondary">
-            <CommentBodyRenderer body={followUp.body} />
-          </div>
+          {followUp.messages.map((message) => (
+            <div key={message.id} className="mt-1 text-sm text-github-text-secondary">
+              {message.place && (
+                <span className="font-mono text-[11px] text-github-text-muted">
+                  {message.place}
+                </span>
+              )}
+              <CommentBodyRenderer body={message.body} />
+            </div>
+          ))}
         </div>
       </div>
     );

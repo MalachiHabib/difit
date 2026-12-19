@@ -10,6 +10,7 @@ import {
   contextChunk,
   draftSummary,
   focusChunks,
+  followUpOn,
   lensViewsFor,
   lineNow,
   nextOpen,
@@ -168,6 +169,46 @@ describe('viewsNamed', () => {
     expect(viewsNamed('See `userFlow` and `ids`.', new Set(['userFlow', 'index']))).toEqual([
       'userFlow',
     ]);
+  });
+});
+
+describe('followUpOn', () => {
+  const said = (id: string, body: string): RoundThread => ({
+    thread: { ...thread('src/a.ts'), id },
+    sent: [{ id: `${id}-m`, body, author: 'User', createdAt: '', updatedAt: '' }],
+    replies: [],
+  });
+  const round = (n: number, threads: RoundThread[]) => ({
+    round: { n, sentAt: '' },
+    threads,
+    general: [],
+  });
+  const isLinked = (id: string) => id === 'line';
+
+  it('counts a comment on a line written from the ask, and says where it is', () => {
+    const split = { contents: [round(1, [])], drafts: [said('line', 'break'), said('other', 'x')] };
+
+    expect(followUpOn('ask', 1, split, isLinked)).toEqual({
+      round: undefined,
+      messages: [{ id: 'line-m', body: 'break', place: 'a.ts:6' }],
+    });
+  });
+
+  it('says which round it went out in', () => {
+    const split = {
+      contents: [round(1, []), round(2, [said('ask', 'no'), said('line', 'break')])],
+      drafts: [],
+    };
+
+    const found = followUpOn('ask', 1, split, isLinked);
+    expect(found?.round).toBe(2);
+    expect(found?.messages.map((message) => message.body)).toEqual(['no', 'break']);
+  });
+
+  it('leaves the ask open when its comment was removed', () => {
+    const split = { contents: [round(1, [])], drafts: [said('other', 'x')] };
+
+    expect(followUpOn('ask', 1, split, isLinked)).toBeUndefined();
   });
 });
 
