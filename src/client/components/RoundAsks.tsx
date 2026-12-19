@@ -7,15 +7,26 @@ import {
   MessageSquare,
   Maximize2,
   Reply,
+  ScanSearch,
   Shapes,
   Sparkles,
   Trash2,
   Undo2,
 } from 'lucide-react';
-import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import {
+  lazy,
+  Suspense,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 
 import type { CommentThread, DiffChunk, DiffCommentMessage } from '../../types/diff';
 import { GENERAL_THREAD_PATH } from '../../utils/commentFormatting';
+import { LookContext } from '../contexts/LookContext';
 import { useAskMarks } from '../hooks/useAskMarks';
 import { useCommit } from '../hooks/useCommit';
 import {
@@ -192,6 +203,7 @@ export function RoundAsks(props: Props) {
 
   const keyState = { current, currentAsk, items, peek, canPeek };
   const keyRef = useRef(keyState);
+  const lookRef = useRef<(() => void) | undefined>(undefined);
   keyRef.current = keyState;
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -226,6 +238,7 @@ export function RoundAsks(props: Props) {
         k: () => move(-1),
         y: () => ask && looksRight(ask.part.thread.id),
         f: () => ask && followUp(ask.part.thread.id),
+        d: () => lookRef.current?.(),
       };
       const action = actions[event.key];
       if (!action) return;
@@ -235,6 +248,20 @@ export function RoundAsks(props: Props) {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   });
+
+  // Where the focused ask's lines are now. Lines that are gone have nothing to look at.
+  const openLook = useContext(LookContext);
+  const askHistory = currentAsk && histories[currentAsk.part.thread.id];
+  const look =
+    openLook && currentAsk && canPeek && askHistory && askHistory.removedIn === undefined
+      ? () =>
+          openLook({
+            file: currentAsk.part.thread.file,
+            start: askHistory.start,
+            end: askHistory.end,
+          })
+      : undefined;
+  lookRef.current = look;
 
   if (!content) return null;
 
@@ -254,10 +281,10 @@ export function RoundAsks(props: Props) {
     peekAsk && askPlace(peekAsk.part.thread.file, histories[peekAsk.part.thread.id], n);
 
   return (
-    <div className="flex min-h-0 flex-1">
+    <div className="flex min-h-0 flex-1 max-md:flex-col">
       <aside
         aria-label={`Round ${n} asks`}
-        className="flex w-[248px] shrink-0 flex-col border-r border-github-border bg-github-bg-secondary"
+        className="flex w-[248px] shrink-0 flex-col border-r border-github-border bg-github-bg-secondary max-md:max-h-[28vh] max-md:w-full max-md:border-b max-md:border-r-0"
       >
         <div className="min-h-0 flex-1 overflow-y-auto">
           <div className="px-3 pb-1 pt-3">
@@ -328,6 +355,7 @@ export function RoundAsks(props: Props) {
               key={`${n}:${currentAsk.part.thread.id}`}
               ask={currentAsk}
               onPeek={() => setPeek({ kind: 'ask' })}
+              onLook={look}
               content={content}
               history={histories[currentAsk.part.thread.id]}
               diagramSource={after}
@@ -520,7 +548,7 @@ function Kbd({ children }: { children: ReactNode }) {
 
 function KeyHints() {
   return (
-    <div className="flex flex-wrap gap-x-2.5 gap-y-1 border-t border-github-border px-4 py-2 text-[10.5px] text-github-text-muted">
+    <div className="flex flex-wrap gap-x-2.5 gap-y-1 border-t max-md:hidden border-github-border px-4 py-2 text-[10.5px] text-github-text-muted">
       <span>
         <Kbd>j</Kbd> <Kbd>k</Kbd> move
       </span>
@@ -534,6 +562,9 @@ function KeyHints() {
         <Kbd>space</Kbd> whole file
       </span>
       <span>
+        <Kbd>d</Kbd> look closer
+      </span>
+      <span>
         <Kbd>[</Kbd> <Kbd>]</Kbd> rounds
       </span>
     </div>
@@ -543,10 +574,12 @@ function KeyHints() {
 function Said({
   who,
   messages,
+  syntaxTheme,
   muted,
 }: {
   who: string;
   messages: DiffCommentMessage[];
+  syntaxTheme?: AppearanceSettings['syntaxTheme'];
   muted?: boolean;
 }) {
   const agent = who.startsWith('Agent');
@@ -561,7 +594,7 @@ function Said({
       </div>
       <div className={`${muted ? 'text-sm' : 'text-[15px]'} text-github-text-primary`}>
         {messages.map((message) => (
-          <CommentBodyRenderer key={message.id} body={message.body} />
+          <CommentBodyRenderer key={message.id} body={message.body} syntaxTheme={syntaxTheme} />
         ))}
       </div>
     </div>
@@ -602,6 +635,7 @@ function useAskChunks(ask: Ask, content: RoundContent, history: ThreadHistory | 
 function AskPane({
   ask,
   onPeek,
+  onLook,
   content,
   history,
   diagramSource,
@@ -618,6 +652,7 @@ function AskPane({
 }: {
   ask: Ask;
   onPeek: () => void;
+  onLook: (() => void) | undefined;
   content: RoundContent;
   history: ThreadHistory | undefined;
   diagramSource: string;
@@ -645,7 +680,7 @@ function AskPane({
   ].filter((id, i, all) => all.indexOf(id) === i);
 
   return (
-    <article className="mx-auto max-w-[1180px] space-y-6 px-8 pb-28 pt-6">
+    <article className="mx-auto max-w-[1180px] space-y-6 px-8 pb-28 pt-6 max-md:px-4">
       <header className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <span
           className={`rounded-full px-2 py-0.5 font-mono text-[11px] ${
@@ -657,12 +692,25 @@ function AskPane({
         >
           {place.text.split(' · ')[0]}
         </span>
+        {onLook && (
+          <button
+            type="button"
+            onClick={onLook}
+            className="ml-auto flex items-center gap-1.5 rounded-md px-2 py-1 text-xs text-[#a371f7] hover:bg-[#a371f7]/15"
+          >
+            <ScanSearch size={14} /> Look closer <Kbd>d</Kbd>
+          </button>
+        )}
       </header>
 
       <div className="space-y-3">
-        {startedEarlier && <Said who="You, earlier" messages={[earlier]} muted />}
-        <Said who="You" messages={part.sent} />
-        {part.replies.length > 0 && <Said who="Agent" messages={part.replies} />}
+        {startedEarlier && (
+          <Said who="You, earlier" messages={[earlier]} syntaxTheme={syntaxTheme} muted />
+        )}
+        <Said who="You" messages={part.sent} syntaxTheme={syntaxTheme} />
+        {part.replies.length > 0 && (
+          <Said who="Agent" messages={part.replies} syntaxTheme={syntaxTheme} />
+        )}
       </div>
 
       {chunks && chunks.length > 0 && (

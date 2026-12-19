@@ -1,7 +1,8 @@
 import { MessageSquarePlus, X } from 'lucide-react';
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 
 import type { DiffChunk, DiffFile, DiffLine } from '../../types/diff';
+import { LookContext } from '../contexts/LookContext';
 import { lineNow, wholeFileRows } from '../utils/askReview';
 
 import { CommentBodyRenderer } from './CommentBodyRenderer';
@@ -89,6 +90,7 @@ export function AskPeek(props: Props) {
   const rows = data ? wholeFileRows(data.text, data.chunks) : [];
   const [composing, setComposing] = useState<number | null>(null);
   const body = useRef<HTMLDivElement>(null);
+  const openLook = useContext(LookContext);
 
   const isMarked = (line: DiffLine) => {
     if (!mark) return false;
@@ -230,6 +232,12 @@ export function AskPeek(props: Props) {
                             return Promise.resolve();
                           }}
                           onCancel={() => setComposing(null)}
+                          onLook={
+                            openLook
+                              ? (question) =>
+                                  openLook({ file, start: target, end: target }, question)
+                              : undefined
+                          }
                         />
                       </div>
                     )}

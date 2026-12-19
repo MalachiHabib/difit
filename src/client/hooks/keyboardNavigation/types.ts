@@ -39,6 +39,8 @@ export interface UseKeyboardNavigationProps {
   reviewedFiles: Set<string>;
   onToggleReviewed: (filePath: string) => void;
   onCreateComment?: () => void;
+  /** Opens design mode on a line of the code as it is now. */
+  onLook?: (file: string, line: number) => void;
   onRefresh?: () => void;
   isModalOpen?: boolean;
   getHoveredFileIndex?: () => number | null;

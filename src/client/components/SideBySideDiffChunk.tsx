@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useContext } from 'react';
 
 import {
   type DiffChunk as DiffChunkType,
@@ -17,6 +17,7 @@ import {
 import { useFileLevelTokensLookup } from '../contexts/FileLevelTokensContext';
 
 import { CommentButton } from './CommentButton';
+import { LookContext } from '../contexts/LookContext';
 import { CommentForm } from './CommentForm';
 import { CommentThreadCard } from './CommentThreadCard';
 import { EnhancedPrismSyntaxHighlighter } from './EnhancedPrismSyntaxHighlighter';
@@ -289,6 +290,18 @@ export function SideBySideDiffChunk({
       document.removeEventListener('mouseup', handleGlobalMouseUp);
     };
   }, [isDragging, startLine, endLine, handleAddComment]);
+
+  const openLook = useContext(LookContext);
+  // Removed lines aren't in the code any more, so there's nothing to look at.
+  const handleLook =
+    openLook && filename && commentingLine?.side === 'new'
+      ? (question: string) => {
+          const { lineNumber } = commentingLine;
+          const [start, end] =
+            typeof lineNumber === 'number' ? [lineNumber, lineNumber] : lineNumber;
+          openLook({ file: filename, start, end }, question);
+        }
+      : undefined;
 
   const handleCancelComment = useCallback(() => {
     setCommentingLine(null);
@@ -849,6 +862,7 @@ export function SideBySideDiffChunk({
                             <CommentForm
                               onSubmit={handleSubmitComment}
                               onCancel={handleCancelComment}
+                              onLook={handleLook}
                               selectedCode={getSelectedCodeContent()}
                               syntaxTheme={syntaxTheme}
                               filename={filename}

@@ -30,6 +30,7 @@ export function useKeyboardNavigation({
   reviewedFiles,
   onToggleReviewed,
   onCreateComment,
+  onLook,
   onRefresh,
   getHoveredFileIndex,
   enabled = true,
@@ -528,6 +529,19 @@ export function useKeyboardNavigation({
     },
     hotkeyOptions,
     [cursor, files, onCreateComment],
+  );
+
+  useHotkeys(
+    'd',
+    () => {
+      const file = cursor && files[cursor.fileIndex];
+      const line = cursor && file?.chunks[cursor.chunkIndex]?.lines[cursor.lineIndex];
+      if (file && line?.newLineNumber && line.type !== 'delete') {
+        onLook?.(file.path, line.newLineNumber);
+      }
+    },
+    hotkeyOptions,
+    [cursor, files, onLook],
   );
 
   // Help toggle

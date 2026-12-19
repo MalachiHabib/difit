@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useMemo, memo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, memo, useContext } from 'react';
 
 import {
   type DiffChunk as DiffChunkType,
@@ -17,6 +17,7 @@ import {
   type DiffSegment,
 } from '../utils/wordLevelDiff';
 
+import { LookContext } from '../contexts/LookContext';
 import { CommentForm } from './CommentForm';
 import { CommentThreadCard } from './CommentThreadCard';
 import { DiffLineRow } from './DiffLineRow';
@@ -216,6 +217,18 @@ export const DiffChunk = memo(function DiffChunk({
       document.removeEventListener('mouseup', handleGlobalMouseUp);
     };
   }, [isDragging, startLine, endLine, dragSide, handleAddComment]);
+
+  const openLook = useContext(LookContext);
+  // Removed lines aren't in the code any more, so there's nothing to look at.
+  const handleLook =
+    openLook && filename && commentingLine?.side === 'new'
+      ? (question: string) => {
+          const { lineNumber } = commentingLine;
+          const [start, end] =
+            typeof lineNumber === 'number' ? [lineNumber, lineNumber] : lineNumber;
+          openLook({ file: filename, start, end }, question);
+        }
+      : undefined;
 
   const handleCancelComment = useCallback(() => {
     setCommentingLine(null);
@@ -554,6 +567,7 @@ export const DiffChunk = memo(function DiffChunk({
                             <CommentForm
                               onSubmit={handleSubmitComment}
                               onCancel={handleCancelComment}
+                              onLook={handleLook}
                               selectedCode={getSelectedCodeContent()}
                               syntaxTheme={syntaxTheme}
                               filename={filename}

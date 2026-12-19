@@ -1,3 +1,4 @@
+import { ScanSearch } from 'lucide-react';
 import React, { useState } from 'react';
 
 import { CommentBodyRenderer, hasSuggestionInBody } from './CommentBodyRenderer';
@@ -6,6 +7,8 @@ import type { AppearanceSettings } from './SettingsModal';
 interface CommentFormProps {
   onSubmit: (body: string) => Promise<void>;
   onCancel: () => void;
+  /** Opens design mode on these lines, asking what's typed. Left out where there's no code to look at. */
+  onLook?: (question: string) => void;
   selectedCode?: string;
   syntaxTheme?: AppearanceSettings['syntaxTheme'];
   filename?: string;
@@ -21,6 +24,7 @@ type CommentFormMode = 'edit' | 'preview';
 export function CommentForm({
   onSubmit,
   onCancel,
+  onLook,
   selectedCode,
   syntaxTheme,
   filename,
@@ -127,6 +131,19 @@ export function CommentForm({
       )}
 
       <div className="flex gap-2 justify-end">
+        {onLook && (
+          <button
+            type="button"
+            onClick={() => {
+              onLook(body.trim());
+              onCancel();
+            }}
+            title="See how this code fits together and talk it through. Nothing is sent."
+            className="mr-auto flex items-center gap-1.5 text-xs px-2 py-1.5 rounded text-[#a371f7] hover:bg-[#a371f7]/15"
+          >
+            <ScanSearch size={14} /> Look closer
+          </button>
+        )}
         <button
           type="button"
           data-comment-cancel="true"

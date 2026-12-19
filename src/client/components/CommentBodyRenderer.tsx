@@ -6,8 +6,10 @@ import remarkGfm from 'remark-gfm';
 import { type DiffLine, type ExpandedLine } from '../../types/diff';
 import { hasSuggestionBlock, parseSuggestionBlocks } from '../../utils/suggestionUtils';
 import { openDiagram } from '../utils/diagramEvents';
+import { splitSnippets } from '../utils/snippets';
 import { extractMarkdownText, isElementWithCodeProps, isSafeUrl } from '../utils/markdownUtils';
 
+import { CodeSnippet } from './CodeSnippet';
 import { DiffCodeLine } from './DiffCodeLine';
 import { MermaidDiagram } from './MermaidDiagram';
 import { PrismSyntaxHighlighter } from './PrismSyntaxHighlighter';
@@ -312,16 +314,26 @@ export function CommentBodyRenderer({
           if (!part.content.trim()) {
             return null;
           }
-          return (
-            <div key={index}>
-              <ReactMarkdown
-                remarkPlugins={COMMENT_REMARK_PLUGINS}
-                urlTransform={transformCommentUrl}
-                components={markdownComponents}
-              >
-                {part.content}
-              </ReactMarkdown>
-            </div>
+          return splitSnippets(part.content).map((piece, at) =>
+            piece.type === 'code' ? (
+              <CodeSnippet
+                key={`${index}-${at}`}
+                file={piece.file}
+                start={piece.start}
+                end={piece.end}
+                syntaxTheme={syntaxTheme}
+              />
+            ) : (
+              <div key={`${index}-${at}`}>
+                <ReactMarkdown
+                  remarkPlugins={COMMENT_REMARK_PLUGINS}
+                  urlTransform={transformCommentUrl}
+                  components={markdownComponents}
+                >
+                  {piece.content}
+                </ReactMarkdown>
+              </div>
+            ),
           );
         }
 

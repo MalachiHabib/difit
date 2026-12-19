@@ -1,7 +1,9 @@
-import { ChevronUp, MessageSquare, Send, X } from 'lucide-react';
+import { ChevronUp, MessageSquare, ScanSearch, Send, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 
 import type { CommentThread } from '../../types/diff';
+import type { Look } from '../../types/look';
+import { isWaiting } from '../../utils/looks';
 import { GENERAL_THREAD_PATH } from '../../utils/commentFormatting';
 import type { RoundThread } from '../hooks/useRounds';
 import { draftSummary } from '../utils/askReview';
@@ -17,6 +19,9 @@ type Props = {
   /** Takes back a message that hasn't been sent. */
   onRemove: (threadId: string, messageId: string) => void;
   onSend: () => Promise<void>;
+  /** Design conversations still open, and where to go back to one. */
+  looks: Look[];
+  onLook: (look: Look) => void;
 };
 
 const placeOf = ({ thread }: RoundThread) => {
@@ -29,7 +34,8 @@ const placeOf = ({ thread }: RoundThread) => {
  * The one place feedback goes out from, on every screen: what waits for the next send, a comment
  * on the whole change, and Send.
  */
-export function SendBar({ drafts, onWholeComment, onJump, onRemove, onSend }: Props) {
+export function SendBar(props: Props) {
+  const { drafts, onWholeComment, onJump, onRemove, onSend, looks, onLook } = props;
   const [panel, setPanel] = useState<'list' | 'whole' | null>(null);
   const [isSending, setIsSending] = useState(false);
   const bar = useRef<HTMLDivElement>(null);
@@ -171,6 +177,25 @@ export function SendBar({ drafts, onWholeComment, onJump, onRemove, onSend }: Pr
             <p className="px-2 font-semibold text-github-text-primary">Next round</p>
           )}
         </div>
+        {looks.map((look) => {
+          const hasAnswer = !isWaiting(look);
+          const place = look.name ?? `${look.file.split('/').at(-1)}:${look.start}`;
+          return (
+            <button
+              key={look.id}
+              type="button"
+              onClick={() => onLook(look)}
+              title={`${look.file}:${look.start}${hasAnswer ? ' · answered' : ' · waiting for an answer'}`}
+              className={`flex min-w-0 max-w-[220px] items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-xs text-[#a371f7] hover:bg-[#a371f7]/15 ${
+                hasAnswer ? 'border-[#a371f7]' : 'border-dashed border-[#a371f7]/50'
+              }`}
+            >
+              <ScanSearch size={13} className="shrink-0" />
+              <span className="truncate font-mono">{place}</span>
+              {hasAnswer && <span className="shrink-0 font-semibold">answered</span>}
+            </button>
+          );
+        })}
         <button
           type="button"
           aria-expanded={open === 'whole'}
