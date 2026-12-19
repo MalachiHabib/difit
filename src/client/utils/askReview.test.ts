@@ -1,0 +1,179 @@
+import { describe, expect, it } from 'vitest';
+
+import type { CommentThread, DiffChunk, DiffLine } from '../../types/diff';
+import type { RoundThread, ThreadHistory } from '../hooks/useRounds';
+
+import {
+  askOutcome,
+  askPlace,
+  contextChunk,
+  focusChunks,
+  lensViewsFor,
+  nextOpen,
+  sideBySide,
+  viewsNamed,
+} from './askReview';
+
+const thread = (file: string): CommentThread =>
+  ({ id: 't', file, line: 6, side: 'new', messages: [] }) as unknown as CommentThread;
+const part = (file: string, replies = 1): RoundThread => ({
+  thread: thread(file),
+  sent: [{ id: 's', body: 'x', author: 'User', createdAt: '', updatedAt: '' }],
+  replies: Array.from({ length: replies }, (_, i) => ({
+    id: `r${i}`,
+    body: 'done',
+    createdAt: '',
+    updatedAt: '',
+  })),
+});
+const history = (patch: Partial<ThreadHistory>): ThreadHistory => ({
+  start: 4,
+  end: 4,
+  segments: [],
+  at: {},
+  ...patch,
+});
+const segment = (round: number, added: number, removed: number) => ({
+  round,
+  added,
+  removed,
+  patch: '',
+});
+
+describe('askOutcome', () => {
+  it('says changed when the round changed lines near the ask', () => {
+    const h = history({ segments: [segment(2, 3, 1)] });
+    expect(askOutcome(part('a.ts'), h, 2)).toEqual({ outcome: 'changed', added: 3, removed: 1 });
+  });
+
+  it('says unchanged when the agent replied but the code stayed', () => {
+    const h = history({ segments: [segment(1, 3, 1)] });
+    expect(askOutcome(part('a.ts'), h, 2).outcome).toBe('unchanged');
+  });
+
+  it('says removed when the round removed every line', () => {
+    const h = history({ segments: [segment(2, 0, 2)], removedIn: 2 });
+    expect(askOutcome(part('a.ts'), h, 2).outcome).toBe('removed');
+  });
+
+  it('says silent with no reply and no change', () => {
+    expect(askOutcome(part('a.ts', 0), history({}), 2).outcome).toBe('silent');
+  });
+
+  it('says answered for a whole-review ask with a reply', () => {
+    expect(askOutcome(part('general'), undefined, 1).outcome).toBe('answered');
+    expect(askOutcome(part('general', 0), undefined, 1).outcome).toBe('silent');
+  });
+});
+
+describe('askPlace', () => {
+  it('never gives a removed line its stale number', () => {
+    const h = history({ removedIn: 2, at: { 0: { start: 6, end: 6 }, 2: { start: 4, end: 4 } } });
+    expect(askPlace('src/db.ts', h, 2, true)).toEqual({
+      text: 'was db.ts:6 · removed in Round 2',
+      range: { start: 6, end: 6 },
+      gone: true,
+    });
+  });
+
+  it('gives the lines as the round closed', () => {
+    const h = history({ at: { 1: { start: 12, end: 14 } } });
+    expect(askPlace('src/users.ts', h, 1).text).toBe('src/users.ts:12–14');
+  });
+
+  it('shows lines removed later as they were in an earlier round', () => {
+    const h = history({ removedIn: 3, at: { 2: { start: 6, end: 6 } } });
+    expect(askPlace('a.ts', h, 2)).toMatchObject({ text: 'a.ts:6', gone: false });
+  });
+});
+
+const line = (type: DiffLine['type'], oldN?: number, newN?: number): DiffLine => ({
+  type,
+  content: `${type}${oldN ?? ''}/${newN ?? ''}`,
+  ...(oldN !== undefined ? { oldLineNumber: oldN } : {}),
+  ...(newN !== undefined ? { newLineNumber: newN } : {}),
+});
+
+describe('focusChunks', () => {
+  // Two changes far apart in one chunk: line 2 and line 12.
+  const lines: DiffLine[] = [
+    line('normal', 1, 1),
+    line('delete', 2),
+    line('add', undefined, 2),
+    ...Array.from({ length: 9 }, (_, i) => line('normal', i + 3, i + 3)),
+    line('delete', 12),
+    line('add', undefined, 12),
+    line('normal', 13, 13),
+  ];
+  const chunks: DiffChunk[] = [
+    { header: '', oldStart: 1, oldLines: 13, newStart: 1, newLines: 13, lines },
+  ];
+
+  it('keeps only the changes in the patch, with context', () => {
+    const focused = focusChunks(chunks, '@@ -12 +12 @@\n-a\n+b', 3);
+    expect(focused).toHaveLength(1);
+    expect(focused[0]?.lines.map((l) => l.oldLineNumber ?? l.newLineNumber)).toEqual([
+      9, 10, 11, 12, 12, 13,
+    ]);
+    expect(focused[0]?.header).toBe('@@ -9 +9 @@');
+  });
+
+  it('leaves the chunks alone when the patch matches nothing', () => {
+    expect(focusChunks(chunks, '@@ -40 +40 @@')).toBe(chunks);
+    expect(focusChunks(chunks, '')).toBe(chunks);
+  });
+});
+
+describe('sideBySide', () => {
+  it('pairs removals with the additions after them', () => {
+    const rows = sideBySide([
+      line('normal', 1, 1),
+      line('delete', 2),
+      line('delete', 3),
+      line('add', undefined, 2),
+      line('normal', 4, 3),
+    ]);
+    expect(rows.map((r) => [r.left?.oldLineNumber, r.right?.newLineNumber])).toEqual([
+      [1, 1],
+      [2, 2],
+      [3, undefined],
+      [4, 3],
+    ]);
+  });
+});
+
+describe('contextChunk', () => {
+  it('cuts the lines around a range', () => {
+    const chunk = contextChunk('a\nb\nc\nd\ne\nf\n', { start: 2, end: 2 }, 1);
+    expect(chunk.lines.map((l) => l.content)).toEqual(['a', 'b', 'c']);
+    expect(chunk.lines[0]?.newLineNumber).toBe(1);
+  });
+});
+
+describe('lensViewsFor', () => {
+  const source = '// lens userFlow: src/users.ts:11-16\n// lens other: src/db.ts:1-3\nmodel {}';
+  it('finds the views whose lens covers the lines', () => {
+    expect(lensViewsFor(source, 'src/users.ts', { start: 12, end: 12 })).toEqual(['userFlow']);
+    expect(lensViewsFor(source, 'src/users.ts', { start: 2, end: 4 })).toEqual([]);
+    expect(lensViewsFor(undefined, 'src/users.ts', { start: 12, end: 12 })).toEqual([]);
+  });
+});
+
+describe('viewsNamed', () => {
+  it('finds view ids named in backticks', () => {
+    expect(viewsNamed('See `userFlow` and `ids`.', new Set(['userFlow', 'index']))).toEqual([
+      'userFlow',
+    ]);
+  });
+});
+
+describe('nextOpen', () => {
+  const ids = ['a', 'b', 'c'];
+  it('goes to the next open ask, round to the start', () => {
+    expect(nextOpen(ids, (id) => id === 'b', 'a')).toBe('c');
+    expect(nextOpen(ids, (id) => id !== 'a', 'b')).toBe('a');
+  });
+  it('returns null when every ask is settled', () => {
+    expect(nextOpen(ids, () => true, 'a')).toBeNull();
+  });
+});

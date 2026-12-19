@@ -1168,7 +1168,9 @@ export async function startServer(
         const chunks = chunksOf(
           hunksHolding(cachedPatch(round.snapshot ?? '', to, [path], 3, now), unexplained, path),
         );
-        return chunks.length > 0 ? [{ path, chunks }] : [];
+        // The changes alone, so the client can cut the chunks down to them.
+        const changes = unexplained.map((hunk) => hunk.text).join('\n');
+        return chunks.length > 0 ? [{ path, chunks, patch: changes }] : [];
       },
     );
     res.json({ round: n, files });

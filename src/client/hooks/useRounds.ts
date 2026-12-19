@@ -215,23 +215,22 @@ export function diagramsAt(round: Round) {
   return round.diagrams?.map((diagram) => diagram.source).join('\n');
 }
 
+/** One file's changes in a round that no comment explains: chunks with context, and the changes alone. */
+export type AlsoChangedFile = { path: string; chunks: DiffChunk[]; patch?: string };
+
 /** What a round changed that none of its comments explains, by file, as diff chunks. */
 export function useAlsoChanged(
   getApiUrl: (path: string) => string,
   n: number | null,
   diffVersion: unknown,
 ) {
-  const [files, setFiles] = useState<{
-    n: number;
-    files: { path: string; chunks: DiffChunk[] }[];
-  }>();
+  const [files, setFiles] = useState<{ n: number; files: AlsoChangedFile[] }>();
   useEffect(() => {
     if (n === null) return;
     let cancelled = false;
-    void getJson<{ files?: { path: string; chunks: DiffChunk[] }[] }>(
-      getApiUrl(`/api/rounds/${n}/also`),
-      { files: [] },
-    ).then((data) => {
+    void getJson<{ files?: AlsoChangedFile[] }>(getApiUrl(`/api/rounds/${n}/also`), {
+      files: [],
+    }).then((data) => {
       if (!cancelled) setFiles({ n, files: data.files ?? [] });
     });
     return () => {

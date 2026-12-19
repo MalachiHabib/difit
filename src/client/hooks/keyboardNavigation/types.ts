@@ -45,6 +45,10 @@ export interface UseKeyboardNavigationProps {
   onRefresh?: () => void;
   isModalOpen?: boolean;
   getHoveredFileIndex?: () => number | null;
+  /** Turns every key off, as while a round takes over the page. */
+  enabled?: boolean;
+  /** `[` and `]` step files; off when they step rounds instead. */
+  bracketsStepFiles?: boolean;
 }
 
 /**

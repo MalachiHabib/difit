@@ -1,0 +1,263 @@
+import type { DiffChunk, DiffLine } from '../../types/diff';
+import { GENERAL_THREAD_PATH } from '../../utils/commentFormatting';
+import type { RoundContent, RoundThread, ThreadHistory } from '../hooks/useRounds';
+
+/**
+ * What happened to an ask in a round, worked out from the code alone: its lines changed, stayed
+ * as they were, or were removed. A whole-review ask has no lines, so it was answered or not.
+ */
+export type AskOutcome = 'changed' | 'unchanged' | 'removed' | 'silent' | 'answered';
+
+/** One comment you sent in a round, with what difit knows about it. */
+export type Ask = {
+  part: RoundThread;
+  outcome: AskOutcome;
+  /** Lines added and removed near it in this round. */
+  added: number;
+  removed: number;
+};
+
+/** The reviewer's own mark on an ask. The agent never sets it. */
+export type AskMark = 'ok' | 'follow';
+
+const isGeneral = (part: RoundThread) => part.thread.file === GENERAL_THREAD_PATH;
+
+/** Works out an ask's outcome in round `n` from its history. */
+export function askOutcome(
+  part: RoundThread,
+  history: ThreadHistory | undefined,
+  n: number,
+): Omit<Ask, 'part'> {
+  const answered = part.replies.length > 0;
+  if (isGeneral(part)) return { outcome: answered ? 'answered' : 'silent', added: 0, removed: 0 };
+  const segment = history?.segments.find((s) => s.round === n);
+  const added = segment?.added ?? 0;
+  const removed = segment?.removed ?? 0;
+  if (history?.removedIn === n) return { outcome: 'removed', added, removed };
+  if (added + removed > 0) return { outcome: 'changed', added, removed };
+  return { outcome: answered ? 'unchanged' : 'silent', added, removed };
+}
+
+/** A round's asks in reading order: whole-review asks first, then by file and line. */
+export function asksOf(content: RoundContent, histories: Record<string, ThreadHistory>): Ask[] {
+  const line = (part: RoundThread) =>
+    histories[part.thread.id]?.at[content.round.n]?.start ??
+    (Array.isArray(part.thread.line) ? part.thread.line[0] : part.thread.line);
+  const files = [...content.threads].sort(
+    (a, b) => a.thread.file.localeCompare(b.thread.file) || line(a) - line(b),
+  );
+  return [...content.general, ...files]
+    .filter((part) => part.sent.length > 0)
+    .map((part) => ({ part, ...askOutcome(part, histories[part.thread.id], content.round.n) }));
+}
+
+const span = (range: { start: number; end: number }) =>
+  range.start === range.end ? `${range.start}` : `${range.start}–${range.end}`;
+
+/**
+ * Where an ask points in round `n`, never as a stale line number. Lines a round removed show
+ * where they were before it, with the round that removed them.
+ */
+export function askPlace(
+  file: string,
+  history: ThreadHistory | undefined,
+  n: number,
+  short = false,
+): { text: string; range?: { start: number; end: number }; gone: boolean } {
+  const name = short ? (file.split('/').at(-1) ?? file) : file;
+  if (file === GENERAL_THREAD_PATH) return { text: 'Whole review', gone: false };
+  if (!history) return { text: name, gone: false };
+  const removedIn = history.removedIn;
+  if (removedIn !== undefined && removedIn <= n) {
+    const before = Object.entries(history.at)
+      .map(([round, range]) => ({ round: Number(round), range }))
+      .filter((entry) => entry.round < removedIn)
+      .sort((a, b) => b.round - a.round)[0]?.range;
+    return {
+      text: `was ${name}${before ? `:${span(before)}` : ''} · removed in Round ${removedIn}`,
+      range: before,
+      gone: true,
+    };
+  }
+  const range = history.at[n] ?? { start: history.start, end: history.end };
+  return { text: `${name}:${span(range)}`, range, gone: false };
+}
+
+type HunkRange = { oldStart: number; oldEnd: number; newStart: number; newEnd: number };
+
+const HUNK = /^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/;
+
+function hunkRanges(patch: string): HunkRange[] {
+  return patch.split('\n').flatMap((text) => {
+    const match = HUNK.exec(text);
+    if (!match) return [];
+    const oldStart = Number(match[1]);
+    const newStart = Number(match[3]);
+    const oldCount = match[2] === undefined ? 1 : Number(match[2]);
+    const newCount = match[4] === undefined ? 1 : Number(match[4]);
+    return [
+      {
+        oldStart,
+        oldEnd: oldStart + oldCount - 1,
+        newStart,
+        newEnd: newStart + newCount - 1,
+      },
+    ];
+  });
+}
+
+/**
+ * Cuts chunks down to the changes in `patch` with `context` lines around them. A round's chunks
+ * can hold other comments' changes nearby; an ask shows only its own.
+ */
+export function focusChunks(chunks: DiffChunk[], patch: string, context = 3): DiffChunk[] {
+  const ranges = hunkRanges(patch);
+  if (ranges.length === 0) return chunks;
+  const within = (
+    n: number | undefined,
+    from: (r: HunkRange) => number,
+    to: (r: HunkRange) => number,
+  ) => n !== undefined && ranges.some((r) => n >= from(r) && n <= to(r));
+  const isOwn = (line: DiffLine) =>
+    (line.type === 'delete' &&
+      within(
+        line.oldLineNumber,
+        (r) => r.oldStart,
+        (r) => r.oldEnd,
+      )) ||
+    (line.type === 'add' &&
+      within(
+        line.newLineNumber,
+        (r) => r.newStart,
+        (r) => r.newEnd,
+      ));
+  const result: DiffChunk[] = [];
+  let found = false;
+  for (const chunk of chunks) {
+    const own = chunk.lines.map(isOwn);
+    if (own.some(Boolean)) found = true;
+    const keep = chunk.lines.map((_, index) =>
+      own.some((isIt, other) => isIt && Math.abs(other - index) <= context),
+    );
+    let run: DiffLine[] = [];
+    const close = () => {
+      if (run.length > 0) result.push(chunkOf(run));
+      run = [];
+    };
+    chunk.lines.forEach((line, index) => {
+      if (keep[index]) run.push(line);
+      else close();
+    });
+    close();
+  }
+  return found ? result : chunks;
+}
+
+function chunkOf(lines: DiffLine[]): DiffChunk {
+  const oldStart = lines.find((l) => l.oldLineNumber !== undefined)?.oldLineNumber ?? 0;
+  const newStart = lines.find((l) => l.newLineNumber !== undefined)?.newLineNumber ?? 0;
+  return {
+    header: `@@ -${oldStart} +${newStart} @@`,
+    oldStart,
+    oldLines: lines.filter((l) => l.type !== 'add').length,
+    newStart,
+    newLines: lines.filter((l) => l.type !== 'delete').length,
+    lines,
+  };
+}
+
+/** A row of a side-by-side view: the old line on the left, the new on the right. */
+export type SideRow = { left?: DiffLine; right?: DiffLine };
+
+/** Pairs a chunk's lines for a side-by-side view: removals beside the additions that follow. */
+export function sideBySide(lines: DiffLine[]): SideRow[] {
+  const rows: SideRow[] = [];
+  let deletes: DiffLine[] = [];
+  let adds: DiffLine[] = [];
+  const flush = () => {
+    for (let i = 0; i < Math.max(deletes.length, adds.length); i += 1) {
+      rows.push({ left: deletes[i], right: adds[i] });
+    }
+    deletes = [];
+    adds = [];
+  };
+  for (const line of lines) {
+    if (line.type === 'delete') {
+      // A removal after additions starts a new pair.
+      if (adds.length > 0) flush();
+      deletes.push(line);
+    } else if (line.type === 'add') {
+      adds.push(line);
+    } else {
+      flush();
+      rows.push({ left: line, right: line });
+    }
+  }
+  flush();
+  return rows;
+}
+
+/** Lines `range` of a file's text, with `context` lines around, as one unchanged chunk. */
+export function contextChunk(
+  text: string,
+  range: { start: number; end: number },
+  context = 3,
+): DiffChunk {
+  const all = text.split('\n');
+  if (all.at(-1) === '') all.pop();
+  const from = Math.max(1, range.start - context);
+  const to = Math.min(all.length, range.end + context);
+  const lines: DiffLine[] = [];
+  for (let n = from; n <= to; n += 1) {
+    lines.push({ type: 'normal', content: all[n - 1] ?? '', oldLineNumber: n, newLineNumber: n });
+  }
+  return {
+    header: '',
+    oldStart: from,
+    oldLines: lines.length,
+    newStart: from,
+    newLines: lines.length,
+    lines,
+  };
+}
+
+/** The view ids whose lens covers any of `range` in `file`, from `// lens` lines in the source. */
+export function lensViewsFor(
+  source: string | undefined,
+  file: string,
+  range: { start: number; end: number } | undefined,
+): string[] {
+  if (!source || !range) return [];
+  const ids: string[] = [];
+  for (const text of source.split('\n')) {
+    const match = /^\s*\/\/\s*lens\s+(\w+)\s*:\s*(\S+):(\d+)-(\d+)/.exec(text);
+    if (!match) continue;
+    const [, id, path, from, to] = match;
+    if (path !== file || !id) continue;
+    if (Number(from) <= range.end && Number(to) >= range.start && !ids.includes(id)) ids.push(id);
+  }
+  return ids;
+}
+
+/** The view ids a message names in backticks, like `userFlow`, that exist in `known`. */
+export function viewsNamed(body: string, known: ReadonlySet<string>): string[] {
+  const ids: string[] = [];
+  for (const match of body.matchAll(/`(\w+)`/g)) {
+    const id = match[1];
+    if (id && known.has(id) && !ids.includes(id)) ids.push(id);
+  }
+  return ids;
+}
+
+/**
+ * The next ask still open after `from`, going round to the start. Returns null when every ask is
+ * settled.
+ */
+export function nextOpen(ids: string[], isSettled: (id: string) => boolean, from: string | null) {
+  const start = from === null ? -1 : ids.indexOf(from);
+  for (let step = 1; step <= ids.length; step += 1) {
+    const id = ids[(start + step) % ids.length];
+    if (id !== undefined && !isSettled(id)) return id;
+  }
+  return null;
+}

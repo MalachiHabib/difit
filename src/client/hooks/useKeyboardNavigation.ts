@@ -35,6 +35,8 @@ export function useKeyboardNavigation({
   onShowCommentsList,
   onRefresh,
   getHoveredFileIndex,
+  enabled = true,
+  bracketsStepFiles = true,
 }: UseKeyboardNavigationProps): UseKeyboardNavigationReturn {
   const [cursor, setCursor] = useState<CursorPosition | null>(null);
   const [isHelpOpen, setIsHelpOpen] = useState(false);
@@ -320,6 +322,7 @@ export function useKeyboardNavigation({
 
   // Common options for all hotkeys
   const hotkeyOptions = {
+    enabled,
     scopes: 'navigation',
     enableOnFormTags: false,
     preventDefault: true,
@@ -338,12 +341,9 @@ export function useKeyboardNavigation({
   useHotkeys('shift+p', () => navigateToComment('prev'), hotkeyOptions, [navigateToComment]);
 
   // File navigation
-  useHotkeys(']', () => navigateToFile('next'), { ...hotkeyOptions, useKey: true }, [
-    navigateToFile,
-  ]);
-  useHotkeys('[', () => navigateToFile('prev'), { ...hotkeyOptions, useKey: true }, [
-    navigateToFile,
-  ]);
+  const bracketOptions = { ...hotkeyOptions, useKey: true, enabled: enabled && bracketsStepFiles };
+  useHotkeys(']', () => navigateToFile('next'), bracketOptions, [navigateToFile]);
+  useHotkeys('[', () => navigateToFile('prev'), bracketOptions, [navigateToFile]);
 
   // Jump to first/last file
   useHotkeys(
@@ -408,13 +408,13 @@ export function useKeyboardNavigation({
   useHotkeys(
     'h, left',
     () => switchSide('left'),
-    { ...hotkeyOptions, enabled: viewMode === 'split' },
+    { ...hotkeyOptions, enabled: enabled && viewMode === 'split' },
     [switchSide, viewMode],
   );
   useHotkeys(
     'l, right',
     () => switchSide('right'),
-    { ...hotkeyOptions, enabled: viewMode === 'split' },
+    { ...hotkeyOptions, enabled: enabled && viewMode === 'split' },
     [switchSide, viewMode],
   );
 
