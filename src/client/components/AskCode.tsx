@@ -40,7 +40,10 @@ type Props = {
  * when there's room, one column otherwise.
  */
 export function AskCode({ chunks, file, syntaxTheme, mark, gone }: Props) {
-  const [ref, wide] = useWide<HTMLDivElement>(820);
+  const [ref, roomy] = useWide<HTMLDivElement>(820);
+  // Code that didn't change reads best once, in one column.
+  const still = chunks.every((chunk) => chunk.lines.every((line) => line.type === 'normal'));
+  const wide = roomy && !still;
   const marked = (line: DiffLine | undefined) =>
     mark !== undefined &&
     line?.newLineNumber !== undefined &&
@@ -72,7 +75,13 @@ export function AskCode({ chunks, file, syntaxTheme, mark, gone }: Props) {
           {wide ? (
             <SplitRows lines={chunk.lines} code={code} marked={marked} gone={gone} />
           ) : (
-            <UnifiedRows lines={chunk.lines} code={code} marked={marked} gone={gone} />
+            <UnifiedRows
+              lines={chunk.lines}
+              code={code}
+              marked={marked}
+              gone={gone}
+              still={still}
+            />
           )}
         </div>
       ))}
@@ -155,14 +164,14 @@ function SplitRows({ lines, code, marked, gone }: RowsProps) {
   );
 }
 
-function UnifiedRows({ lines, code, marked, gone }: RowsProps) {
+function UnifiedRows({ lines, code, marked, gone, still }: RowsProps & { still?: boolean }) {
   const lastDelete = lines.map((line) => line.type).lastIndexOf('delete');
   return (
     <>
       {lines.map((line, index) => (
         <div key={index}>
           <div className={`flex ${tone(line)}`}>
-            <Gutter n={line.oldLineNumber} />
+            {!still && <Gutter n={line.oldLineNumber} />}
             <Gutter n={line.newLineNumber} marked={marked(line)} />
             <span
               className={`w-4 shrink-0 select-none ${line.type === 'add' ? 'text-github-accent' : 'text-github-danger'}`}

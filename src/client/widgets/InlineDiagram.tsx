@@ -63,7 +63,7 @@ export default function InlineDiagram({
           <Maximize2 size={12} /> Open
         </button>
       </figcaption>
-      <div className="relative isolate h-[280px]">
+      <div className="relative isolate h-[240px]">
         {!parsed && <p className="p-3 text-xs text-github-text-muted">Drawing the diagram…</p>}
         {parsed && 'errors' in parsed && (
           <p className="p-3 text-xs text-github-danger">{parsed.errors[0]}</p>
@@ -81,6 +81,7 @@ export default function InlineDiagram({
               enableRelationshipDetails={false}
               enableRelationshipBrowser={false}
               controls={false}
+              fitViewPadding="18%"
               pannable={false}
               zoomable={false}
               style={{ width: '100%', height: '100%' }}

@@ -43,6 +43,7 @@ import { ThreadFooterContext } from './components/CommentThreadCard';
 import { ChangedLines } from './components/Rounds';
 import { ArrivalCard, RoundSteps, useArrival, useRoundStep } from './components/RoundSteps';
 import { RoundAsks } from './components/RoundAsks';
+import { askPlace } from './utils/askReview';
 import { ThreadChangesFooter, viewIdsOf } from './components/RoundParts';
 import { DiagramViewsContext } from './components/CommentBodyRenderer';
 import { splitRounds, useAlsoChanged, useRounds, useThreadHistories } from './hooks/useRounds';
@@ -1902,6 +1903,13 @@ function App() {
                   agentListening={submissions?.agentListening === true}
                   onSendToAgent={() => void handleSendToAgent()}
                   threads={sortedConversationThreads}
+                  placeOf={(thread) => {
+                    // Removed lines show where they were, never a line number that's now other code.
+                    const history = threadHistories[thread.id];
+                    return history?.removedIn === undefined
+                      ? undefined
+                      : askPlace(thread.file, history, history.removedIn).text;
+                  }}
                   onSelect={handleSelectConversation}
                   comments={widgetComments}
                 />

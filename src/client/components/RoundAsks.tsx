@@ -320,6 +320,10 @@ export function RoundAsks(props: Props) {
           <AskPane
             key={`${n}:${currentAsk.part.thread.id}`}
             ask={currentAsk}
+            alsoHere={also
+              .filter((f) => f.path === currentAsk.part.thread.file)
+              .reduce((sum, f) => sum + hunkCount(f), 0)}
+            onShowAlso={() => go('also')}
             index={asks.indexOf(currentAsk)}
             total={asks.length}
             content={content}
@@ -643,6 +647,8 @@ function useAskChunks(ask: Ask, content: RoundContent, history: ThreadHistory | 
 
 function AskPane({
   ask,
+  alsoHere,
+  onShowAlso,
   index,
   total,
   content,
@@ -660,6 +666,9 @@ function AskPane({
   onUndo,
 }: {
   ask: Ask;
+  /** Changes in the same file this round that no ask explains. */
+  alsoHere: number;
+  onShowAlso: () => void;
   index: number;
   total: number;
   content: RoundContent;
@@ -720,6 +729,18 @@ function AskPane({
 
       <div className="border-t border-github-border pt-5">
         <OutcomeLine ask={ask} file={file.split('/').at(-1) ?? file} />
+        {alsoHere > 0 && ask.outcome !== 'changed' && (
+          <button
+            type="button"
+            onClick={onShowAlso}
+            className="ml-11 mt-1 flex items-center gap-1.5 text-left text-xs text-github-warning hover:underline"
+          >
+            <Sparkles size={12} />
+            Round {n} did change {file.split('/').at(-1)} elsewhere: {plural(alsoHere, 'change')} no
+            ask explains
+            <ArrowRight size={12} />
+          </button>
+        )}
       </div>
 
       {chunks && chunks.length > 0 && (
@@ -733,7 +754,9 @@ function AskPane({
       )}
       {ask.outcome === 'unchanged' && chunks && (
         <Fact>
-          Your lines as they stood when Round {n} {content.next ? 'closed' : 'ended'}.
+          {content.next
+            ? `Your lines as they stood when Round ${n} closed.`
+            : 'Your lines as they are now.'}
         </Fact>
       )}
 
@@ -983,11 +1006,13 @@ function DonePane({
           <p className="mt-1 text-sm text-github-text-secondary">
             {followUps > 0
               ? `${plural(followUps, 'follow-up')} ready to send`
-              : content.next
-                ? `Closed by your send at ${timeOf(content.next.sentAt)}.`
-                : done
-                  ? 'Nothing to follow up.'
-                  : `Settle them to finish Round ${n}.`}
+              : waiting && nextRound
+                ? `Sent at ${timeOf(nextRound.sentAt)}. Round ${nextRound.n} opens here when the agent is done.`
+                : content.next
+                  ? `Closed by your send at ${timeOf(content.next.sentAt)}.`
+                  : done
+                    ? 'Nothing to follow up.'
+                    : `Settle them to finish Round ${n}.`}
           </p>
         </div>
 
@@ -1037,12 +1062,6 @@ function DonePane({
             <Send size={16} /> Send to agent
             <span className="ml-1 rounded bg-white/20 px-1.5 font-mono text-xs">⌘↵</span>
           </button>
-        )}
-        {waiting && nextRound && (
-          <p className="text-center text-sm text-github-text-secondary">
-            Sent at {timeOf(nextRound.sentAt)}. Round {nextRound.n} opens here when the agent is
-            done.
-          </p>
         )}
         {nextRound && !waiting && (
           <button

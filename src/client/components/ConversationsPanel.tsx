@@ -32,6 +32,8 @@ interface ConversationsPanelProps {
   commentsView?: ReactNode;
   /** Names the first tab. */
   commentsLabel?: string;
+  /** Where a thread's lines went, when difit knows better than its line number: lines removed. */
+  placeOf?: (thread: CommentThread) => string | undefined;
 }
 
 const WIDTH_STORAGE_KEY = 'difit.conversationsWidth';
@@ -60,6 +62,7 @@ export function ConversationsPanel({
   comments,
   commentsView,
   commentsLabel = 'Comments',
+  placeOf,
 }: ConversationsPanelProps) {
   const [width, setWidth] = useState(storedWidth);
   const [isResizing, setIsResizing] = useState(false);
@@ -150,7 +153,12 @@ export function ConversationsPanel({
               </p>
             )}
             {nonGeneral.map((thread) => (
-              <ConversationRow key={thread.id} thread={thread} onSelect={onSelect} />
+              <ConversationRow
+                key={thread.id}
+                thread={thread}
+                onSelect={onSelect}
+                place={placeOf?.(thread)}
+              />
             ))}
           </div>
         )}
@@ -327,9 +335,11 @@ function GeneralChat({
 function ConversationRow({
   thread,
   onSelect,
+  place,
 }: {
   thread: CommentThread;
   onSelect: (thread: CommentThread) => void;
+  place?: string;
 }) {
   const root = thread.messages[0];
   const last = thread.messages.at(-1);
@@ -344,7 +354,7 @@ function ConversationRow({
     >
       <div className="flex items-center gap-2 text-xs">
         <span className="min-w-0 truncate font-mono text-github-text-secondary">
-          {threadLocation(thread)}
+          {place ?? threadLocation(thread)}
         </span>
         {replies > 0 && (
           <span className="ml-auto shrink-0 text-github-text-muted">
