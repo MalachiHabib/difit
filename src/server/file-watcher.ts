@@ -116,6 +116,15 @@ export class FileWatcherService {
                 continue;
               }
 
+              // Saving a copy of the code writes inside .git, which changes no code. The .git
+              // watch picks up the few files there that matter.
+              if (
+                watchPath === '.' &&
+                /[/\\]\.git([/\\]|$)/.test(event.path.replace(basePath, ''))
+              ) {
+                continue;
+              }
+
               // For working directory watching, also apply .gitignore patterns
               if (watchPath === '.' && (await this.isGitignored(event.path, basePath))) {
                 continue;

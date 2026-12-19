@@ -9,7 +9,7 @@ const timeOf = (iso: string) =>
   new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
 /** A round is ready once the agent has summed it up, or once the next send closed it. */
-const isReady = (round: Round, rounds: Round[]) =>
+export const isReady = (round: Round, rounds: Round[]) =>
   (round.notes?.length ?? 0) > 0 || rounds.some((other) => other.n > round.n);
 
 /** The rounds this browser has opened, so a round that arrived since shows as new to you. */
@@ -101,7 +101,8 @@ export function ArrivalCard({
     const onKey = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
       if (target?.closest('input, textarea, [contenteditable="true"]')) return;
-      if (event.key === 'Enter') {
+      // With ⌘ or Ctrl it's Send, not open.
+      if (event.key === 'Enter' && !event.metaKey && !event.ctrlKey) {
         event.preventDefault();
         onOpen();
       }

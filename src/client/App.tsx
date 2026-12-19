@@ -28,7 +28,13 @@ import { createDiffSelection, getDiffSelectionKey } from '../utils/diffSelection
 
 import { ThreadFooterContext } from './components/CommentThreadCard';
 import { ChangedLines } from './components/Rounds';
-import { ArrivalCard, RoundSteps, useArrival, useRoundStep } from './components/RoundSteps';
+import {
+  ArrivalCard,
+  isReady,
+  RoundSteps,
+  useArrival,
+  useRoundStep,
+} from './components/RoundSteps';
 import { RoundAsks } from './components/RoundAsks';
 import { ThreadChangesFooter, viewIdsOf } from './components/RoundParts';
 import { DiagramViewsContext } from './components/CommentBodyRenderer';
@@ -66,6 +72,7 @@ import { resolveEventSourceUrl } from './utils/eventSourceUrl';
 import {
   EMPTY_MERGED_CHUNKS_STATE,
   buildMergedChunksState,
+  expansionFor,
   getMergedChunksForVersion,
 } from './utils/mergedChunks';
 import { buildFileLineIndex, isThreadOutdated } from './utils/outdatedComments';
@@ -601,6 +608,27 @@ function App() {
     return map;
   }, [normalizedThreads]);
 
+  // A comment written in a round's whole file can be on a line the diff leaves out: open it up,
+  // so every comment shows on its code here too.
+  const revealedRef = useRef(new Set<string>());
+  useEffect(() => {
+    for (const [path, fileThreads] of threadsByFile) {
+      const file = filesByPath.get(path);
+      const chunks = getMergedChunksForVersion(mergedChunksState, diffDataVersion, path);
+      if (!file || !chunks) continue;
+      for (const thread of fileThreads) {
+        if (thread.side === 'old') continue;
+        const line = Array.isArray(thread.line) ? thread.line[1] : thread.line;
+        const key = `${diffDataVersion}:${path}:${line}`;
+        if (revealedRef.current.has(key)) continue;
+        const expansion = expansionFor(chunks, line);
+        if (!expansion) continue;
+        revealedRef.current.add(key);
+        void expandLines(file, expansion.chunkIndex, expansion.direction, expansion.count);
+      }
+    }
+  }, [threadsByFile, filesByPath, mergedChunksState, diffDataVersion, expandLines]);
+
   // State to trigger comment creation from keyboard
   const [commentTrigger, setCommentTrigger] = useState<{
     fileIndex: number;
@@ -1085,14 +1113,20 @@ function App() {
     }
     if (!widgetFilePaths.has(thread.file) && thread.file !== GENERAL_THREAD_PATH)
       setMainView('files');
+    if (filesByPath.has(thread.file)) ensureFilesRenderedUpTo(thread.file);
     handleNavigateToComment(thread);
-    window.setTimeout(() => {
+    // The file may still be rendering, so look for the card a few times.
+    const flash = (tries: number) => {
       const card = document.getElementById(`comment-thread-${thread.id}`);
-      if (!card) return;
+      if (!card) {
+        if (tries > 0) window.setTimeout(() => flash(tries - 1), 100);
+        return;
+      }
       card.scrollIntoView({ behavior: 'smooth', block: 'center' });
       card.classList.add('ring-2', 'ring-github-accent');
       window.setTimeout(() => card.classList.remove('ring-2', 'ring-github-accent'), 1500);
-    }, 50);
+    };
+    window.setTimeout(() => flash(15), 50);
   };
 
   // Goes to where an unsent comment is: a follow-up on its ask, a new comment on its line.
@@ -1587,7 +1621,8 @@ export default App;
 function wholeChangeCaption(diff: DiffResponse, rounds: Round[]) {
   // A review of commits stays on those commits; only the working tree moves with the rounds.
   if (!['.', 'working', 'staged'].includes(diff.targetCommitish ?? '.')) return diff.commit;
-  const latest = rounds.at(-1);
+  // A round still with the agent isn't in the code yet.
+  const latest = rounds.filter((round) => isReady(round, rounds)).at(-1);
   return latest
     ? `Everything so far, as the code is now · includes Round ${latest.n}`
     : 'Everything, as the code is now';

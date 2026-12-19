@@ -42,3 +42,28 @@ export function getMergedChunksForVersion(
 
   return state.byFile.get(filePath);
 }
+
+/**
+ * What to expand so that `line` (new side) shows, with a few lines around it. Undefined when it
+ * already does.
+ */
+export function expansionFor(
+  chunks: MergedChunk[],
+  line: number,
+  context = 3,
+): { chunkIndex: number; direction: 'up' | 'down'; count: number } | undefined {
+  if (chunks.some((chunk) => chunk.lines.some((l) => l.newLineNumber === line))) return undefined;
+  const next = chunks.find((chunk) => chunk.newStart > line);
+  if (next) {
+    const count = Math.min(next.hiddenLinesBefore, next.newStart - line + context);
+    const chunkIndex = next.originalIndices[0];
+    return count > 0 && chunkIndex !== undefined
+      ? { chunkIndex, direction: 'up', count }
+      : undefined;
+  }
+  const last = chunks.at(-1);
+  const chunkIndex = last?.originalIndices.at(-1);
+  if (!last || chunkIndex === undefined) return undefined;
+  const count = line - (last.newStart + last.newLines - 1) + context;
+  return count > 0 ? { chunkIndex, direction: 'down', count } : undefined;
+}

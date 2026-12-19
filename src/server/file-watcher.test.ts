@@ -236,6 +236,25 @@ describe('FileWatcherService', () => {
         expect.stringContaining('"type":"reload"'),
       );
     });
+
+    it('ignores writes inside .git when watching the working tree', async () => {
+      await fileWatcher.start(DiffMode.DOT, TEST_REPO_PATH, 300);
+      fileWatcher.addClient(mockResponse);
+      const working = vi
+        .mocked(subscribe)
+        .mock.calls.filter((call) => !String(call[0]).endsWith('.git'))
+        .at(-1)?.[1];
+
+      await working?.(null, [{ path: `${TEST_REPO_PATH}/.git/difit.lock`, type: 'create' }]);
+      await new Promise((resolve) => setTimeout(resolve, 350));
+      expect(mockResponse.write).not.toHaveBeenCalledWith(
+        expect.stringContaining('"type":"reload"'),
+      );
+
+      await working?.(null, [{ path: `${TEST_REPO_PATH}/src/a.ts`, type: 'update' }]);
+      await new Promise((resolve) => setTimeout(resolve, 350));
+      expect(mockResponse.write).toHaveBeenCalledWith(expect.stringContaining('"type":"reload"'));
+    });
   });
 
   describe('debounce functionality', () => {

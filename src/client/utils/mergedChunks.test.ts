@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { DiffFile } from '../../types/diff';
 import type { MergedChunk } from '../hooks/useExpandedLines';
 
-import { buildMergedChunksState, getMergedChunksForVersion } from './mergedChunks';
+import { buildMergedChunksState, expansionFor, getMergedChunksForVersion } from './mergedChunks';
 
 function createMergedChunk(content: string): MergedChunk {
   return {
@@ -72,5 +72,29 @@ describe('mergedChunks cache helpers', () => {
     expect(getMergedChunksForVersion(newState, 2, file.path)?.[0]?.lines[0]?.content).toBe(
       'new chunk',
     );
+  });
+});
+
+describe('expansionFor', () => {
+  const at = (n: number, index: number, hiddenLinesBefore: number): MergedChunk => ({
+    ...createMergedChunk('x'),
+    newStart: n,
+    lines: [{ type: 'normal', content: 'x', oldLineNumber: n, newLineNumber: n }],
+    originalIndices: [index],
+    hiddenLinesBefore,
+  });
+  const chunks = [at(5, 0, 4), at(40, 1, 34)];
+
+  it('opens up from the next chunk, no further than the gap', () => {
+    expect(expansionFor(chunks, 30)).toEqual({ chunkIndex: 1, direction: 'up', count: 13 });
+    expect(expansionFor(chunks, 1)).toEqual({ chunkIndex: 0, direction: 'up', count: 4 });
+  });
+
+  it('opens down past the last chunk', () => {
+    expect(expansionFor(chunks, 50)).toEqual({ chunkIndex: 1, direction: 'down', count: 13 });
+  });
+
+  it('leaves a line that already shows alone', () => {
+    expect(expansionFor(chunks, 40)).toBeUndefined();
   });
 });

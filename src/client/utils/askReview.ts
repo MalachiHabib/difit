@@ -67,7 +67,7 @@ export function askPlace(
   short = false,
 ): { text: string; range?: { start: number; end: number }; gone: boolean } {
   const name = short ? (file.split('/').at(-1) ?? file) : file;
-  if (file === GENERAL_THREAD_PATH) return { text: 'Whole review', gone: false };
+  if (file === GENERAL_THREAD_PATH) return { text: 'Whole change', gone: false };
   if (!history) return { text: name, gone: false };
   const removedIn = history.removedIn;
   if (removedIn !== undefined && removedIn <= n) {

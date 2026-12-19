@@ -1055,7 +1055,7 @@ function DiagramsPane({
   );
 }
 
-/** The end of the round: inbox zero, what goes with the next send, and the whole-review box. */
+/** The end of the round: what's still open, or that it's reviewed, and the way to the next. */
 function DonePane({
   content,
   asks,
