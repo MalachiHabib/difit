@@ -31,14 +31,14 @@ export default function WhatsNew() {
         aria-label="What's new"
         className="w-full max-w-xl space-y-3 rounded-t-2xl border-t-[6px] border-[#8957e5] bg-github-bg-primary p-5 text-github-text-primary sm:rounded-2xl"
       >
-        <p className="text-xs font-bold uppercase text-[#8957e5]">New in this build</p>
+        <p className="text-sm font-bold uppercase text-[#8957e5]">New in this build</p>
         <h1 className="text-2xl font-bold">{NEWS.title}</h1>
         <div className="rounded-xl bg-github-bg-secondary px-4 py-3">
-          <p className="text-xs font-semibold text-github-text-muted">Before</p>
+          <p className="text-sm font-semibold text-github-text-muted">Before</p>
           {NEWS.before}
         </div>
         <div className="rounded-xl border border-[#8957e5] bg-[#8957e5]/10 px-4 py-3">
-          <p className="text-xs font-semibold text-[#8957e5]">Now</p>
+          <p className="text-sm font-semibold text-[#8957e5]">Now</p>
           {NEWS.now}
         </div>
         <button

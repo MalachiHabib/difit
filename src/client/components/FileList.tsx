@@ -22,7 +22,6 @@ import { Checkbox } from './Checkbox';
 interface FileListProps {
   files: DiffFile[];
   onScrollToFile: (path: string) => void;
-  onFileSelected?: () => void;
   comments: CommentThread[];
   reviewedFiles: Set<string>;
   onToggleReviewed: (path: string) => void;
@@ -156,7 +155,6 @@ function buildFileTree(files: DiffFile[]): TreeNode {
 export const FileList = memo(function FileList({
   files,
   onScrollToFile,
-  onFileSelected,
   comments,
   reviewedFiles,
   onToggleReviewed,
@@ -414,7 +412,6 @@ export const FileList = memo(function FileList({
           style={{ paddingLeft: getTreeRowPaddingLeft(depth) }}
           onClick={() => {
             onScrollToFile(file.path);
-            onFileSelected?.();
           }}
         >
           <Checkbox

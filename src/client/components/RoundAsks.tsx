@@ -281,10 +281,10 @@ export function RoundAsks(props: Props) {
     peekAsk && askPlace(peekAsk.part.thread.file, histories[peekAsk.part.thread.id], n);
 
   return (
-    <div className="flex min-h-0 flex-1 max-md:flex-col">
+    <div className="flex min-h-0 flex-1">
       <aside
         aria-label={`Round ${n} asks`}
-        className="flex w-[248px] shrink-0 flex-col border-r border-github-border bg-github-bg-secondary max-md:max-h-[28vh] max-md:w-full max-md:border-b max-md:border-r-0"
+        className="flex w-[248px] shrink-0 flex-col border-r border-github-border bg-github-bg-secondary"
       >
         <div className="min-h-0 flex-1 overflow-y-auto">
           <div className="px-3 pb-1 pt-3">
@@ -548,7 +548,7 @@ function Kbd({ children }: { children: ReactNode }) {
 
 function KeyHints() {
   return (
-    <div className="flex flex-wrap gap-x-2.5 gap-y-1 border-t max-md:hidden border-github-border px-4 py-2 text-[10.5px] text-github-text-muted">
+    <div className="flex flex-wrap gap-x-2.5 gap-y-1 border-t border-github-border px-4 py-2 text-[10.5px] text-github-text-muted">
       <span>
         <Kbd>j</Kbd> <Kbd>k</Kbd> move
       </span>
@@ -680,7 +680,7 @@ function AskPane({
   ].filter((id, i, all) => all.indexOf(id) === i);
 
   return (
-    <article className="mx-auto max-w-[1180px] space-y-6 px-8 pb-28 pt-6 max-md:px-4">
+    <article className="mx-auto max-w-[1180px] space-y-6 px-8 pb-28 pt-6">
       <header className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <span
           className={`rounded-full px-2 py-0.5 font-mono text-[11px] ${

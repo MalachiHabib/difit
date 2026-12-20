@@ -1,12 +1,4 @@
-import {
-  Settings,
-  Smartphone,
-  PanelLeft,
-  Keyboard,
-  Shapes,
-  FileText,
-  FileCode,
-} from 'lucide-react';
+import { Settings, Keyboard, Shapes, FileText, FileCode } from 'lucide-react';
 import {
   useState,
   useEffect,
@@ -87,6 +79,7 @@ const CodeLens = lazy(() => import('./widgets/CodeLens'));
 const EMPTY_COMMENT_THREADS: CommentThread[] = [];
 const EMPTY_MERGED_CHUNKS: MergedChunk[] = [];
 const DIFF_VIEW_MODE_STORAGE_KEY = 'difit.diffViewMode';
+const NO_DIAGRAMS: ReadonlySet<string> = new Set();
 const SIDEBAR_WIDTH_STORAGE_KEY = 'difit.sidebarWidth';
 const SIDEBAR_MIN_WIDTH = 200;
 const SIDEBAR_MAX_WIDTH = 600;
@@ -150,7 +143,6 @@ function App() {
   const [submissions, setSubmissions] = useState<ReviewSubmissions | null>(null);
   const [sidebarWidth, setSidebarWidth] = useState(getInitialSidebarWidth);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
-  const [isFileTreeOpen, setIsFileTreeOpen] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
   const [planFocus, setPlanFocus] = useState<PlanFocus | null>(null);
   // The whole change opens on its code, where comments go. Diagrams are a tab away.
@@ -189,8 +181,6 @@ function App() {
 
   const { settings, updateSettings } = useAppearanceSettings();
   const { isMobile } = useViewport();
-  // A phone gets its own, simpler screens, unless you ask for everything.
-  const [wantsFullView, setWantsFullView] = useState(false);
 
   // New diff-aware comment system
   const {
@@ -490,10 +480,6 @@ function App() {
     },
     [diffData],
   );
-
-  const handleMobileFileSelected = useCallback(() => {
-    setIsFileTreeOpen(false);
-  }, []);
 
   const handleDiffModeChange = useCallback((mode: DiffViewMode) => {
     setDiffMode(mode);
@@ -858,12 +844,6 @@ function App() {
       activeDiffAbortControllerRef.current?.abort();
     };
   }, []);
-
-  useEffect(() => {
-    if (isMobile && diffMode !== 'unified') {
-      setDiffMode('unified');
-    }
-  }, [diffMode, isMobile]);
 
   // Hydrate UI settings from the server-persisted config so they survive
   // across ports (localStorage is origin-scoped and resets on a new port).
@@ -1354,11 +1334,11 @@ function App() {
 
   return (
     <WordHighlightProvider>
-      <DiagramViewsContext.Provider value={diagramViewIds}>
+      <DiagramViewsContext.Provider value={isMobile ? NO_DIAGRAMS : diagramViewIds}>
         <LookContext.Provider value={openLook}>
           <ThreadFooterContext.Provider value={roundFooter}>
             {viewRound === null && latestChanges && <ChangedLines files={latestChanges.files} />}
-            {isMobile && !wantsFullView ? (
+            {isMobile ? (
               <MobileReview
                 title={diffData.title ?? diffData.branch ?? diffData.repoName ?? 'Review'}
                 files={diffData.files}
@@ -1386,7 +1366,6 @@ function App() {
                 onOpenLook={setLookAt}
                 look={lookProps}
                 commitVersion={`${diffDataVersion}:${commitChanges}`}
-                onFullView={() => setWantsFullView(true)}
               />
             ) : (
               <div className="h-screen flex flex-col" onClickCapture={handleGlobalClick}>
@@ -1413,28 +1392,6 @@ function App() {
                         View plan
                       </button>
                     )}
-                    {isMobile && (
-                      <button
-                        type="button"
-                        onClick={() => setWantsFullView(false)}
-                        className="rounded p-1.5 text-github-text-secondary hover:text-github-text-primary"
-                        aria-label="Simple view"
-                      >
-                        <Smartphone size={18} />
-                      </button>
-                    )}
-                    {isMobile && !inRound && (
-                      <button
-                        type="button"
-                        onClick={() => setIsFileTreeOpen(!isFileTreeOpen)}
-                        className="rounded p-1.5 text-github-text-secondary hover:text-github-text-primary"
-                        aria-expanded={isFileTreeOpen}
-                        aria-controls="file-tree-panel"
-                        aria-label="Files"
-                      >
-                        <PanelLeft size={18} />
-                      </button>
-                    )}
                     <button
                       type="button"
                       onClick={() => setIsSettingsOpen(true)}
@@ -1458,46 +1415,28 @@ function App() {
                       />
                     );
                   })()}
-                {isMobile && isFileTreeOpen && (
-                  <button
-                    type="button"
-                    aria-label="Close file tree"
-                    className="fixed inset-0 bg-black/40 z-30"
-                    onClick={() => setIsFileTreeOpen(false)}
-                  />
-                )}
 
                 <div className="flex flex-1 overflow-hidden relative">
                   <div
                     className={`relative overflow-hidden ${!isDragging ? '!transition-all !duration-300 !ease-in-out' : ''}`}
                     style={{
-                      width: isMobile || inRound ? '0px' : `${sidebarWidth}px`,
+                      width: inRound ? '0px' : `${sidebarWidth}px`,
                     }}
                   >
                     <aside
                       id="file-tree-panel"
-                      className={`bg-github-bg-secondary overflow-y-auto flex flex-col ${
-                        isMobile
-                          ? 'fixed inset-y-0 right-0 z-40 w-[min(85vw,360px)] border-l border-github-border transition-transform duration-300 ease-out'
-                          : 'relative border-r border-github-border'
-                      }`}
+                      className="relative flex flex-col overflow-y-auto border-r border-github-border bg-github-bg-secondary"
                       style={{
-                        width: isMobile ? 'min(85vw, 360px)' : `${sidebarWidth}px`,
-                        minWidth: isMobile ? '0px' : '200px',
-                        maxWidth: isMobile ? 'none' : '600px',
+                        width: `${sidebarWidth}px`,
+                        minWidth: '200px',
+                        maxWidth: '600px',
                         height: '100%',
-                        transform: isMobile
-                          ? isFileTreeOpen
-                            ? 'translateX(0)'
-                            : 'translateX(100%)'
-                          : undefined,
                       }}
                     >
                       <div className="flex-1 overflow-y-auto">
                         <FileList
                           files={diffData.files}
                           onScrollToFile={openFile}
-                          onFileSelected={isMobile ? handleMobileFileSelected : undefined}
                           comments={normalizedThreads}
                           reviewedFiles={viewedFiles}
                           onToggleReviewed={toggleFileReviewed}
@@ -1505,22 +1444,20 @@ function App() {
                           selectedFileIndex={cursor?.fileIndex ?? null}
                         />
                       </div>
-                      {!isMobile && (
-                        <div className="p-4 border-t border-github-border flex justify-between items-center">
-                          <button
-                            onClick={() => setIsHelpOpen(true)}
-                            className="flex items-center gap-1.5 text-github-text-secondary hover:text-github-text-primary transition-colors"
-                            title="Keyboard shortcuts (Shift+?)"
-                          >
-                            <Keyboard size={16} />
-                            <span className="text-sm">Shortcuts</span>
-                          </button>
-                        </div>
-                      )}
+                      <div className="p-4 border-t border-github-border flex justify-between items-center">
+                        <button
+                          onClick={() => setIsHelpOpen(true)}
+                          className="flex items-center gap-1.5 text-github-text-secondary hover:text-github-text-primary transition-colors"
+                          title="Keyboard shortcuts (Shift+?)"
+                        >
+                          <Keyboard size={16} />
+                          <span className="text-sm">Shortcuts</span>
+                        </button>
+                      </div>
                     </aside>
                   </div>
 
-                  {!isMobile && viewRound === null && (
+                  {viewRound === null && (
                     <div
                       className={`bg-github-border hover:bg-github-text-muted cursor-col-resize ${!isDragging ? '!transition-all !duration-300 !ease-in-out' : ''}`}
                       style={{ width: '4px' }}
@@ -1687,7 +1624,7 @@ function App() {
                   {lookAt && lookProps && (
                     <LookPane key={`${lookAt.file}:${lookAt.start}`} {...lookProps} />
                   )}
-                  {!isMobile && lensWidget && (viewRound !== null || activeView !== 'overview') && (
+                  {lensWidget && (viewRound !== null || activeView !== 'overview') && (
                     <Suspense fallback={null}>
                       <CodeLens
                         source={lensWidget.source}

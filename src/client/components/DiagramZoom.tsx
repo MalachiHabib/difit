@@ -33,7 +33,7 @@ export function ZoomButtons({
           aria-label={label}
           title={label}
           onClick={onClick}
-          className="p-1.5 text-github-text-secondary hover:bg-github-bg-tertiary hover:text-github-text-primary"
+          className="grid place-items-center p-1.5 text-github-text-secondary hover:bg-github-bg-tertiary hover:text-github-text-primary"
         >
           {icon}
         </button>
@@ -154,11 +154,14 @@ export function ZoomPane({ className, children }: { className: string; children:
           {children}
         </div>
       </div>
-      <ZoomButtons
-        onIn={() => zoomBy(STEP)}
-        onOut={() => zoomBy(1 / STEP)}
-        onFit={() => setView(FITTED)}
-      />
+      {/* Thumb-sized, they'd hide a small diagram: on a phone they go under it. */}
+      <div className="max-md:[&>div]:static max-md:[&>div]:w-fit">
+        <ZoomButtons
+          onIn={() => zoomBy(STEP)}
+          onOut={() => zoomBy(1 / STEP)}
+          onFit={() => setView(FITTED)}
+        />
+      </div>
     </div>
   );
 }

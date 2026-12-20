@@ -30,6 +30,10 @@ type Step = { key: string; title: string; subtitle: string; isDone: boolean } & 
   | { kind: 'file'; path: string; chunks: DiffChunk[] }
 );
 
+/** The page, sizing the parts shared with the desktop for a thumb. */
+const PHONE =
+  'flex h-dvh flex-col bg-github-bg-primary [&_button]:min-h-12 [&_button]:min-w-12 [&_figcaption]:text-sm [&_pre]:whitespace-pre-wrap [&_pre]:break-words [&_pre]:text-[13px] [&_textarea]:text-base';
+
 /** After the last step: send what you wrote, or commit. */
 const END = 'end';
 
@@ -165,7 +169,7 @@ export function MobileReview(props: MobileReviewProps) {
 
   if (look) {
     return (
-      <div className="flex h-dvh flex-col bg-github-bg-primary">
+      <div className={PHONE}>
         <MobileLook key={`${look.spot.file}:${look.spot.start}`} {...look} />
       </div>
     );
@@ -209,7 +213,7 @@ export function MobileReview(props: MobileReviewProps) {
   );
 
   return (
-    <div className="flex h-dvh flex-col bg-github-bg-primary">
+    <div className={PHONE}>
       <Screen
         key={here}
         title={
@@ -343,13 +347,6 @@ export function MobileReview(props: MobileReviewProps) {
               </span>
             </Block>
           ))}
-          <button
-            type="button"
-            onClick={props.onFullView}
-            className="min-h-12 w-full text-sm text-github-text-muted"
-          >
-            Full view
-          </button>
         </Sheet>
       )}
     </div>

@@ -1,6 +1,6 @@
 import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
 import { HotkeysProvider } from 'react-hotkeys-hook';
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
 import '@testing-library/jest-dom';
 
 import { mockFetch } from '../../vitest.setup';
@@ -11,7 +11,6 @@ import { DiffMode } from '../types/watch';
 import App from './App';
 import { useDiffComments } from './hooks/useDiffComments';
 import { useViewedFiles } from './hooks/useViewedFiles';
-import { useViewport } from './hooks/useViewport';
 
 // Mock the useViewport hook
 vi.mock('./hooks/useViewport', () => ({
@@ -675,45 +674,6 @@ describe('App Component - Merge-base selection', () => {
       [],
       undefined,
     );
-  });
-});
-
-describe('App Component - Mobile sidebar auto-close', () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    mockComments = [];
-    mockConfirm.mockReturnValue(false);
-    vi.mocked(useViewport).mockReturnValue({ isMobile: true, isDesktop: false });
-  });
-
-  afterEach(() => {
-    vi.mocked(useViewport).mockReturnValue({ isMobile: false, isDesktop: true });
-  });
-
-  it('closes the sidebar when a file is selected on mobile', async () => {
-    mockFetch(mockDiffResponse);
-    renderApp();
-
-    // Phones open the simple view; this is about the full one.
-    fireEvent.click(await screen.findByRole('button', { name: 'All steps' }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Full view' }));
-
-    const toggleButton = await screen.findByRole('button', { name: 'Files' });
-    expect(toggleButton).toHaveAttribute('aria-expanded', 'false');
-
-    fireEvent.click(toggleButton);
-    await waitFor(() => {
-      expect(toggleButton).toHaveAttribute('aria-expanded', 'true');
-    });
-
-    // Wait for file list to render, then click the file row
-    const fileRow = await screen.findByTitle('test.ts');
-    fireEvent.click(fileRow.closest('[data-file-row]')!);
-
-    // Sidebar should now be closed on mobile
-    await waitFor(() => {
-      expect(toggleButton).toHaveAttribute('aria-expanded', 'false');
-    });
   });
 });
 

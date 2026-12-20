@@ -42,6 +42,13 @@ body {
   font-size: var(--app-font-size);
 }
 
+/* Sizes are in rem: at 16px a phone's buttons fit a thumb and iOS doesn't zoom into text boxes. */
+@media (max-width: 767px) {
+  html {
+    font-size: 16px;
+  }
+}
+
 /* Enable smooth transition from fixed width to auto (Chrome/Edge 129+ only) */
 :root {
   interpolate-size: allow-keywords;

@@ -55,7 +55,6 @@ const props = (overrides: Partial<MobileReviewProps> = {}): MobileReviewProps =>
   onOpenLook: vi.fn(),
   look: null,
   commitVersion: '1',
-  onFullView: vi.fn(),
   ...overrides,
 });
 

@@ -5,6 +5,9 @@ import type { DiffChunk } from '../../types/diff';
 import type { LookSpot } from '../../types/look';
 import { LookContext } from '../contexts/LookContext';
 
+import { useViewport } from '../hooks/useViewport';
+import { CodeLines } from '../mobile/ui';
+
 import { AskCode } from './AskCode';
 import type { AppearanceSettings } from './SettingsModal';
 
@@ -46,11 +49,13 @@ export function CodeSnippet({
       cancelled = true;
     };
   }, [file, start, end]);
+  const { isMobile } = useViewport();
+  const chunk = lines && lines.length > 0 && codeChunk(lines, start);
   const place = `${file}:${start}${end > start ? `-${end}` : ''}`;
   return (
     <figure className="my-2">
       <figcaption className="mb-1 font-mono text-[11px] text-github-text-muted">
-        {openLook && lines && lines.length > 0 ? (
+        {openLook && chunk ? (
           <button
             type="button"
             title="Look closer at this code"
@@ -64,9 +69,12 @@ export function CodeSnippet({
           place
         )}
       </figcaption>
-      {lines && lines.length > 0 && (
-        <AskCode chunks={[codeChunk(lines, start)]} file={file} syntaxTheme={syntaxTheme} />
-      )}
+      {chunk &&
+        (isMobile ? (
+          <CodeLines lines={chunk.lines} file={file} syntaxTheme={syntaxTheme} />
+        ) : (
+          <AskCode chunks={[chunk]} file={file} syntaxTheme={syntaxTheme} />
+        ))}
     </figure>
   );
 }

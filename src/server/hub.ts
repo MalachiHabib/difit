@@ -90,6 +90,7 @@ const HUB_PAGE = `<!doctype html>
 <html lang="en" data-theme="auto">
 <head>
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Reviews</title>
 <style>
   :root, [data-theme="light"] {
@@ -172,6 +173,14 @@ const HUB_PAGE = `<!doctype html>
   .empty { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; color: var(--muted); }
   .empty strong { color: var(--text); font-size: 15px; }
   .empty code { background: var(--panel); border: 1px solid var(--border); padding: 2px 6px; border-radius: 4px; font-size: 12px; }
+
+  /* A phone has room for the list alone: a tap opens the review, and Back returns here. */
+  @media (max-width: 767px) {
+    aside { width: 100%; border: 0; zoom: 1.25; }
+    .meta a { display: none; }
+    main:not(:has(#empty[style*=flex])) { display: none; }
+    body:has(#empty[style*=flex]) aside { display: none; }
+  }
 </style>
 </head>
 <body>
@@ -185,6 +194,7 @@ const HUB_PAGE = `<!doctype html>
   const frames = document.getElementById('frames');
   const empty = document.getElementById('empty');
   const count = document.getElementById('count');
+  const isPhone = matchMedia('(max-width: 767px)').matches;
   const frameByUrl = new Map();
   let selected = decodeURIComponent(location.hash.slice(1)) || null;
 
@@ -196,7 +206,8 @@ const HUB_PAGE = `<!doctype html>
     toggle.title = collapsed ? 'Expand the list' : 'Collapse the list';
     localStorage.setItem('difit-hub-collapsed', collapsed ? '1' : '');
   }
-  setCollapsed(localStorage.getItem('difit-hub-collapsed') === '1');
+  if (isPhone) toggle.remove();
+  else setCollapsed(localStorage.getItem('difit-hub-collapsed') === '1');
   toggle.addEventListener('click', () => setCollapsed(!document.body.classList.contains('collapsed')));
 
   // The same colour as the review's own banner.
@@ -306,7 +317,11 @@ const HUB_PAGE = `<!doctype html>
     button.title = [(session.repoName ? session.repoName + ' / ' : '') + branchName, session.title, status.text]
       .filter(Boolean)
       .join(' · ');
-    button.addEventListener('click', () => select(session.url));
+    button.addEventListener('click', () => {
+      // From another device, "localhost" in a review's link would be that device.
+      if (isPhone) location.href = 'http://' + location.hostname + ':' + session.port;
+      else select(session.url);
+    });
     return button;
   }
 
@@ -320,6 +335,7 @@ const HUB_PAGE = `<!doctype html>
     list.replaceChildren(...sessions.map(card));
     count.textContent = sessions.length ? String(sessions.length) : '';
     empty.style.display = sessions.length ? 'none' : 'flex';
+    if (isPhone) return;
     const urls = new Set(sessions.map((session) => session.url));
     for (const session of sessions) ensureFrame(session.url, session.pid);
     for (const [url, frame] of frameByUrl) {

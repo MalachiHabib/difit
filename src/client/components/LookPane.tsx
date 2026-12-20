@@ -127,14 +127,11 @@ export function LookPane(props: LookPaneProps) {
             className="flex items-center gap-1.5 rounded-md border border-github-border bg-github-bg-primary px-2.5 py-1.5 text-xs text-github-text-secondary hover:text-github-text-primary"
           >
             <X size={13} /> Close
-            <kbd className="font-mono text-[10px] text-github-text-muted max-md:hidden">Esc</kbd>
+            <kbd className="font-mono text-[10px] text-github-text-muted">Esc</kbd>
           </button>
         </header>
-        <div className="flex min-h-0 flex-1 max-md:flex-col">
-          <div
-            ref={code}
-            className={`min-h-0 min-w-0 flex-[3] overflow-y-auto px-4 py-4 ${look ? 'max-md:flex-[1_1_28%]' : 'max-md:flex-1'}`}
-          >
+        <div className="flex min-h-0 flex-1">
+          <div ref={code} className={`min-h-0 min-w-0 flex-[3] overflow-y-auto px-4 py-4 `}>
             {loaded && !view && (
               <p className="text-sm text-github-text-muted">difit couldn't read this code.</p>
             )}
@@ -219,7 +216,7 @@ function Surroundings({
           <Arrow />
         </>
       )}
-      <div className="max-h-[60vh] overflow-y-auto rounded-lg ring-1 ring-[#a371f7]/50 max-md:max-h-none">
+      <div className="max-h-[60vh] overflow-y-auto rounded-lg ring-1 ring-[#a371f7]/50">
         <AskCode
           chunks={[codeChunk(view.code.split('\n'), view.start)]}
           file={view.file}
@@ -291,7 +288,7 @@ function Conversation({
 
   return (
     <div
-      className={`flex min-h-0 min-w-0 flex-[2] flex-col border-l border-github-border bg-github-bg-secondary max-md:border-l-0 max-md:border-t ${look ? 'max-md:flex-[1_1_72%]' : 'max-md:flex-none'}`}
+      className={`flex min-h-0 min-w-0 flex-[2] flex-col border-l border-github-border bg-github-bg-secondary `}
     >
       {messages.length > 0 && (
         <ol className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-4">
@@ -338,7 +335,7 @@ function Conversation({
           placeholder={
             messages.length > 0 ? 'Ask more, or say what to change' : 'Ask about this code'
           }
-          className="w-full resize-y rounded border border-github-border bg-github-bg-primary px-3 py-2 text-sm leading-6 text-github-text-primary focus:border-[#a371f7] focus:outline-none max-md:text-base"
+          className="w-full resize-y rounded border border-github-border bg-github-bg-primary px-3 py-2 text-sm leading-6 text-github-text-primary focus:border-[#a371f7] focus:outline-none"
         />
         {hasFailed && (
           <p role="alert" className="text-xs text-github-danger">
