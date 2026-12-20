@@ -53,12 +53,18 @@ export function Screen({
   title,
   subtitle,
   onBack,
+  action,
+  progress,
   footer,
   children,
 }: {
   title: ReactNode;
   subtitle?: ReactNode;
   onBack?: () => void;
+  /** Goes at the end of the title row. */
+  action?: ReactNode;
+  /** How far along you are, 0 to 1. */
+  progress?: number;
   footer?: ReactNode;
   children: ReactNode;
 }) {
@@ -75,11 +81,20 @@ export function Screen({
             <ArrowLeft size={24} />
           </button>
         )}
-        <div className="min-w-0">
+        <div className="min-w-0 flex-1">
           <h1 className="truncate text-xl font-bold text-github-text-primary">{title}</h1>
           {subtitle && <p className="truncate text-sm text-github-text-muted">{subtitle}</p>}
         </div>
+        {action}
       </header>
+      {progress !== undefined && (
+        <div className="mx-4 mb-3 h-1.5 shrink-0 overflow-hidden rounded-full bg-github-bg-tertiary">
+          <div
+            className="h-full rounded-full bg-github-accent transition-[width]"
+            style={{ width: `${progress * 100}%` }}
+          />
+        </div>
+      )}
       <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 pb-6">{children}</div>
       {footer && (
         <footer className="shrink-0 space-y-2 border-t border-github-border px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3">

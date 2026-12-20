@@ -695,6 +695,7 @@ describe('App Component - Mobile sidebar auto-close', () => {
     renderApp();
 
     // Phones open the simple view; this is about the full one.
+    fireEvent.click(await screen.findByRole('button', { name: 'All steps' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Full view' }));
 
     const toggleButton = await screen.findByRole('button', { name: 'Files' });

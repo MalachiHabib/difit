@@ -82,7 +82,6 @@ describe('MobileLook', () => {
 
   it('opens on the code when nothing was said, and walks to what uses it', async () => {
     const props = await show();
-    expect(screen.queryByRole('tab')).not.toBeInTheDocument();
     fireEvent.click(screen.getByText('getOrder'));
     await screen.findByRole('heading', { name: 'getOrder' });
     fireEvent.click(screen.getByRole('button', { name: 'Back' }));
@@ -91,9 +90,8 @@ describe('MobileLook', () => {
     expect(props.onClose).toHaveBeenCalled();
   });
 
-  it('opens on the talk, builds on an answer and drops', async () => {
+  it('shows the talk, builds on an answer and drops', async () => {
     const props = await show({ look: answered });
-    expect(screen.getByRole('tab', { name: 'Talk' })).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByText('It saves a query.')).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText('Ask about this code'), {
       target: { value: 'use it' },
@@ -104,7 +102,7 @@ describe('MobileLook', () => {
     expect(props.onDrop).toHaveBeenCalled();
   });
 
-  it('goes to the talk once the first question is in', async () => {
+  it('shows the question over the code once it is in', async () => {
     const props = await show();
     const ask = screen.getByRole('button', { name: 'Ask' });
     expect(ask).toBeDisabled();
@@ -112,10 +110,7 @@ describe('MobileLook', () => {
     fireEvent.click(ask);
     expect(props.onAsk).toHaveBeenCalledWith('why?', undefined);
     props.rerender({ look: { ...answered, messages: answered.messages.slice(0, 1) } });
-    expect(await screen.findByRole('tab', { name: 'Talk' })).toHaveAttribute(
-      'aria-selected',
-      'true',
-    );
+    expect(await screen.findByText(answered.messages[0]?.body ?? '')).toBeInTheDocument();
     expect(screen.getByRole('status')).toHaveTextContent('Asked');
   });
 

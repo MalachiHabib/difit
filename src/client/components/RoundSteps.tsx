@@ -38,18 +38,17 @@ function useSeenRounds(reviewKey: string) {
 
 /**
  * Keeps the step the review shows: the whole change (null) or one round. It opens on the newest
- * round, except on a phone, where home says what's next. A send doesn't move it: you stay where you are until the round you sent arrives.
+ * round. A send doesn't move it: you stay where you are until the round you sent arrives.
  */
-export function useRoundStep(rounds: Round[], opensOnRound = true) {
+export function useRoundStep(rounds: Round[]) {
   const [step, setStep] = useState<number | null>(null);
   const opened = useRef(false);
   useEffect(() => {
     if (opened.current || rounds.length === 0) return;
     opened.current = true;
-    if (!opensOnRound) return;
     const ready = [...rounds].reverse().find((round) => isReady(round, rounds));
     setStep(ready?.n ?? null);
-  }, [rounds, opensOnRound]);
+  }, [rounds]);
   return [step, setStep] as const;
 }
 

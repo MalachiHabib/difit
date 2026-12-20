@@ -277,7 +277,7 @@ function App() {
     threads.length,
   );
   // Which round the diff shows on its own, or null for the whole change.
-  const [viewRound, setViewRound] = useRoundStep(rounds, !isMobile);
+  const [viewRound, setViewRound] = useRoundStep(rounds);
   const arrival = useArrival(rounds, viewRound);
   const alsoChanged = useAlsoChanged(getCommentApiUrl, viewRound, diffDataVersion);
   // A round takes over the page: no file tree, no comments panel, no diff-only controls.

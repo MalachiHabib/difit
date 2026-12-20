@@ -1,260 +1,381 @@
-import { Check, ChevronRight, MessageSquare, ScanSearch, Send, X } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { ListChecks, Send, X } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 
+import type { DiffChunk, DiffLine } from '../../types/diff';
 import { GENERAL_THREAD_PATH } from '../../utils/commentFormatting';
 import { isWaiting } from '../../utils/looks';
+import { commitHeading, CommitSteps } from '../components/CommitSteps';
+import { LookContext } from '../contexts/LookContext';
 import { useAskMarks } from '../hooks/useAskMarks';
-import { splitRounds } from '../hooks/useRounds';
-import { asksOf, followUpOn } from '../utils/askReview';
+import { useCommit } from '../hooks/useCommit';
+import { diagramsAfter, splitRounds, type RoundContent } from '../hooks/useRounds';
+import { asksOf, focusChunks, followUpOn, type Ask } from '../utils/askReview';
 
-import { MobileFile } from './MobileFile';
+import { AskStep } from './AskStep';
+import { CommentSheet, placeOf } from './CommentSheet';
+import { FileStep } from './FileStep';
 import { MobileLook } from './MobileLook';
-import { MobileRound } from './MobileRound';
 import type { MobileReviewProps } from './types';
-import { BigButton, BigText, Block, Screen, Sheet } from './ui';
+import { BigButton, Block, Screen, Sheet } from './ui';
 
 const nameOf = (path: string) => path.split('/').at(-1) ?? path;
 const folderOf = (path: string) => path.split('/').slice(0, -1).join('/');
 const count = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
+const firstLine = (body: string) => body.replace(/[`*_>#]/g, '').split('\n')[0] ?? '';
+
+/** One thing to look at. */
+type Step = { key: string; title: string; subtitle: string; isDone: boolean } & (
+  | { kind: 'ask'; ask: Ask; content: RoundContent }
+  | { kind: 'also'; path: string; chunks: DiffChunk[]; round: number }
+  | { kind: 'file'; path: string; chunks: DiffChunk[] }
+);
+
+/** After the last step: send what you wrote, or commit. */
+const END = 'end';
 
 /**
- * The review on a phone: one thing on screen at a time, in big blocks. Home says what's next, a
- * file or a round fills the screen, and what you wrote goes out from one button.
+ * The review on a phone, as one line of steps: what came back on your comments, what else that
+ * round changed, then the files you haven't seen. Next always moves on, and the line ends in
+ * Send or Commit.
  */
 export function MobileReview(props: MobileReviewProps) {
-  const { files, viewedFiles, threads, rounds, histories, round, onRound, look } = props;
-  const [file, setFile] = useState<string | null>(null);
-  const [sheet, setSheet] = useState<'send' | 'whole' | null>(null);
-  const split = useMemo(() => splitRounds(threads, rounds), [threads, rounds]);
-  const marks = useAskMarks(props.reviewKey);
-  const { markOf, isLinked } = marks;
+  const { threads, rounds, histories, viewedFiles, syntaxTheme, look, round, onRound } = props;
+  const { markOf, setMark, isLinked } = useAskMarks(props.reviewKey);
+  const split = splitRounds(threads, rounds);
+  const latest = rounds.at(-1);
+  const isOut = latest !== undefined && !latest.doneAt;
+  const ready = latest?.doneAt ? latest.n : null;
 
-  // The phone's own back gesture goes back a screen, not out of the review. One history entry
-  // stands for "not home", and is put back while there's still a screen to go back from.
-  const isAway = look !== null || round !== null || file !== null;
-  const backRef = useRef<() => boolean>(() => false);
-  backRef.current = () => {
-    if (look) look.onClose();
-    else if (round !== null) onRound(null);
-    else setFile(null);
-    return (look !== null && round !== null) || ((look ?? round) !== null && file !== null);
-  };
+  // App loads what a round also changed for the round it has open.
   useEffect(() => {
-    if (!isAway) return;
-    const hold = () => window.history.pushState({ difitScreen: true }, '');
-    const onPop = () => {
-      if (backRef.current()) hold();
-    };
-    hold();
-    window.addEventListener('popstate', onPop);
-    return () => {
-      window.removeEventListener('popstate', onPop);
-      const state = window.history.state as { difitScreen?: boolean } | null;
-      if (state?.difitScreen) window.history.back();
-    };
-  }, [isAway]);
+    if (ready !== null && round !== ready) onRound(ready);
+  }, [ready, round, onRound]);
 
-  const left = files.filter((f) => !viewedFiles.has(f.path));
-  const latest = split.contents.find((content) => content.round.n === rounds.at(-1)?.n);
-  const open = latest
-    ? asksOf(latest, histories).filter(({ part }) => {
-        const id = part.thread.id;
-        const n = latest.round.n;
-        return (
-          markOf(n, id) === undefined &&
-          followUpOn(id, n, split, (commentId) => isLinked(commentId, n, id)) === undefined
-        );
-      }).length
-    : 0;
+  const followUpOf = (id: string, n: number) =>
+    followUpOn(id, n, split, (commentId) => isLinked(commentId, n, id));
+  const fileKey = (path: string) => `file:${path}`;
+  const wholeKey = (path: string) => `whole:${path}`;
+
+  const asks = split.contents
+    .filter((content) => content.round.doneAt)
+    .flatMap((content) => {
+      const { n } = content.round;
+      return asksOf(content, histories).map((ask): Step => {
+        const { id, file } = ask.part.thread;
+        return {
+          kind: 'ask',
+          key: `${n}:${id}`,
+          title: 'You asked',
+          subtitle: file === GENERAL_THREAD_PATH ? 'About all of it' : nameOf(file),
+          isDone: markOf(n, id) !== undefined || followUpOf(id, n) !== undefined,
+          ask,
+          content,
+        };
+      });
+    })
+    // Earlier rounds only come back for what you never answered.
+    .filter((step) => step.kind === 'ask' && (step.content.round.n === ready || !step.isDone));
+  // A file you read whole since the round needs no second step for what the round changed in it.
+  const also = (round === ready && ready !== null ? (props.alsoChanged ?? []) : [])
+    .filter(({ path }) => viewedFiles.has(path) && markOf(ready ?? 0, wholeKey(path)) === undefined)
+    .map(
+      ({ path, chunks, patch }): Step => ({
+        kind: 'also',
+        key: `also:${ready}:${path}`,
+        title: nameOf(path),
+        subtitle: 'Also changed',
+        isDone: markOf(ready ?? 0, fileKey(path)) !== undefined,
+        path,
+        chunks: patch ? focusChunks(chunks, patch) : chunks,
+        round: ready ?? 0,
+      }),
+    );
+  const files = props.files.map(
+    ({ path, chunks }): Step => ({
+      kind: 'file',
+      key: fileKey(path),
+      title: nameOf(path),
+      subtitle: folderOf(path),
+      isDone: viewedFiles.has(path),
+      path,
+      chunks,
+    }),
+  );
+  const steps = [...asks, ...also, ...files];
+  const done = steps.filter((step) => step.isDone).length;
 
   const drafts = split.drafts.flatMap(({ thread, sent }) =>
     sent.map((message) => ({ thread, message })),
   );
-  const sendButton = drafts.length > 0 && (
-    <BigButton tone="main" onClick={() => setSheet('send')}>
-      <Send size={20} /> Send {count(drafts.length, 'comment')}
-    </BigButton>
+  // Where you are, and how you got there. Null is the first thing not looked at yet.
+  const [at, setAt] = useState<string | null>(null);
+  const [trail, setTrail] = useState<string[]>([]);
+  const isAtEnd = at === END && (drafts.length > 0 || done === steps.length);
+  const step = isAtEnd
+    ? undefined
+    : (steps.find((item) => item.key === at) ?? steps.find((item) => !item.isDone));
+  const here = step?.key ?? END;
+  const [isListOpen, setIsListOpen] = useState(false);
+  const [comment, setComment] = useState<{ line?: DiffLine } | null>(null);
+
+  const go = (key: string) => {
+    setTrail((walked) => [...walked, here]);
+    setAt(key);
+    setIsListOpen(false);
+  };
+  const next = () => {
+    if (!step) return;
+    const index = steps.indexOf(step);
+    const after = [...steps.slice(index + 1), ...steps.slice(0, index)].find(
+      (item) => !item.isDone,
+    );
+    if (!step.isDone) {
+      if (step.kind === 'ask') setMark(step.content.round.n, step.ask.part.thread.id, 'ok');
+      else if (step.kind === 'also') setMark(step.round, fileKey(step.path), 'ok');
+      else {
+        props.onToggleViewed(step.path);
+        if (ready !== null) setMark(ready, wholeKey(step.path), 'ok');
+      }
+    }
+    go(after?.key ?? END);
+  };
+  // A round coming back starts the line again from what's new.
+  const wasReady = useRef(ready);
+  useEffect(() => {
+    if (wasReady.current === ready) return;
+    wasReady.current = ready;
+    if (ready === null) return;
+    setAt(null);
+    setTrail([]);
+  }, [ready]);
+
+  const canGoBack = look !== null || trail.length > 0;
+  const back = () => {
+    if (look) return look.onClose();
+    setAt(trail.at(-1) ?? null);
+    setTrail(trail.slice(0, -1));
+  };
+  useBackGesture(canGoBack, back, (look ? 1 : 0) + trail.length > 1);
+
+  const canCommit =
+    ready !== null &&
+    drafts.length === 0 &&
+    steps.every((item) => item.isDone || item.kind === 'file');
+  const commit = useCommit(canCommit && here === END, props.commitVersion);
+
+  if (look) {
+    return (
+      <div className="flex h-dvh flex-col bg-github-bg-primary">
+        <MobileLook key={`${look.spot.file}:${look.spot.start}`} {...look} />
+      </div>
+    );
+  }
+
+  const addComment = (body: string) => {
+    // Answering settles an ask, but you stay on it until you say Next.
+    setAt(here);
+    const line = comment?.line;
+    const path = step?.kind === 'ask' ? step.ask.part.thread.file : step?.path;
+    if (line && path) {
+      const { side, number } = placeOf(line);
+      if (number !== undefined) props.onLineComment(path, number, body, line.content, side);
+    } else if (step?.kind === 'ask') props.onReply(step.ask.part.thread.id, body);
+    else props.onWholeComment(path ? `\`${path}\`: ${body}` : body);
+  };
+  const heading = commit.state && commitHeading(commit.state);
+
+  const sheet = comment && (
+    <LookContext.Consumer>
+      {(openLook) => {
+        const { line } = comment;
+        const path = step?.kind === 'ask' ? step.ask.part.thread.file : step?.path;
+        const number = line && line.type !== 'delete' ? line.newLineNumber : undefined;
+        return (
+          <CommentSheet
+            line={line}
+            file={path}
+            syntaxTheme={syntaxTheme}
+            onClose={() => setComment(null)}
+            onAdd={addComment}
+            onLook={
+              openLook && path && number !== undefined
+                ? (question) => openLook({ file: path, start: number, end: number }, question)
+                : undefined
+            }
+          />
+        );
+      }}
+    </LookContext.Consumer>
   );
 
-  const screen = () => {
-    if (look) return <MobileLook key={`${look.spot.file}:${look.spot.start}`} {...look} />;
-    if (round !== null) {
-      return (
-        <MobileRound
-          key={round}
-          {...props}
-          n={round}
-          marks={marks}
-          onBack={() => onRound(null)}
-          send={sendButton}
-        />
-      );
-    }
-    const index = files.findIndex((f) => f.path === file);
-    const current = files[index];
-    if (current) {
-      const rest = [...files.slice(index + 1), ...files.slice(0, index)];
-      const next = rest.find((f) => !viewedFiles.has(f.path));
-      return (
-        <MobileFile
-          key={current.path}
-          file={current}
-          threads={threads.filter((thread) => thread.file === current.path)}
-          position={`${index + 1} of ${files.length}`}
-          isViewed={viewedFiles.has(current.path)}
-          syntaxTheme={props.syntaxTheme}
-          onComment={(line, body, code, side) =>
-            props.onLineComment(current.path, line, body, code, side)
-          }
-          onDone={() => {
-            if (!viewedFiles.has(current.path)) props.onToggleViewed(current.path);
-            setFile(next?.path ?? null);
-          }}
-          isLast={!next}
-          onBack={() => setFile(null)}
-        />
-      );
-    }
-    return (
+  return (
+    <div className="flex h-dvh flex-col bg-github-bg-primary">
       <Screen
-        title={props.title}
-        subtitle={left.length === 0 ? 'All files looked at' : `${count(left.length, 'file')} to go`}
+        key={here}
+        title={
+          step?.title ?? (drafts.length > 0 ? 'Ready to send' : isOut ? 'Sent' : 'All looked at')
+        }
+        subtitle={step?.subtitle}
+        onBack={canGoBack ? back : undefined}
+        action={
+          <button
+            type="button"
+            aria-label="All steps"
+            onClick={() => setIsListOpen(true)}
+            className="flex h-12 shrink-0 items-center gap-2 rounded-full bg-github-bg-tertiary px-4 text-base font-semibold text-github-text-primary active:opacity-80"
+          >
+            <ListChecks size={18} /> {done}/{steps.length}
+          </button>
+        }
+        progress={steps.length === 0 ? 1 : done / steps.length}
         footer={
-          sendButton || (
-            <BigButton onClick={() => setSheet('whole')}>
-              <MessageSquare size={20} /> Comment on all of it
+          step ? (
+            <div className="flex gap-2">
+              <BigButton onClick={() => setComment({})}>Comment</BigButton>
+              <BigButton tone="main" onClick={next}>
+                Next
+              </BigButton>
+            </div>
+          ) : drafts.length > 0 ? (
+            <BigButton
+              tone="main"
+              onClick={() => {
+                setAt(null);
+                setTrail([]);
+                void props.onSend();
+              }}
+            >
+              <Send size={20} /> Send {count(drafts.length, 'comment')}
             </BigButton>
+          ) : (
+            <BigButton onClick={() => setComment({})}>Comment</BigButton>
           )
         }
       >
-        {latest && (
-          <Block
-            onClick={() => onRound(latest.round.n)}
-            className={latest.round.doneAt && open > 0 ? '!bg-github-accent !text-white' : ''}
-          >
-            <span className="flex items-center gap-3">
-              <span className="flex-1">
-                <span className="block text-lg font-bold">
-                  Round {latest.round.n} {latest.round.doneAt ? 'is ready' : 'is out'}
-                </span>
-                <span className="opacity-80">
-                  {latest.round.doneAt && open === 0 ? 'All checked' : `${open} to check`}
-                </span>
-              </span>
-              <ChevronRight />
-            </span>
-          </Block>
+        {step?.kind === 'ask' && (
+          <AskStep
+            ask={step.ask}
+            content={step.content}
+            history={histories[step.ask.part.thread.id]}
+            syntaxTheme={syntaxTheme}
+            followUp={followUpOf(step.ask.part.thread.id, step.content.round.n)}
+            diagrams={diagramsAfter(step.content, props.diagramSource)}
+            isLatest={!step.content.next}
+            onTap={(line) => setComment({ line })}
+          />
         )}
-        {props.looks.map((item) => (
-          <Block key={item.id} onClick={() => props.onOpenLook(item)} className="!bg-[#8957e5]/15">
-            <span className="flex items-center gap-3">
-              <ScanSearch className="shrink-0 text-[#8957e5]" />
-              <span className="min-w-0 flex-1">
+        {step && step.kind !== 'ask' && (
+          <FileStep
+            path={step.path}
+            chunks={step.chunks}
+            threads={threads}
+            syntaxTheme={syntaxTheme}
+            onTap={(line) => setComment({ line })}
+          />
+        )}
+        {!step && (
+          <>
+            {drafts.map(({ thread, message }) => (
+              <Block key={message.id} className="flex items-start gap-2">
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm text-github-text-muted">
+                    {thread.file === GENERAL_THREAD_PATH ? 'All of it' : nameOf(thread.file)}
+                  </p>
+                  <p className="line-clamp-3">{message.body}</p>
+                </div>
+                <button
+                  type="button"
+                  aria-label="Remove this comment"
+                  onClick={() => props.onRemoveMessage(thread.id, message.id)}
+                  className="-mr-2 -mt-2 flex h-12 w-12 shrink-0 items-center justify-center text-github-text-muted"
+                >
+                  <X />
+                </button>
+              </Block>
+            ))}
+            {props.looks.map((item) => (
+              <Block
+                key={item.id}
+                onClick={() => props.onOpenLook(item)}
+                className="!bg-[#8957e5]/15"
+              >
                 <span className="block truncate font-bold">{item.name ?? nameOf(item.file)}</span>
                 <span className="text-github-text-secondary">
                   {isWaiting(item) ? 'Waiting for an answer' : 'Answered'}
                 </span>
-              </span>
-              <ChevronRight className="shrink-0" />
-            </span>
-          </Block>
-        ))}
-        {files.map((item) => {
-          const isDone = viewedFiles.has(item.path);
-          return (
-            <Block key={item.path} onClick={() => setFile(item.path)}>
-              <span className={`flex items-center gap-3 ${isDone ? 'opacity-50' : ''}`}>
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-lg font-bold">{nameOf(item.path)}</span>
-                  <span className="block truncate text-sm text-github-text-muted">
-                    {folderOf(item.path) || 'top folder'}
-                  </span>
+              </Block>
+            ))}
+            {canCommit && commit.state && (
+              <>
+                {heading && (
+                  <h2 className="text-lg font-bold text-github-text-primary">{heading}</h2>
+                )}
+                <CommitSteps state={commit.state} isBusy={commit.isBusy} onAct={commit.act} />
+              </>
+            )}
+          </>
+        )}
+        {sheet}
+      </Screen>
+      {isListOpen && (
+        <Sheet label="All steps" onClose={() => setIsListOpen(false)}>
+          {drafts.length > 0 && (
+            <BigButton tone="main" onClick={() => go(END)}>
+              <Send size={20} /> {count(drafts.length, 'comment')}
+            </BigButton>
+          )}
+          {steps.map((item) => (
+            <Block
+              key={item.key}
+              onClick={() => go(item.key)}
+              className={item.key === here ? 'ring-2 ring-inset ring-github-accent' : ''}
+            >
+              <span className={`block ${item.isDone ? 'opacity-50' : ''}`}>
+                <span className="block truncate font-bold">
+                  {item.isDone && <span aria-label="Looked at">✓ </span>}
+                  {item.kind === 'ask' ? firstLine(item.ask.part.sent[0]?.body ?? '') : item.title}
                 </span>
-                {isDone ? (
-                  <Check aria-label="Looked at" className="shrink-0 text-github-accent" />
-                ) : (
-                  <span className="shrink-0 font-mono text-sm">
-                    <span className="text-github-accent">+{item.additions}</span>{' '}
-                    <span className="text-github-danger">−{item.deletions}</span>
+                {item.subtitle && (
+                  <span className="block truncate text-sm text-github-text-muted">
+                    {item.subtitle}
                   </span>
                 )}
               </span>
             </Block>
-          );
-        })}
-        <button
-          type="button"
-          onClick={props.onFullView}
-          className="min-h-12 w-full text-sm text-github-text-muted"
-        >
-          Full view
-        </button>
-      </Screen>
-    );
-  };
-
-  return (
-    <div className="flex h-dvh flex-col bg-github-bg-primary">
-      {screen()}
-      {sheet === 'send' && drafts.length > 0 && (
-        <Sheet label="Send" onClose={() => setSheet(null)}>
-          {drafts.map(({ thread, message }) => (
-            <Block key={message.id} className="flex items-start gap-2">
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-sm text-github-text-muted">
-                  {thread.file === GENERAL_THREAD_PATH ? 'All of it' : nameOf(thread.file)}
-                </p>
-                <p className="line-clamp-3">{message.body}</p>
-              </div>
-              <button
-                type="button"
-                aria-label="Remove this comment"
-                onClick={() => props.onRemoveMessage(thread.id, message.id)}
-                className="-mr-2 -mt-2 flex h-12 w-12 shrink-0 items-center justify-center text-github-text-muted"
-              >
-                <X />
-              </button>
-            </Block>
           ))}
-          <BigButton
-            tone="main"
-            onClick={() => {
-              setSheet(null);
-              setFile(null);
-              onRound(null);
-              void props.onSend();
-            }}
+          <button
+            type="button"
+            onClick={props.onFullView}
+            className="min-h-12 w-full text-sm text-github-text-muted"
           >
-            <Send size={20} /> Send
-          </BigButton>
+            Full view
+          </button>
         </Sheet>
-      )}
-      {sheet === 'whole' && (
-        <WholeComment
-          onClose={() => setSheet(null)}
-          onAdd={(body) => {
-            props.onWholeComment(body);
-            setSheet(null);
-          }}
-        />
       )}
     </div>
   );
 }
 
-function WholeComment({ onClose, onAdd }: { onClose: () => void; onAdd: (body: string) => void }) {
-  const [body, setBody] = useState('');
-  return (
-    <Sheet label="Comment on all of it" onClose={onClose}>
-      <BigText
-        autoFocus
-        value={body}
-        onChange={(event) => setBody(event.target.value)}
-        placeholder="What should change?"
-      />
-      <BigButton tone="main" disabled={!body.trim()} onClick={() => onAdd(body.trim())}>
-        Add comment
-      </BigButton>
-    </Sheet>
-  );
+/**
+ * Makes the phone's own back gesture go back a step, not out of the review. One history entry
+ * stands for "there's a step behind", and is put back while there still is one.
+ */
+function useBackGesture(canGoBack: boolean, onBack: () => void, hasMore: boolean) {
+  const latest = useRef({ onBack, hasMore });
+  latest.current = { onBack, hasMore };
+  useEffect(() => {
+    if (!canGoBack) return;
+    const hold = () => window.history.pushState({ difitStep: true }, '');
+    const onPop = () => {
+      if (latest.current.hasMore) hold();
+      latest.current.onBack();
+    };
+    hold();
+    window.addEventListener('popstate', onPop);
+    return () => {
+      window.removeEventListener('popstate', onPop);
+      const state = window.history.state as { difitStep?: boolean } | null;
+      if (state?.difitStep) window.history.back();
+    };
+  }, [canGoBack]);
 }
