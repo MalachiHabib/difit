@@ -147,11 +147,11 @@ export function MobileReview(props: MobileReviewProps) {
 
   // With no rounds there's nothing to open, so a change you had no comments on ends here.
   const canCommit =
-    here === END &&
+    (here === END || isWhole) &&
     !isOut &&
     drafts.length === 0 &&
     earlier.length === 0 &&
-    (isLatest || props.canCommitNow);
+    (isLatest || rounds.length === 0);
   // Where the desktop says a round has arrived, or takes you on from an older one.
   const later = rounds.filter((item) => item.n > (round ?? 0) && item.doneAt !== undefined);
   const onward = round === null ? later.at(-1) : later[0];
@@ -242,9 +242,11 @@ export function MobileReview(props: MobileReviewProps) {
                     Open round {onward.n}
                   </BigButton>
                 ) : (
-                  <BigButton tone="main" onClick={() => go(END)}>
-                    {drafts.length > 0 ? `Send ${drafts.length}` : 'Finish'}
-                  </BigButton>
+                  (drafts.length > 0 || commit.state?.request || commit.state?.repo?.isDirty) && (
+                    <BigButton tone="main" onClick={() => go(END)}>
+                      {drafts.length > 0 ? `Send ${drafts.length}` : 'Commit'}
+                    </BigButton>
+                  )
                 )}
               </div>
             }

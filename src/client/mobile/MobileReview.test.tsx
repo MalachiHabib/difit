@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { CommentThread, DiffFile } from '../../types/diff';
@@ -71,7 +71,6 @@ const props = (overrides: Partial<MobileReviewProps> = {}): MobileReviewProps =>
   onOpenLook: vi.fn(),
   look: null,
   commitVersion: '1',
-  canCommitNow: true,
   ...overrides,
 });
 
@@ -199,8 +198,17 @@ describe('MobileReview', () => {
       }),
     } as Response);
     show();
-    fireEvent.click(screen.getByRole('button', { name: 'Finish' }));
-    expect(await screen.findByRole('button', { name: 'Commit' })).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole('button', { name: 'Commit' }));
+    // The whole change stays behind it, hidden by CSS, with the button that led here.
+    expect(screen.getAllByRole('button', { name: 'Commit' })).toHaveLength(2);
+  });
+
+  it("offers no commit on someone else's branch", async () => {
+    const json = vi.fn(async () => ({ request: null, repo: null }));
+    vi.mocked(global.fetch).mockResolvedValue({ ok: true, json } as unknown as Response);
+    show();
+    await waitFor(() => expect(json).toHaveBeenCalled());
+    expect(screen.queryByRole('button', { name: 'Commit' })).not.toBeInTheDocument();
   });
 
   it('jumps to a file from the list', () => {
@@ -212,9 +220,9 @@ describe('MobileReview', () => {
   });
 
   it("goes back with the browser's own back", () => {
-    show();
-    fireEvent.click(screen.getByRole('button', { name: 'Finish' }));
+    show({ threads: [thread('t', 'rename this', '2026-01-01T00:00:00Z')] });
+    fireEvent.click(screen.getByRole('button', { name: 'Send 1' }));
     act(() => void window.dispatchEvent(new PopStateEvent('popstate')));
-    expect(screen.getByRole('button', { name: 'Finish' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Send 1' })).toBeInTheDocument();
   });
 });
