@@ -2,9 +2,9 @@ import { useState } from 'react';
 
 /** What the branch under test changes. Rewrite it for each feature you want someone to try. */
 const NEWS = {
-  title: 'Look closer',
-  before: 'Code looks odd? Comment, send a round, wait for a diagram to come back.',
-  now: 'Ask on the spot. The answer opens beside the code, with diagrams, and no round. Tap Build this when you like it.',
+  title: 'difit for your phone',
+  before: 'The desktop page, squeezed: small code, small buttons, everything at once.',
+  now: 'One thing at a time, in big blocks. Pick a file, tap a line to comment or look closer, then Send. Full view is at the end of the list.',
 };
 
 /**
@@ -18,7 +18,7 @@ export default function WhatsNew() {
       <button
         type="button"
         onClick={() => setIsOpen(true)}
-        className="fixed bottom-28 right-3 z-30 rounded-full bg-[#8957e5] px-3.5 py-2 text-sm font-semibold text-white shadow-lg"
+        className="fixed right-3 top-3 md:bottom-28 md:top-auto z-30 rounded-full bg-[#8957e5] px-3.5 py-2 text-sm font-semibold text-white shadow-lg"
       >
         What's new
       </button>
