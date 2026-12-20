@@ -12,7 +12,7 @@ import { codeChunk } from './CodeSnippet';
 import { CommentBodyRenderer } from './CommentBodyRenderer';
 import type { AppearanceSettings } from './SettingsModal';
 
-type Props = {
+export type LookPaneProps = {
   spot: LookSpot;
   /** The conversation on this spot, once there is one. */
   look: Look | undefined;
@@ -38,7 +38,7 @@ const isTyping = (target: EventTarget | null) =>
  * Design mode for one spot: the code, what uses it and what it uses, beside a conversation with the
  * agent. Nothing asked here starts a round. An answer gets built only when you say so.
  */
-export function LookPane(props: Props) {
+export function LookPane(props: LookPaneProps) {
   const { spot, look, onClose } = props;
   // Where you've walked to from the spot; the last one is on screen.
   const [trail, setTrail] = useState<LookPlace[]>([]);

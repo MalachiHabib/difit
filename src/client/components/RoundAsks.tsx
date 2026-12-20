@@ -602,7 +602,7 @@ function Said({
 }
 
 /** The code for an ask: the round's change near it, or its lines as they stood. */
-function useAskChunks(ask: Ask, content: RoundContent, history: ThreadHistory | undefined) {
+export function useAskChunks(ask: Ask, content: RoundContent, history: ThreadHistory | undefined) {
   const n = content.round.n;
   const file = ask.part.thread.file;
   const place = askPlace(file, history, n);
