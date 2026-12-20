@@ -1340,6 +1340,7 @@ function App() {
             {viewRound === null && latestChanges && <ChangedLines files={latestChanges.files} />}
             {isMobile ? (
               <MobileReview
+                key={viewRound ?? 'whole'}
                 title={diffData.title ?? diffData.branch ?? diffData.repoName ?? 'Review'}
                 files={diffData.files}
                 viewedFiles={viewedFiles}
@@ -1353,8 +1354,8 @@ function App() {
                 onRound={setViewRound}
                 reviewKey={commentsContextKey ?? 'review'}
                 syntaxTheme={settings.syntaxTheme}
-                onLineComment={(file, line, body, code, side) =>
-                  void handleAddComment(file, line, body, code, side)
+                onLineComment={(filePath, line, body, content, side) =>
+                  addThread({ filePath, body, side, line, codeSnapshot: { content } }).id
                 }
                 onWholeComment={(body) =>
                   void handleAddComment(GENERAL_THREAD_PATH, 1, body, undefined, 'new')

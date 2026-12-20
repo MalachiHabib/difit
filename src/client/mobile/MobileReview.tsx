@@ -5,6 +5,7 @@ import type { DiffChunk, DiffLine } from '../../types/diff';
 import { GENERAL_THREAD_PATH } from '../../utils/commentFormatting';
 import { isWaiting } from '../../utils/looks';
 import { commitHeading, CommitSteps } from '../components/CommitSteps';
+import { RoundSteps } from '../components/RoundSteps';
 import { LookContext } from '../contexts/LookContext';
 import { useAskMarks } from '../hooks/useAskMarks';
 import { useCommit } from '../hooks/useCommit';
@@ -28,7 +29,7 @@ const firstLine = (body: string) => body.replace(/[`*_>#]/g, '').split('\n')[0] 
 /** One thing to look at. */
 type Step = { key: string; title: string; subtitle: string; isDone: boolean } & (
   | { kind: 'ask'; ask: Ask; content: RoundContent }
-  | { kind: 'also'; path: string; chunks: DiffChunk[]; round: number }
+  | { kind: 'also'; path: string; chunks: DiffChunk[] }
   | { kind: 'file'; path: string; chunks: DiffChunk[] }
 );
 
@@ -40,62 +41,50 @@ const PHONE =
 const END = 'end';
 
 /**
- * The review on a phone, as one line of steps: what came back on your comments, what else that
- * round changed, then the files you haven't seen. Next always moves on, and the line ends in
- * Send or Commit.
+ * The review on a phone: the same stages as the desktop, the whole change and then each round,
+ * one thing on screen at a time. A round goes through its asks and what else it changed, and each
+ * stage ends in what to do next: send, open the next round, or commit.
  */
 export function MobileReview(props: MobileReviewProps) {
   const { threads, rounds, histories, viewedFiles, syntaxTheme, look, round, onRound } = props;
-  const { markOf, setMark, isLinked } = useAskMarks(props.reviewKey);
+  const { markOf, setMark, linkComment, isLinked } = useAskMarks(props.reviewKey);
   const split = splitRounds(threads, rounds);
   const latest = rounds.at(-1);
   const isOut = latest !== undefined && !latest.doneAt;
-  const ready = latest?.doneAt ? latest.n : null;
-
-  // App loads what a round also changed for the round it has open.
-  useEffect(() => {
-    if (ready !== null && round !== ready) onRound(ready);
-  }, [ready, round, onRound]);
+  const content = split.contents.find((item) => item.round.n === round);
+  const isLatest = content !== undefined && !content.next;
+  // A later send closes a round too, even if the agent never said it was done.
+  const isReady = content !== undefined && (content.round.doneAt !== undefined || !isLatest);
 
   const followUpOf = (id: string, n: number) =>
     followUpOn(id, n, split, (commentId) => isLinked(commentId, n, id));
   const fileKey = (path: string) => `file:${path}`;
-  const wholeKey = (path: string) => `whole:${path}`;
 
-  const asks = split.contents
-    .filter((content) => content.round.doneAt)
-    .flatMap((content) => {
-      const { n } = content.round;
-      return asksOf(content, histories).map((ask): Step => {
-        const { id, file } = ask.part.thread;
-        return {
-          kind: 'ask',
-          key: `${n}:${id}`,
-          title: 'You asked',
-          subtitle: file === GENERAL_THREAD_PATH ? 'About all of it' : nameOf(file),
-          isDone: markOf(n, id) !== undefined || followUpOf(id, n) !== undefined,
-          ask,
-          content,
-        };
-      });
-    })
-    // Earlier rounds only come back for what you never answered.
-    .filter((step) => step.kind === 'ask' && (step.content.round.n === ready || !step.isDone));
-  // A file you read whole since the round needs no second step for what the round changed in it.
-  const also = (round === ready && ready !== null ? (props.alsoChanged ?? []) : [])
-    .filter(({ path }) => viewedFiles.has(path) && markOf(ready ?? 0, wholeKey(path)) === undefined)
-    .map(
-      ({ path, chunks, patch }): Step => ({
-        kind: 'also',
-        key: `also:${ready}:${path}`,
-        title: nameOf(path),
-        subtitle: 'Also changed',
-        isDone: markOf(ready ?? 0, fileKey(path)) !== undefined,
-        path,
-        chunks: patch ? focusChunks(chunks, patch) : chunks,
-        round: ready ?? 0,
-      }),
-    );
+  const asksIn = (from: RoundContent) =>
+    asksOf(from, histories).map((ask): Step => {
+      const { n } = from.round;
+      const { id, file } = ask.part.thread;
+      return {
+        kind: 'ask',
+        key: `${n}:${id}`,
+        title: 'You asked',
+        subtitle: file === GENERAL_THREAD_PATH ? 'About all of it' : nameOf(file),
+        isDone: markOf(n, id) !== undefined || followUpOf(id, n) !== undefined,
+        ask,
+        content: from,
+      };
+    });
+  const also = (props.alsoChanged ?? []).map(
+    ({ path, chunks, patch }): Step => ({
+      kind: 'also',
+      key: `also:${path}`,
+      title: nameOf(path),
+      subtitle: 'Also changed',
+      isDone: markOf(round ?? 0, fileKey(path)) !== undefined,
+      path,
+      chunks: patch ? focusChunks(chunks, patch) : chunks,
+    }),
+  );
   // What changed comes before the tests of it.
   const files = [...props.files]
     .sort((a, b) => Number(isTest(a.path)) - Number(isTest(b.path)))
@@ -110,7 +99,13 @@ export function MobileReview(props: MobileReviewProps) {
         chunks,
       }),
     );
-  const steps = [...asks, ...also, ...files];
+  const steps = round === null ? files : isReady ? [...asksIn(content), ...also] : [];
+  // The latest round also answers for what earlier rounds left open.
+  const earlier = isLatest
+    ? split.contents
+        .filter((item) => item.round.n < content.round.n)
+        .flatMap((item) => asksIn(item).filter((ask) => !ask.isDone))
+    : [];
   const done = steps.filter((step) => step.isDone).length;
 
   const drafts = split.drafts.flatMap(({ thread, sent }) =>
@@ -140,24 +135,11 @@ export function MobileReview(props: MobileReviewProps) {
     );
     if (!step.isDone) {
       if (step.kind === 'ask') setMark(step.content.round.n, step.ask.part.thread.id, 'ok');
-      else if (step.kind === 'also') setMark(step.round, fileKey(step.path), 'ok');
-      else {
-        props.onToggleViewed(step.path);
-        if (ready !== null) setMark(ready, wholeKey(step.path), 'ok');
-      }
+      else if (step.kind === 'also') setMark(round ?? 0, fileKey(step.path), 'ok');
+      else props.onToggleViewed(step.path);
     }
     go(after?.key ?? END);
   };
-  // A round coming back starts the line again from what's new.
-  const wasReady = useRef(ready);
-  useEffect(() => {
-    if (wasReady.current === ready) return;
-    wasReady.current = ready;
-    if (ready === null) return;
-    setAt(null);
-    setTrail([]);
-  }, [ready]);
-
   const canGoBack = look !== null || trail.length > 0;
   const back = () => {
     if (look) return look.onClose();
@@ -166,7 +148,16 @@ export function MobileReview(props: MobileReviewProps) {
   };
   useBackGesture(canGoBack, back, (look ? 1 : 0) + trail.length > 1);
 
-  const canCommit = !step && !isOut && drafts.length === 0;
+  // With no rounds there's nothing to open, so a change you had no comments on ends here.
+  const canCommit =
+    !step &&
+    !isOut &&
+    drafts.length === 0 &&
+    earlier.length === 0 &&
+    (isLatest || rounds.length === 0);
+  // Where the desktop says a round has arrived, or takes you on from an older one.
+  const later = rounds.filter((item) => item.n > (round ?? 0) && item.doneAt !== undefined);
+  const onward = round === null ? later.at(-1) : later[0];
   const commit = useCommit(canCommit, props.commitVersion);
 
   if (look) {
@@ -184,7 +175,10 @@ export function MobileReview(props: MobileReviewProps) {
     const path = step?.kind === 'ask' ? step.ask.part.thread.file : step?.path;
     if (line && path) {
       const { side, number } = placeOf(line);
-      if (number !== undefined) props.onLineComment(path, number, body, line.content, side);
+      if (number === undefined) return;
+      const id = props.onLineComment(path, number, body, line.content, side);
+      // Like on the desktop, a comment in an ask's code follows up on the ask.
+      if (step?.kind === 'ask') linkComment(id, step.content.round.n, step.ask.part.thread.id);
     } else if (step?.kind === 'ask') props.onReply(step.ask.part.thread.id, body);
     else props.onWholeComment(path ? `\`${path}\`: ${body}` : body);
   };
@@ -214,13 +208,26 @@ export function MobileReview(props: MobileReviewProps) {
     </LookContext.Consumer>
   );
 
+  const isOpenAsk = step?.kind === 'ask' && !step.isDone;
+  const canUndo =
+    step?.kind === 'ask' && step.isDone && !followUpOf(step.ask.part.thread.id, round ?? 0);
+  const reviewed =
+    round === null
+      ? 'All looked at'
+      : earlier.length > 0
+        ? `${earlier.length} still open`
+        : `Round ${round} reviewed`;
+
   return (
     <div className={PHONE}>
+      {rounds.length > 0 && (
+        <div className="flex shrink-0 px-2 pt-2">
+          <RoundSteps rounds={rounds} step={round} onStep={onRound} reviewKey={props.reviewKey} />
+        </div>
+      )}
       <Screen
         key={here}
-        title={
-          step?.title ?? (drafts.length > 0 ? 'Ready to send' : isOut ? 'Sent' : 'All looked at')
-        }
+        title={step?.title ?? (drafts.length > 0 ? 'Ready to send' : isOut ? 'Sent' : reviewed)}
         subtitle={step?.subtitle}
         onBack={canGoBack ? back : undefined}
         action={
@@ -237,21 +244,26 @@ export function MobileReview(props: MobileReviewProps) {
         footer={
           step ? (
             <div className="flex gap-2">
-              <BigButton onClick={() => setComment({})}>Comment</BigButton>
+              {canUndo ? (
+                <BigButton onClick={() => setMark(round ?? 0, step.ask.part.thread.id, null)}>
+                  Undo
+                </BigButton>
+              ) : (
+                <BigButton onClick={() => setComment({})}>
+                  {step.kind === 'ask' ? 'Follow up' : 'Comment'}
+                </BigButton>
+              )}
               <BigButton tone="main" onClick={next}>
-                Next
+                {isOpenAsk ? 'Looks right' : 'Next'}
               </BigButton>
             </div>
           ) : drafts.length > 0 ? (
-            <BigButton
-              tone="main"
-              onClick={() => {
-                setAt(null);
-                setTrail([]);
-                void props.onSend();
-              }}
-            >
+            <BigButton tone="main" onClick={() => void props.onSend()}>
               <Send size={20} /> Send {count(drafts.length, 'comment')}
+            </BigButton>
+          ) : onward ? (
+            <BigButton tone="main" onClick={() => onRound(onward.n)}>
+              Open round {onward.n}
             </BigButton>
           ) : (
             <BigButton onClick={() => setComment({})}>Comment</BigButton>
@@ -299,6 +311,17 @@ export function MobileReview(props: MobileReviewProps) {
                 </button>
               </Block>
             ))}
+            {earlier.map(
+              (item) =>
+                item.kind === 'ask' && (
+                  <Block key={item.key} onClick={() => onRound(item.content.round.n)}>
+                    <span className="block text-sm text-github-text-muted">
+                      Still open in round {item.content.round.n}
+                    </span>
+                    {firstLine(item.ask.part.sent[0]?.body ?? '')}
+                  </Block>
+                ),
+            )}
             {props.looks.map((item) => (
               <Block
                 key={item.id}

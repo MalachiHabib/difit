@@ -2,9 +2,9 @@ import { useState } from 'react';
 
 /** What the branch under test changes. Rewrite it for each feature you want someone to try. */
 const NEWS = {
-  title: 'One line of steps',
-  before: 'A home page, files, rounds and lists to find your way between.',
-  now: 'It opens on the first thing to look at. Next takes you to the one after, and the last step is Send or Commit. Tap a line to comment on it. The number at the top lists every step.',
+  title: 'Rounds, like on your desktop',
+  before: 'One long line that mixed your rounds in with the files.',
+  now: 'Whole change, Round 1, Round 2 across the top. In a round, say Looks right or Follow up to each thing you asked, then see what else changed, then send or commit.',
 };
 
 /**

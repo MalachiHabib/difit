@@ -46,7 +46,7 @@ const props = (overrides: Partial<MobileReviewProps> = {}): MobileReviewProps =>
   round: null,
   onRound: vi.fn(),
   reviewKey: 'review-test',
-  onLineComment: vi.fn(),
+  onLineComment: vi.fn(() => 'new'),
   onWholeComment: vi.fn(),
   onReply: vi.fn(async () => {}),
   onRemoveMessage: vi.fn(),
@@ -102,42 +102,55 @@ describe('MobileReview', () => {
     expect(screen.getByRole('heading', { name: 'All looked at' })).toBeInTheDocument();
   });
 
-  it('starts with what came back on your comments, then what else changed, then files', () => {
-    const value = show({
-      threads: [thread('t', 'rename this', '2026-01-01T00:00:00Z')],
-      rounds: [{ n: 1, sentAt: '2026-01-02T00:00:00Z', doneAt: '2026-01-03T00:00:00Z' }],
-      round: 1,
-      alsoChanged: [{ path: 'src/a.ts', chunks: [] }],
-      viewedFiles: new Set(['src/a.ts']),
-    });
+  const round1 = {
+    threads: [thread('t', 'rename this', '2026-01-01T00:00:00Z')],
+    rounds: [{ n: 1, sentAt: '2026-01-02T00:00:00Z', doneAt: '2026-01-03T00:00:00Z' }],
+    round: 1,
+    viewedFiles: new Set(['src/a.ts', 'src/b.ts']),
+  };
+
+  it('goes through a round: what you asked, what else changed, then its end', () => {
+    show({ ...round1, alsoChanged: [{ path: 'src/b.ts', chunks: [] }] });
     expect(screen.getByText('rename this')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Looks right' }));
     expect(screen.getByText('Also changed')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Next' }));
-    expect(screen.getByRole('heading', { name: 'b.ts' })).toBeInTheDocument();
-    expect(value.onToggleViewed).not.toHaveBeenCalled();
+    expect(screen.getByRole('heading', { name: 'Round 1 reviewed' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    expect(screen.getByRole('button', { name: 'Looks right' })).toBeInTheDocument();
   });
 
-  it('does not show what a round changed in a file you just read whole', () => {
-    const round = {
-      rounds: [{ n: 1, sentAt: '2026-01-02T00:00:00Z', doneAt: '2026-01-03T00:00:00Z' }],
-      round: 1,
-      alsoChanged: [{ path: 'src/a.ts', chunks: [] }],
+  it('keeps the whole change apart from its rounds', () => {
+    const value = show({ ...round1, round: null });
+    expect(screen.queryByText('rename this')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Open round 1' }));
+    expect(value.onRound).toHaveBeenCalledWith(1);
+  });
+
+  it('brings up what an earlier round left open before you finish', () => {
+    const sentAgain = {
+      ...thread('u', 'and this', '2026-01-04T00:00:00Z'),
+      file: 'src/b.ts',
     };
-    show(round);
-    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
-    cleanup();
-    show({ ...round, viewedFiles: new Set(['src/a.ts', 'src/b.ts']) });
-    expect(screen.getByRole('heading', { name: 'All looked at' })).toBeInTheDocument();
+    const value = show({
+      ...round1,
+      threads: [...round1.threads, sentAgain],
+      rounds: [
+        ...round1.rounds,
+        { n: 2, sentAt: '2026-01-05T00:00:00Z', doneAt: '2026-01-06T00:00:00Z' },
+      ],
+      round: 2,
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Looks right' }));
+    fireEvent.click(screen.getByRole('button', { name: /Still open in round 1/ }));
+    expect(value.onRound).toHaveBeenCalledWith(1);
   });
 
-  it('answers the ask on screen, and stays on it', () => {
-    const value = show({
-      threads: [thread('t', 'rename this', '2026-01-01T00:00:00Z')],
-      rounds: [{ n: 1, sentAt: '2026-01-02T00:00:00Z', doneAt: '2026-01-03T00:00:00Z' }],
-      round: 1,
-    });
-    fireEvent.click(screen.getByRole('button', { name: 'Comment' }));
+  it('follows up on the ask on screen, and stays on it', () => {
+    const value = show(round1);
+    fireEvent.click(screen.getByRole('button', { name: 'Follow up' }));
     fireEvent.change(screen.getByRole('textbox'), { target: { value: 'not that name' } });
     fireEvent.click(screen.getByRole('button', { name: 'Add comment' }));
     expect(value.onReply).toHaveBeenCalledWith('t', 'not that name');

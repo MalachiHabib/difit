@@ -23,13 +23,14 @@ export type MobileReviewProps = {
   onRound: (n: number | null) => void;
   reviewKey: string;
   syntaxTheme?: SyntaxTheme;
+  /** Returns the new comment's id. */
   onLineComment: (
     file: string,
     line: number,
     body: string,
     code: string,
     side: 'old' | 'new',
-  ) => void;
+  ) => string;
   onWholeComment: (body: string) => void;
   onReply: (threadId: string, body: string) => void;
   onRemoveMessage: (threadId: string, messageId: string) => void;
