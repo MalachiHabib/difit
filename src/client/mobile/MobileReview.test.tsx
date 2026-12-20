@@ -156,6 +156,23 @@ describe('MobileReview', () => {
     expect(value.onSend).toHaveBeenCalled();
   });
 
+  it('shows what changed before the tests of it', () => {
+    show({ files: [file('src/a.test.ts'), file('src/b.ts')] });
+    expect(screen.getByRole('heading', { name: 'b.ts' })).toBeInTheDocument();
+  });
+
+  it('offers to commit a change you had nothing to say about', async () => {
+    vi.mocked(global.fetch).mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        request: null,
+        repo: { branch: 'main', isDirty: true, canPush: false, isPushed: false },
+      }),
+    } as Response);
+    show({ viewedFiles: new Set(['src/a.ts', 'src/b.ts']) });
+    expect(await screen.findByRole('button', { name: 'Commit' })).toBeInTheDocument();
+  });
+
   it('jumps to any step from the list', () => {
     show();
     fireEvent.click(screen.getByRole('button', { name: 'All steps' }));

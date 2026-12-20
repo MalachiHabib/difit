@@ -20,6 +20,8 @@ import { BigButton, Block, Screen, Sheet } from './ui';
 
 const nameOf = (path: string) => path.split('/').at(-1) ?? path;
 const folderOf = (path: string) => path.split('/').slice(0, -1).join('/');
+const isTest = (path: string) =>
+  /(^|\/)(tests?|__tests__)\/|[._](test|spec)\.|Tests?\.\w+$/.test(path);
 const count = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
 const firstLine = (body: string) => body.replace(/[`*_>#]/g, '').split('\n')[0] ?? '';
 
@@ -94,17 +96,20 @@ export function MobileReview(props: MobileReviewProps) {
         round: ready ?? 0,
       }),
     );
-  const files = props.files.map(
-    ({ path, chunks }): Step => ({
-      kind: 'file',
-      key: fileKey(path),
-      title: nameOf(path),
-      subtitle: folderOf(path),
-      isDone: viewedFiles.has(path),
-      path,
-      chunks,
-    }),
-  );
+  // What changed comes before the tests of it.
+  const files = [...props.files]
+    .sort((a, b) => Number(isTest(a.path)) - Number(isTest(b.path)))
+    .map(
+      ({ path, chunks }): Step => ({
+        kind: 'file',
+        key: fileKey(path),
+        title: nameOf(path),
+        subtitle: folderOf(path),
+        isDone: viewedFiles.has(path),
+        path,
+        chunks,
+      }),
+    );
   const steps = [...asks, ...also, ...files];
   const done = steps.filter((step) => step.isDone).length;
 
@@ -161,11 +166,8 @@ export function MobileReview(props: MobileReviewProps) {
   };
   useBackGesture(canGoBack, back, (look ? 1 : 0) + trail.length > 1);
 
-  const canCommit =
-    ready !== null &&
-    drafts.length === 0 &&
-    steps.every((item) => item.isDone || item.kind === 'file');
-  const commit = useCommit(canCommit && here === END, props.commitVersion);
+  const canCommit = !step && !isOut && drafts.length === 0;
+  const commit = useCommit(canCommit, props.commitVersion);
 
   if (look) {
     return (
