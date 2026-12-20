@@ -1337,6 +1337,11 @@ function App() {
     onExpand: (file, chunkIndex) => void expandLines(file, chunkIndex, 'up'),
   };
 
+  // Before any round, only a review of uncommitted work ends in a commit: on someone's branch, what's
+  // uncommitted here is something else.
+  const canCommitNow =
+    rounds.length === 0 && ['.', 'working', 'staged'].includes(diffData.targetCommitish ?? '');
+
   const canOpenInEditor =
     diffData.openInEditorAvailable !== false &&
     settings.editor.id !== 'none' &&
@@ -1354,6 +1359,7 @@ function App() {
                 key={viewRound ?? 'whole'}
                 title={diffData.title ?? diffData.branch ?? diffData.repoName ?? 'Review'}
                 wholeChange={wholeChange}
+                canCommitNow={canCommitNow}
                 scrollRef={diffScrollContainerRef}
                 onOpenFile={scrollFileIntoDiffContainer}
                 viewedFiles={viewedFiles}
@@ -1617,6 +1623,7 @@ function App() {
                   onSend={handleSendToAgent}
                   looks={openLooks}
                   onLook={setLookAt}
+                  commitVersion={canCommitNow ? `${diffDataVersion}:${commitChanges}` : null}
                 />
 
                 {isSettingsOpen && (

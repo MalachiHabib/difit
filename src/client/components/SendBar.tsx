@@ -1,14 +1,16 @@
-import { ChevronUp, MessageSquare, ScanSearch, Send, X } from 'lucide-react';
+import { ChevronUp, GitCommitHorizontal, MessageSquare, ScanSearch, Send, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 
 import type { CommentThread } from '../../types/diff';
 import type { Look } from '../../types/look';
 import { isWaiting } from '../../utils/looks';
 import { GENERAL_THREAD_PATH } from '../../utils/commentFormatting';
+import { useCommit } from '../hooks/useCommit';
 import type { RoundThread } from '../hooks/useRounds';
 import { draftSummary } from '../utils/askReview';
 
 import { CommentForm } from './CommentForm';
+import { commitHeading, CommitSteps } from './CommitSteps';
 
 type Props = {
   /** What you wrote since the last send. */
@@ -22,6 +24,11 @@ type Props = {
   /** Design conversations still open, and where to go back to one. */
   looks: Look[];
   onLook: (look: Look) => void;
+  /**
+   * Changes when the commit may have. Null once there are rounds: then the last one ends in the
+   * commit.
+   */
+  commitVersion: string | null;
 };
 
 const placeOf = ({ thread }: RoundThread) => {
@@ -32,16 +39,20 @@ const placeOf = ({ thread }: RoundThread) => {
 
 /**
  * The one place feedback goes out from, on every screen: what waits for the next send, a comment
- * on the whole change, and Send.
+ * on the whole change, and Send. With nothing to say about a change, it's where you commit it.
  */
 export function SendBar(props: Props) {
   const { drafts, onWholeComment, onJump, onRemove, onSend, looks, onLook } = props;
-  const [panel, setPanel] = useState<'list' | 'whole' | null>(null);
+  const [panel, setPanel] = useState<'list' | 'whole' | 'commit' | null>(null);
   const [isSending, setIsSending] = useState(false);
   const bar = useRef<HTMLDivElement>(null);
   const canSend = drafts.length > 0 && !isSending;
-  // The list has nothing to show once its last comment is gone.
-  const open = panel === 'list' && drafts.length === 0 ? null : panel;
+  const canCommit = props.commitVersion !== null && drafts.length === 0;
+  const { state, isBusy, act } = useCommit(canCommit, props.commitVersion ?? '');
+  const commit = state?.repo && (state.request || state.repo.isDirty) ? state : null;
+  // The list has nothing to show once its last comment is gone, nor the commit once you write one.
+  const isGone = (panel === 'list' && drafts.length === 0) || (panel === 'commit' && !commit);
+  const open = isGone ? null : panel;
 
   const send = async () => {
     if (!canSend) return;
@@ -99,6 +110,14 @@ export function SendBar(props: Props) {
             }}
             onCancel={() => setPanel(null)}
           />
+        </div>
+      )}
+      {open === 'commit' && commit && (
+        <div className="absolute bottom-full right-4 mb-2 w-[min(560px,calc(100vw-2rem))] space-y-3 rounded-lg border border-github-border bg-github-bg-primary p-3 text-center shadow-xl">
+          {commitHeading(commit) && (
+            <p className="font-semibold text-github-text-primary">{commitHeading(commit)}</p>
+          )}
+          <CommitSteps state={commit} isBusy={isBusy} onAct={act} />
         </div>
       )}
       {open === 'list' && (
@@ -204,15 +223,29 @@ export function SendBar(props: Props) {
         >
           <MessageSquare size={14} /> Comment on the whole change
         </button>
-        <button
-          type="button"
-          onClick={() => void send()}
-          disabled={!canSend}
-          className="flex shrink-0 items-center gap-2 rounded-md bg-github-accent px-3.5 py-1.5 text-sm font-semibold text-white hover:opacity-90 disabled:bg-github-bg-tertiary disabled:text-github-text-muted"
-        >
-          <Send size={14} /> Send
-          <span className="font-mono text-xs font-normal opacity-80">⌘↵</span>
-        </button>
+        {commit ? (
+          <button
+            type="button"
+            aria-expanded={open === 'commit'}
+            onClick={() => {
+              setPanel(open === 'commit' ? null : 'commit');
+              if (!commit.request) void act('request');
+            }}
+            className="flex shrink-0 items-center gap-2 rounded-md bg-github-accent px-3.5 py-1.5 text-sm font-semibold text-white hover:opacity-90"
+          >
+            <GitCommitHorizontal size={14} /> Commit
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={() => void send()}
+            disabled={!canSend}
+            className="flex shrink-0 items-center gap-2 rounded-md bg-github-accent px-3.5 py-1.5 text-sm font-semibold text-white hover:opacity-90 disabled:bg-github-bg-tertiary disabled:text-github-text-muted"
+          >
+            <Send size={14} /> Send
+            <span className="font-mono text-xs font-normal opacity-80">⌘↵</span>
+          </button>
+        )}
       </div>
     </div>
   );

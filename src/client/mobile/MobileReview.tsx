@@ -151,7 +151,7 @@ export function MobileReview(props: MobileReviewProps) {
     !isOut &&
     drafts.length === 0 &&
     earlier.length === 0 &&
-    (isLatest || rounds.length === 0);
+    (isLatest || props.canCommitNow);
   // Where the desktop says a round has arrived, or takes you on from an older one.
   const later = rounds.filter((item) => item.n > (round ?? 0) && item.doneAt !== undefined);
   const onward = round === null ? later.at(-1) : later[0];

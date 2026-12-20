@@ -47,4 +47,6 @@ export type MobileReviewProps = {
   /** The look on screen, or null. */
   look: LookPaneProps | null;
   commitVersion: string;
+  /** Whether the whole change can end in a commit. */
+  canCommitNow: boolean;
 };

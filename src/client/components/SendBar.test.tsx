@@ -42,9 +42,27 @@ const makeProps = (overrides: Partial<Props> = {}): Props => ({
   onSend: overrides.onSend ?? vi.fn(async () => {}),
   looks: overrides.looks ?? [],
   onLook: overrides.onLook ?? vi.fn(),
+  commitVersion: overrides.commitVersion ?? null,
 });
 
 describe('SendBar', () => {
+  it('commits a change you had nothing to say about, and sends one you did', async () => {
+    const repo = { branch: 'main', isDirty: true, canPush: false, isPushed: false };
+    const request = { send: 1, status: 'requested' };
+    const answer = (body: object) => ({ ok: true, json: async () => body }) as Response;
+    vi.mocked(global.fetch).mockImplementation(async (url) =>
+      answer(String(url).endsWith('/request') ? { request, repo } : { request: null, repo }),
+    );
+    const { rerender } = render(<SendBar {...makeProps({ commitVersion: '1' })} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Commit' }));
+    expect(await screen.findByText('Writing the commit message…')).toBeInTheDocument();
+
+    const drafts = [makeDraft(makeThread('a', 'a.ts', 'rename this'))];
+    rerender(<SendBar {...makeProps({ commitVersion: '1', drafts })} />);
+    expect(screen.getByRole('button', { name: /Send/ })).toBeEnabled();
+    expect(screen.queryByRole('button', { name: 'Commit' })).not.toBeInTheDocument();
+  });
+
   it('shows only its name and a disabled Send when nothing is written', () => {
     render(<SendBar {...makeProps()} />);
 
