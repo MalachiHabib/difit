@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { CommentThread, DiffFile } from '../../types/diff';
@@ -35,7 +35,23 @@ const thread = (id: string, body: string, at: string): CommentThread => ({
 
 const props = (overrides: Partial<MobileReviewProps> = {}): MobileReviewProps => ({
   title: 'My change',
-  files: [file('src/a.ts'), file('src/b.ts')],
+  wholeChange: {
+    files: [file('src/a.ts'), file('src/b.ts')],
+    renderedFiles: new Set(['src/a.ts', 'src/b.ts']),
+    registerFile: vi.fn(),
+    chunksOf: ({ chunks }) =>
+      chunks.map((chunk, index) => ({
+        ...chunk,
+        originalIndices: [index],
+        hiddenLinesBefore: 4,
+        hiddenLinesAfter: 0,
+      })),
+    collapsedFiles: new Set(),
+    onToggleCollapsed: vi.fn(),
+    onExpand: vi.fn(),
+  },
+  scrollRef: { current: null },
+  onOpenFile: vi.fn(),
   viewedFiles: new Set(),
   onToggleViewed: vi.fn(),
   threads: [],
@@ -82,24 +98,30 @@ describe('MobileReview', () => {
     vi.mocked(global.fetch).mockResolvedValue({ ok: false } as Response);
   });
 
-  const file1 = () => screen.getByRole('heading', { name: 'a.ts' });
-
-  it('goes through the files with Next, and marks each one looked at', () => {
-    const value = show();
-    expect(file1()).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+  it('shows every file in one scroll, to mark viewed or fold away', () => {
+    const value = show({ viewedFiles: new Set(['src/b.ts']) });
+    const [viewedA, viewedB] = screen.getAllByRole('button', { name: 'Viewed' });
+    expect(viewedB).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(viewedA!);
     expect(value.onToggleViewed).toHaveBeenCalledWith('src/a.ts');
-    expect(screen.getByRole('heading', { name: 'b.ts' })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
-    expect(file1()).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /a\.ts/ }));
+    expect(value.wholeChange.onToggleCollapsed).toHaveBeenCalledWith('src/a.ts');
+    fireEvent.click(screen.getAllByRole('button', { name: 'Show more lines' })[1]!);
+    expect(value.wholeChange.onExpand).toHaveBeenCalledWith(value.wholeChange.files[1], 0);
   });
 
-  it('opens on the first file not looked at, and ends when there are none', () => {
-    show({ viewedFiles: new Set(['src/a.ts']) });
-    expect(screen.getByRole('heading', { name: 'b.ts' })).toBeInTheDocument();
-    cleanup();
-    show({ viewedFiles: new Set(['src/a.ts', 'src/b.ts']) });
-    expect(screen.getByRole('heading', { name: 'All looked at' })).toBeInTheDocument();
+  it('comments on a line of the file it is in', () => {
+    const value = show();
+    fireEvent.click(screen.getAllByText(/const/)[1]!);
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'why?' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add comment' }));
+    expect(value.onLineComment).toHaveBeenCalledWith(
+      'src/b.ts',
+      expect.any(Number),
+      'why?',
+      expect.any(String),
+      'new',
+    );
   });
 
   const round1 = {
@@ -124,7 +146,7 @@ describe('MobileReview', () => {
 
   it('keeps the whole change apart from its rounds', () => {
     const value = show({ ...round1, round: null });
-    expect(screen.queryByText('rename this')).not.toBeInTheDocument();
+    expect(screen.queryByText('You asked')).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Open round 1' }));
     expect(value.onRound).toHaveBeenCalledWith(1);
   });
@@ -157,21 +179,14 @@ describe('MobileReview', () => {
     expect(screen.getByText('rename this')).toBeInTheDocument();
   });
 
-  it('ends on what you wrote, to remove or send', () => {
-    const value = show({
-      threads: [thread('t', 'rename this', '2026-01-01T00:00:00Z')],
-      viewedFiles: new Set(['src/a.ts', 'src/b.ts']),
-    });
+  it('shows what you wrote before it goes, to remove or send', () => {
+    const value = show({ threads: [thread('t', 'rename this', '2026-01-01T00:00:00Z')] });
+    fireEvent.click(screen.getByRole('button', { name: 'Send 1' }));
     expect(screen.getByRole('heading', { name: 'Ready to send' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Remove this comment' }));
     expect(value.onRemoveMessage).toHaveBeenCalledWith('t', 't-m');
     fireEvent.click(screen.getByRole('button', { name: 'Send 1 comment' }));
     expect(value.onSend).toHaveBeenCalled();
-  });
-
-  it('shows what changed before the tests of it', () => {
-    show({ files: [file('src/a.test.ts'), file('src/b.ts')] });
-    expect(screen.getByRole('heading', { name: 'b.ts' })).toBeInTheDocument();
   });
 
   it('offers to commit a change you had nothing to say about', async () => {
@@ -182,21 +197,23 @@ describe('MobileReview', () => {
         repo: { branch: 'main', isDirty: true, canPush: false, isPushed: false },
       }),
     } as Response);
-    show({ viewedFiles: new Set(['src/a.ts', 'src/b.ts']) });
+    show();
+    fireEvent.click(screen.getByRole('button', { name: 'Finish' }));
     expect(await screen.findByRole('button', { name: 'Commit' })).toBeInTheDocument();
   });
 
-  it('jumps to any step from the list', () => {
-    show();
+  it('jumps to a file from the list', () => {
+    const value = show();
     fireEvent.click(screen.getByRole('button', { name: 'All steps' }));
-    fireEvent.click(screen.getByRole('button', { name: /b\.ts/ }));
-    expect(screen.getByRole('heading', { name: 'b.ts' })).toBeInTheDocument();
+    const list = within(screen.getByRole('dialog'));
+    fireEvent.click(list.getByRole('button', { name: /b\.ts/ }));
+    expect(value.onOpenFile).toHaveBeenCalledWith('src/b.ts');
   });
 
-  it("goes back a step with the browser's own back", () => {
+  it("goes back with the browser's own back", () => {
     show();
-    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Finish' }));
     act(() => void window.dispatchEvent(new PopStateEvent('popstate')));
-    expect(file1()).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Finish' })).toBeInTheDocument();
   });
 });

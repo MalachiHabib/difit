@@ -1,5 +1,8 @@
-import type { CommentThread, DiffFile } from '../../types/diff';
+import type { RefObject } from 'react';
+
+import type { CommentThread } from '../../types/diff';
 import type { Look } from '../../types/look';
+import type { WholeChangeProps } from '../components/DesktopWholeChange';
 import type { LookPaneProps } from '../components/LookPane';
 import type { AlsoChangedFile, Round, ThreadHistory } from '../hooks/useRounds';
 
@@ -8,7 +11,10 @@ import type { SyntaxTheme } from './ui';
 /** Everything the phone screens need. App owns the data; the screens only show it and report taps. */
 export type MobileReviewProps = {
   title: string;
-  files: DiffFile[];
+  wholeChange: WholeChangeProps;
+  /** Where the whole change scrolls, and how to get to a file in it. */
+  scrollRef: RefObject<HTMLElement | null>;
+  onOpenFile: (path: string) => void;
   viewedFiles: ReadonlySet<string>;
   /** Marks a file viewed, or not viewed if it was. */
   onToggleViewed: (path: string) => void;

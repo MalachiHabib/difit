@@ -1,5 +1,5 @@
 import { ArrowLeft } from 'lucide-react';
-import { useEffect, type ComponentProps, type ReactNode } from 'react';
+import { useEffect, type ComponentProps, type ReactNode, type RefObject } from 'react';
 
 import type { DiffLine } from '../../types/diff';
 import { EnhancedPrismSyntaxHighlighter } from '../components/EnhancedPrismSyntaxHighlighter';
@@ -55,6 +55,7 @@ export function Screen({
   onBack,
   action,
   progress,
+  scrollRef,
   footer,
   children,
 }: {
@@ -65,6 +66,8 @@ export function Screen({
   action?: ReactNode;
   /** How far along you are, 0 to 1. */
   progress?: number;
+  /** Passed for a long page of code, which then goes from edge to edge. */
+  scrollRef?: RefObject<HTMLElement | null>;
   footer?: ReactNode;
   children: ReactNode;
 }) {
@@ -95,7 +98,12 @@ export function Screen({
           />
         </div>
       )}
-      <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 pb-6">{children}</div>
+      <main
+        ref={scrollRef}
+        className={`min-h-0 flex-1 overflow-y-auto pb-6 ${scrollRef ? '' : 'space-y-3 px-4'}`}
+      >
+        {children}
+      </main>
       {footer && (
         <footer className="shrink-0 space-y-2 border-t border-github-border px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3">
           {footer}
@@ -150,32 +158,44 @@ const LINE_TONES: Partial<Record<DiffLine['type'], string>> = {
   delete: 'border-github-danger bg-diff-deletion-bg',
 };
 
-/** Code as a block: wrapped, no line numbers, a coloured edge for what changed. Lines can take a tap. */
+/** Code as a block: wrapped, with a coloured edge for what changed. Lines can take a tap. */
 export function CodeLines({
   lines,
   file,
   syntaxTheme,
+  isCondensed = false,
   onTap,
   after,
 }: {
   lines: DiffLine[];
   file: string;
   syntaxTheme?: SyntaxTheme;
+  /** Tighter, with line numbers, and no frame of its own. */
+  isCondensed?: boolean;
   onTap?: (line: DiffLine) => void;
   /** Goes under a line, like the comments on it. */
   after?: (line: DiffLine) => ReactNode;
 }) {
   return (
-    <div className="overflow-hidden rounded-2xl border border-github-border font-mono text-[13px] leading-6">
+    <div
+      className={`font-mono ${isCondensed ? 'text-xs leading-5' : 'overflow-hidden rounded-2xl border border-github-border text-[13px] leading-6'}`}
+    >
       {lines.map((line, index) => {
-        const look = `block w-full border-l-4 px-3 text-left ${LINE_TONES[line.type] ?? 'border-transparent'}`;
+        const look = `flex w-full border-l-4 text-left ${isCondensed ? 'pr-2' : 'px-3'} ${LINE_TONES[line.type] ?? 'border-transparent'}`;
         const code = (
-          <EnhancedPrismSyntaxHighlighter
-            code={line.content || ' '}
-            filename={file}
-            syntaxTheme={syntaxTheme}
-            className="whitespace-pre-wrap break-words [&_code]:!bg-transparent [&_pre]:m-0 [&_pre]:!bg-transparent [&_pre]:p-0"
-          />
+          <>
+            {isCondensed && (
+              <span className="w-9 shrink-0 select-none pr-2 text-right text-[10px] text-github-text-muted">
+                {line.newLineNumber ?? line.oldLineNumber}
+              </span>
+            )}
+            <EnhancedPrismSyntaxHighlighter
+              code={line.content || ' '}
+              filename={file}
+              syntaxTheme={syntaxTheme}
+              className="min-w-0 flex-1 whitespace-pre-wrap break-words [&_code]:!bg-transparent [&_pre]:m-0 [&_pre]:!bg-transparent [&_pre]:p-0"
+            />
+          </>
         );
         return (
           <div key={index}>

@@ -11,12 +11,14 @@ export function FileStep({
   chunks,
   threads,
   syntaxTheme,
+  isCondensed,
   onTap,
 }: {
   path: string;
   chunks: DiffChunk[];
   threads: CommentThread[];
   syntaxTheme?: SyntaxTheme;
+  isCondensed?: boolean;
   onTap: (line: DiffLine) => void;
 }) {
   const messagesOn = (line: DiffLine) => {
@@ -35,6 +37,7 @@ export function FileStep({
       lines={chunk.lines}
       file={path}
       syntaxTheme={syntaxTheme}
+      isCondensed={isCondensed}
       onTap={onTap}
       after={(line) =>
         messagesOn(line).map((message) => (

@@ -4,7 +4,7 @@ import { useState } from 'react';
 const NEWS = {
   title: 'Rounds, like on your desktop',
   before: 'One long line that mixed your rounds in with the files.',
-  now: 'Whole change, Round 1, Round 2 across the top. In a round, say Looks right or Follow up to each thing you asked, then see what else changed, then send or commit.',
+  now: 'Whole change is every file in one scroll, like your desktop. Tap a name to fold it, the box to mark it viewed, a line to comment. Each round is one thing at a time: Looks right or Follow up.',
 };
 
 /**

@@ -38,6 +38,7 @@ import { LookContext } from './contexts/LookContext';
 import { MobileReview } from './mobile/MobileReview';
 import { useLooks } from './hooks/useLooks';
 import { splitRounds, useAlsoChanged, useRounds, useThreadHistories } from './hooks/useRounds';
+import { DesktopWholeChange, type WholeChangeProps } from './components/DesktopWholeChange';
 import { DiffViewer } from './components/DiffViewer';
 import { FileList } from './components/FileList';
 import { HelpModal } from './components/HelpModal';
@@ -59,7 +60,6 @@ import { useViewport } from './hooks/useViewport';
 import { fetchClientSettings, saveClientSettings } from './services/userSettings';
 import { hasMultipleCommentAuthors } from './utils/commentAuthors';
 import { getNewMessageIds, isUnsent } from './utils/commentFreshness';
-import { getFileElementId } from './utils/domUtils';
 import { findCommentPosition } from './utils/navigation/positionHelpers';
 import { resolveEventSourceUrl } from './utils/eventSourceUrl';
 import {
@@ -1326,6 +1326,17 @@ function App() {
     onClose: () => setLookAt(null),
   };
 
+  const wholeChange: WholeChangeProps = {
+    files: diffData.files,
+    renderedFiles: renderedFilePaths,
+    registerFile: registerLazyFileContainer,
+    chunksOf: ({ path }) =>
+      getMergedChunksForVersion(mergedChunksState, diffDataVersion, path) ?? EMPTY_MERGED_CHUNKS,
+    collapsedFiles,
+    onToggleCollapsed: toggleFileCollapsed,
+    onExpand: (file, chunkIndex) => void expandLines(file, chunkIndex, 'up'),
+  };
+
   const canOpenInEditor =
     diffData.openInEditorAvailable !== false &&
     settings.editor.id !== 'none' &&
@@ -1342,7 +1353,9 @@ function App() {
               <MobileReview
                 key={viewRound ?? 'whole'}
                 title={diffData.title ?? diffData.branch ?? diffData.repoName ?? 'Review'}
-                files={diffData.files}
+                wholeChange={wholeChange}
+                scrollRef={diffScrollContainerRef}
+                onOpenFile={scrollFileIntoDiffContainer}
                 viewedFiles={viewedFiles}
                 onToggleViewed={(path) => void toggleFileReviewed(path)}
                 threads={normalizedThreads}
@@ -1529,97 +1542,50 @@ function App() {
                         />
                       </div>
                     )}
-                    <main
-                      ref={diffScrollContainerRef}
-                      className={`flex-1 overflow-y-auto ${viewRound !== null || activeView === 'overview' ? 'hidden' : ''}`}
-                    >
-                      {diffData.files.map((file, fileIndex) => {
-                        const fileThreads = threadsByFile.get(file.path) ?? EMPTY_COMMENT_THREADS;
-                        const mergedChunks =
-                          getMergedChunksForVersion(
-                            mergedChunksState,
-                            diffDataVersion,
-                            file.path,
-                          ) ?? EMPTY_MERGED_CHUNKS;
-                        const isRendered = renderedFilePaths.has(file.path);
-                        return (
-                          <div
-                            key={file.path}
-                            id={getFileElementId(file.path)}
-                            data-file-path={file.path}
-                            data-rendered={isRendered ? 'true' : 'false'}
-                            ref={(node) => registerLazyFileContainer(file.path, node)}
-                            className="mb-6"
-                            onMouseEnter={() => {
-                              hoveredFileIndexRef.current = fileIndex;
-                            }}
-                            onMouseLeave={() => {
-                              if (hoveredFileIndexRef.current === fileIndex) {
-                                hoveredFileIndexRef.current = null;
-                              }
-                            }}
-                          >
-                            {isRendered ? (
-                              <DiffViewer
-                                file={file}
-                                threads={fileThreads}
-                                showAuthorBadges={showAuthorBadges}
-                                diffMode={diffMode}
-                                reviewedFiles={viewedFiles}
-                                isChangedSinceViewed={changedSinceViewedFiles.has(file.path)}
-                                onToggleReviewed={handleViewedButtonToggle}
-                                collapsedFiles={collapsedFiles}
-                                onToggleCollapsed={toggleFileCollapsed}
-                                onToggleAllCollapsed={toggleAllFilesCollapsed}
-                                onAddComment={handleAddComment}
-                                onRemoveThread={removeThread}
-                                onReplyToThread={handleReplyToThread}
-                                onRemoveMessage={removeMessage}
-                                onUpdateMessage={updateMessage}
-                                onOpenInEditor={canOpenInEditor ? handleOpenInEditor : undefined}
-                                syntaxTheme={settings.syntaxTheme}
-                                baseCommitish={diffData.baseCommitish}
-                                targetCommitish={diffData.targetCommitish}
-                                cursor={cursor?.fileIndex === fileIndex ? cursor : null}
-                                isFocused={cursor?.fileIndex === fileIndex}
-                                fileIndex={fileIndex}
-                                onLineClick={handleLineClick}
-                                commentTrigger={
-                                  commentTrigger?.fileIndex === fileIndex ? commentTrigger : null
-                                }
-                                onCommentTriggerHandled={handleCommentTriggerHandled}
-                                mergedChunks={mergedChunks}
-                                expandLines={expandLines}
-                                expandAllBetweenChunks={expandAllBetweenChunks}
-                                prefetchFileContent={prefetchFileContent}
-                                isExpandLoading={isExpandLoading}
-                                diffVersion={diffDataVersion}
-                              />
-                            ) : (
-                              <div className="bg-github-bg-secondary border border-github-border rounded-md px-4 py-3">
-                                <div className="flex items-center justify-between gap-3">
-                                  <div className="min-w-0">
-                                    <div className="text-xs uppercase tracking-wide text-github-text-muted">
-                                      Deferred Rendering
-                                    </div>
-                                    <div className="text-sm font-mono text-github-text-primary truncate">
-                                      {file.path}
-                                    </div>
-                                  </div>
-                                  <button
-                                    type="button"
-                                    onClick={() => ensureFileRendered(file.path)}
-                                    className="px-3 py-1.5 text-xs rounded border border-github-border text-github-text-secondary hover:text-github-text-primary hover:bg-github-bg-tertiary"
-                                  >
-                                    Load now
-                                  </button>
-                                </div>
-                              </div>
-                            )}
-                          </div>
-                        );
-                      })}
-                    </main>
+                    <DesktopWholeChange
+                      {...wholeChange}
+                      scrollRef={diffScrollContainerRef}
+                      isHidden={viewRound !== null || activeView === 'overview'}
+                      hoveredIndexRef={hoveredFileIndexRef}
+                      onLoad={ensureFileRendered}
+                      renderFile={(file, fileIndex) => (
+                        <DiffViewer
+                          file={file}
+                          threads={threadsByFile.get(file.path) ?? EMPTY_COMMENT_THREADS}
+                          showAuthorBadges={showAuthorBadges}
+                          diffMode={diffMode}
+                          reviewedFiles={viewedFiles}
+                          isChangedSinceViewed={changedSinceViewedFiles.has(file.path)}
+                          onToggleReviewed={handleViewedButtonToggle}
+                          collapsedFiles={collapsedFiles}
+                          onToggleCollapsed={toggleFileCollapsed}
+                          onToggleAllCollapsed={toggleAllFilesCollapsed}
+                          onAddComment={handleAddComment}
+                          onRemoveThread={removeThread}
+                          onReplyToThread={handleReplyToThread}
+                          onRemoveMessage={removeMessage}
+                          onUpdateMessage={updateMessage}
+                          onOpenInEditor={canOpenInEditor ? handleOpenInEditor : undefined}
+                          syntaxTheme={settings.syntaxTheme}
+                          baseCommitish={diffData.baseCommitish}
+                          targetCommitish={diffData.targetCommitish}
+                          cursor={cursor?.fileIndex === fileIndex ? cursor : null}
+                          isFocused={cursor?.fileIndex === fileIndex}
+                          fileIndex={fileIndex}
+                          onLineClick={handleLineClick}
+                          commentTrigger={
+                            commentTrigger?.fileIndex === fileIndex ? commentTrigger : null
+                          }
+                          onCommentTriggerHandled={handleCommentTriggerHandled}
+                          mergedChunks={wholeChange.chunksOf(file)}
+                          expandLines={expandLines}
+                          expandAllBetweenChunks={expandAllBetweenChunks}
+                          prefetchFileContent={prefetchFileContent}
+                          isExpandLoading={isExpandLoading}
+                          diffVersion={diffDataVersion}
+                        />
+                      )}
+                    />
                   </div>
 
                   {lookAt && lookProps && (
