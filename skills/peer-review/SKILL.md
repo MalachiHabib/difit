@@ -10,6 +10,14 @@ Someone else wrote the branch. You read it; the user decides what to raise with 
 Launch, hub link and the wait loop work as in `steer-review`; the `difit` skill lists the
 commands.
 
+**Everything goes in difit, never the chat.** Assume the user can't see the chat. Findings,
+answers, summaries and follow-up passes are difit comments: a line thread for each point
+(`"category": "problem"`), a reply on the thread it answers, and a general thread
+(`"filePath": "general"`, line 1) for a whole-branch summary, which shows above the files.
+Point at diagram views by name in backticks. In the chat, give only the hub link and a line saying
+what you posted. Start `difit comment wait` (in the background) right after launch and after
+every round, so the user is never left waiting.
+
 1. **Diff:** `git diff <base>...<branch>`. The base is the default branch
    (`git symbolic-ref --short refs/remotes/origin/HEAD`) unless the branch sits on another
    feature branch.
@@ -30,17 +38,26 @@ commands.
    }
    ```
 
-4. **Launch** from the main checkout against the remote branch, with `--merge-base` so changes
+4. **Diagram, always.** Draw how the change works as a whole, so the user can take it in before
+   reading lines. Write it as LikeC4 to `overview.c4` in the review folder. In the satac repo
+   follow `satac-context-map`; elsewhere use the same shape: one box per module or outside system
+   the change touches, one arrow per call labelled with the method, the change marked in colour,
+   and a `dynamic view` of the main flow in call order. Link each view to its code with `// lens`
+   and `// files` lines (see Diagrams in `steer-review`). Run `difit widget check` until `OK`.
+   When the user asks to see something later, add a view to the same file; it reloads in place.
+5. **Launch** from the main checkout against the remote branch, with `--merge-base` so changes
    merged in from the base don't show as the author's:
 
    ```
    difit hub --ensure
    difit <remote>/<branch> <base> --merge-base --background --title "<branch> · peer review" \
-     --description "<one sentence>" --comment "$(cat <comments.json>)"
+     --description "<one sentence>" --comment "$(cat <comments.json>)" \
+     --widget-file <overview.c4>
    ```
 
-5. **Discuss.** When the user agrees, disagrees or reshapes a point, record it and ack the
+6. **Discuss.** When the user agrees, disagrees or reshapes a point, record it and ack the
    thread. Reply only to answer a question.
-6. **Finish** when the user is done or the wait exits with code 2: list the agreed suggestions,
-   one line each with `file:line`, for them to raise on the PR. Stop difit and delete the review
+7. **Finish** when the user is done or the wait exits with code 2: post the agreed suggestions
+   as a general thread, one line each with `file:line`, for them to raise on the PR. Once they've
+   seen it, stop difit and delete the review
    files in the system temp folder under `peer-review/<branch>/`.
