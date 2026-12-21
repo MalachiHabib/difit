@@ -182,6 +182,7 @@ describe('followUpOn', () => {
     round: { n, sentAt: '' },
     threads,
     general: [],
+    fromAgent: [],
   });
   const isLinked = (id: string) => id === 'line';
 

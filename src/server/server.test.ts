@@ -546,6 +546,33 @@ describe('Server Integration Tests', () => {
       expect(await widgetSource()).toContain('A-->C');
     });
 
+    it('attaches widget files to a running review, and adds none if one is invalid', async () => {
+      const dir = await fs.mkdtemp(join(tmpdir(), 'difit-widgets-'));
+      const path = join(dir, 'summary.md');
+      await fs.writeFile(path, '# Summary');
+      const url = `http://localhost:${port}`;
+      const attach = (paths: unknown) =>
+        fetch(`${url}/api/widget-files`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ paths }),
+        });
+      const sources = async () =>
+        (((await (await fetch(`${url}/api/diff`)).json()) as any).widgets ?? []).map(
+          (widget: { source: string }) => widget.source,
+        );
+
+      const failed = await attach([path, join(dir, 'nope.md')]);
+      expect(failed.status).toBe(400);
+      expect(((await failed.json()) as any).error).toContain('nope.md: file not found');
+      expect((await attach(['summary.md'])).status).toBe(400);
+      expect(await sources()).toEqual([]);
+
+      expect((await attach([path])).status).toBe(200);
+      expect((await attach([path])).status).toBe(200);
+      expect(await sources()).toEqual(['# Summary']);
+    });
+
     it('GET /api/diff returns a JSON 500 on parse failure and does not poison subsequent requests', async () => {
       const parser = parserInstances.at(-1);
       parser?.parseDiff.mockClear();

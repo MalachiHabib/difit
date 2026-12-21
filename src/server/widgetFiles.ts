@@ -26,7 +26,23 @@ export function loadWidgetFiles(paths: string[]): ReviewWidget[] {
 export class WidgetFiles {
   private readonly lastGood = new Map<string, ReviewWidget[]>();
 
-  constructor(private readonly paths: string[]) {}
+  private readonly paths: string[];
+  private onChange: (() => void) | undefined;
+
+  constructor(paths: string[]) {
+    this.paths = [...new Set(paths.map((path) => resolve(path)))];
+  }
+
+  /** Adds files to a running review. If one is missing or invalid, throws and adds none. A file already here is only read again. */
+  attach(paths: string[]): void {
+    loadWidgetFiles(paths);
+    for (const path of paths.map((path) => resolve(path))) {
+      if (this.paths.includes(path)) continue;
+      this.paths.push(path);
+      if (this.onChange) this.watchPath(path, this.onChange);
+    }
+    this.onChange?.();
+  }
 
   read(): ReviewWidget[] {
     return this.paths.flatMap((path) => {
@@ -41,14 +57,20 @@ export class WidgetFiles {
     });
   }
 
-  /** Calls onChange whenever one of the files changes on disk. Returns a function that stops watching. */
+  /** Calls onChange whenever one of the files changes on disk, or one is attached. Returns a function that stops watching. */
   watch(onChange: () => void): () => void {
+    this.onChange = onChange;
+    for (const path of this.paths) this.watchPath(path, onChange);
+    return () => {
+      this.onChange = undefined;
+      this.paths.forEach((path) => unwatchFile(path));
+    };
+  }
+
+  private watchPath(path: string, onChange: () => void): void {
     // Polls the file's stat, so an editor that saves by replacing the file is still seen.
-    for (const path of this.paths) {
-      watchFile(path, { interval: 500 }, (current, previous) => {
-        if (current.mtimeMs !== previous.mtimeMs) onChange();
-      });
-    }
-    return () => this.paths.forEach((path) => unwatchFile(path));
+    watchFile(path, { interval: 500 }, (current, previous) => {
+      if (current.mtimeMs !== previous.mtimeMs) onChange();
+    });
   }
 }

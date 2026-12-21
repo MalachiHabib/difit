@@ -48,7 +48,8 @@ diff adds against them (`git diff <base> | grep -E '^\+\s*(/\*\*|\*|//|#)'`).
    ```
 
    Always attach `discuss.c4`, even as an empty model with one `index` view. Widget files reload
-   in place, but a file added later needs a relaunch. Comments and rounds survive a relaunch.
+   in place; add another later with `difit widget attach --port <port> <file>`. Comments and
+   rounds survive a relaunch.
 
 3. Give the user only the `hubUrl` from the launch output and the pid.
 

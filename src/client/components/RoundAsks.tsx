@@ -52,6 +52,7 @@ import {
   type FollowUp,
 } from '../utils/askReview';
 import { diagramChanges } from '../utils/diagramEvents';
+import { isAgentStarted } from '../utils/threadTurn';
 
 import { AskCode } from './AskCode';
 import { AskPeek } from './AskPeek';
@@ -75,7 +76,7 @@ const OUTCOMES: Record<AskOutcome, { icon: typeof Check; tone: string; short: st
   answered: { icon: MessageSquare, tone: 'text-github-text-secondary', short: 'answered' },
 };
 
-/** What the pane shows: an ask by its thread id, or 'also', 'diagrams' or 'done'. */
+/** What the pane shows: an ask by its thread id, or 'agent', 'also', 'diagrams' or 'done'. */
 type Item = string;
 
 /** Typing, or on a control that has its own use for the keys. */
@@ -103,6 +104,8 @@ type Props = {
   onReply: (threadId: string, body: string) => Promise<void>;
   /** Deletes a message, or its whole thread when it's the first one. */
   onRemoveMessage: (threadId: string, messageId: string) => void;
+  /** Draws a whole thread, to read and reply to. */
+  renderThread: (thread: CommentThread) => ReactNode;
   /** An ask to open on, once. */
   focus: string | null;
   onFocused: () => void;
@@ -150,10 +153,12 @@ export function RoundAsks(props: Props) {
     };
   }, [content, after]);
   const also = props.alsoChanged ?? [];
+  const fromAgent = content?.fromAgent ?? [];
 
   const ids = asks.map((ask) => ask.part.thread.id);
   const items: Item[] = [
     ...ids,
+    ...(fromAgent.length > 0 ? ['agent' as const] : []),
     ...(also.length > 0 ? ['also' as const] : []),
     ...(diagrams.views.length > 0 ? ['diagrams' as const] : []),
     'done',
@@ -319,8 +324,16 @@ export function RoundAsks(props: Props) {
               />
             ))}
           </ol>
-          {(also.length > 0 || diagrams.views.length > 0) && (
+          {(fromAgent.length > 0 || also.length > 0 || diagrams.views.length > 0) && (
             <div className="space-y-0.5 border-t border-github-border px-1.5 py-2">
+              {fromAgent.length > 0 && (
+                <RailItem
+                  isCurrent={current === 'agent'}
+                  onClick={() => go('agent')}
+                  icon={<MessageSquare size={13} className={PURPLE} />}
+                  label="From the agent"
+                />
+              )}
               {also.length > 0 && (
                 <RailItem
                   isCurrent={current === 'also'}
@@ -379,6 +392,14 @@ export function RoundAsks(props: Props) {
               onRemoveMessage={(id) => props.onRemoveMessage(currentAsk.part.thread.id, id)}
               onUndo={() => setMark(n, currentAsk.part.thread.id, null)}
             />
+          )}
+          {current === 'agent' && (
+            <article className="mx-auto max-w-[1180px] space-y-5 px-8 pb-16 pt-6">
+              <h2 className="flex items-center gap-2 text-lg font-semibold text-github-text-primary">
+                <MessageSquare size={16} className={PURPLE} /> From the agent
+              </h2>
+              {fromAgent.map(props.renderThread)}
+            </article>
           )}
           {current === 'also' && (
             <AlsoPane
@@ -725,7 +746,14 @@ function AskPane({
       </header>
 
       <div className="space-y-3">
-        {startedEarlier && <Said who="You, earlier" messages={[earlier]} {...said} muted />}
+        {startedEarlier && (
+          <Said
+            who={isAgentStarted(part.thread) ? 'Agent, earlier' : 'You, earlier'}
+            messages={[earlier]}
+            {...said}
+            muted
+          />
+        )}
         <Said who="You" messages={part.sent} {...said} />
         {part.replies.length > 0 && <Said who="Agent" messages={part.replies} {...said} />}
       </div>

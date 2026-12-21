@@ -179,6 +179,40 @@ describe('MobileReview', () => {
     expect(screen.getByText('rename this')).toBeInTheDocument();
   });
 
+  const note: CommentThread = {
+    ...thread('g', 'The gist of it', '2026-01-01T00:00:00Z'),
+    file: 'general',
+    messages: [
+      {
+        id: 'g-m',
+        body: 'The gist of it',
+        author: 'Agent',
+        createdAt: '2026-01-01T00:00:00Z',
+        updatedAt: '2026-01-01T00:00:00Z',
+      },
+    ],
+  };
+
+  it('shows what the agent says about the whole change above the files, to reply to', () => {
+    const value = show({ threads: [note] });
+    expect(screen.getByText('The gist of it')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Reply' }));
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'go on' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add comment' }));
+    expect(value.onReply).toHaveBeenCalledWith('g', 'go on');
+  });
+
+  it('goes through what the agent started in a round, to reply to or pass', () => {
+    const value = show({ ...round1, threads: [note] });
+    expect(screen.getByRole('heading', { name: 'From the agent' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Reply' }));
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'go on' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add comment' }));
+    expect(value.onReply).toHaveBeenCalledWith('g', 'go on');
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+    expect(screen.getByRole('heading', { name: 'Round 1 reviewed' })).toBeInTheDocument();
+  });
+
   it('deletes a comment on a line, after asking', () => {
     const { onRemoveMessage } = show({
       threads: [thread('t1', 'Rename this', '2026-01-01T00:00:00Z')],

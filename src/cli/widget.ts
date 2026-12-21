@@ -1,7 +1,11 @@
+import { resolve } from 'node:path';
+
 import { Command } from 'commander';
 
 import { loadWidgetFiles } from '../server/widgetFiles.js';
 import type { ReviewWidget } from '../types/diff.js';
+
+import { fetchFromAgent } from './utils.js';
 
 type MermaidParser = (source: string) => Promise<unknown>;
 
@@ -88,6 +92,37 @@ export function createWidgetCommand(): Command {
         process.exit(1);
       }
       console.log(`OK: ${files.length} widget file(s) valid`);
+    });
+
+  widget
+    .command('attach')
+    .description(
+      'Attach widget files to a running review, like --widget-file at launch. Edits to an attached file show by themselves.',
+    )
+    .argument('<files...>', 'widget files to attach')
+    .requiredOption('--port <port>', 'port of the running difit server', parseInt)
+    .action(async (files: string[], opts: { port: number }) => {
+      try {
+        const response = await fetchFromAgent(`http://localhost:${opts.port}/api/widget-files`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ paths: files.map((file) => resolve(file)) }),
+        });
+        const result = (await response.json().catch(() => ({}))) as {
+          attached?: string[];
+          error?: string;
+        };
+        if (!response.ok) throw new Error(result.error ?? 'Failed to attach widget files');
+        console.log(JSON.stringify({ success: true, attached: result.attached ?? [] }));
+      } catch (error) {
+        const message = error instanceof Error ? error.message : 'Unknown error';
+        console.error(
+          message.includes('fetch failed')
+            ? `Error: Cannot connect to difit server on port ${opts.port}. Is the server running?`
+            : `Error: ${message}`,
+        );
+        process.exit(1);
+      }
     });
 
   return widget;

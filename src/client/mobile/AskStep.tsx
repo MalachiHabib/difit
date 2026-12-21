@@ -7,6 +7,7 @@ import { useAskChunks } from '../components/RoundAsks';
 import { viewIdsOf } from '../components/RoundParts';
 import type { RoundContent, ThreadHistory } from '../hooks/useRounds';
 import { viewsNamed, type Ask, type FollowUp } from '../utils/askReview';
+import { isAgentStarted } from '../utils/threadTurn';
 
 import { Block, CodeLines, type SyntaxTheme } from './ui';
 
@@ -43,6 +44,8 @@ export function AskStep({
   const views = part.replies
     .flatMap((reply) => viewsNamed(reply.body, known))
     .filter((id, index, all) => all.indexOf(id) === index);
+  // Your part of a thread the agent started is an answer, so it needs what it answers.
+  const opening = isAgentStarted(part.thread) ? part.thread.messages[0] : undefined;
   const hasCode = chunks !== null && chunks.length > 0;
   const said = (message: DiffCommentMessage) => (
     <div key={message.id} className="flex items-start gap-2">
@@ -66,6 +69,7 @@ export function AskStep({
           ))}
         </Block>
       )}
+      {opening && <div className="px-1 text-base text-github-text-primary">{said(opening)}</div>}
       <Block>{part.sent.map(said)}</Block>
       {part.replies.map((reply) => (
         <div key={reply.id} className="px-1 text-base text-github-text-primary">

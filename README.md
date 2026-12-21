@@ -41,6 +41,7 @@ to save your answers in the repo's agent instructions.
 | `difit look answer --port <p> <id> '<md>'`      | Answer a question asked while looking closer at code |
 | `difit noise hide --port <p> '<glob>'`          | Hide files from this repo's diffs, in every worktree |
 | `difit widget check <files>`                    | Check a diagram, Markdown or plan page widget        |
+| `difit widget attach --port <p> <files>`        | Add widget files to a running review                 |
 
 Run `difit <command> --help` for every option.
 

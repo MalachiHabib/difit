@@ -1559,6 +1559,25 @@ export async function startServer(
   });
 
   // Adds file globs to this repo's hidden files, and tells open pages to read the noise settings again.
+  // Adds widget files to this review, so a diagram or a summary page doesn't need a relaunch.
+  app.post('/api/widget-files', (req, res) => {
+    const paths: unknown = (req.body as { paths?: unknown } | undefined)?.paths;
+    if (
+      !Array.isArray(paths) ||
+      paths.length === 0 ||
+      !paths.every((path): path is string => typeof path === 'string' && isAbsolute(path))
+    ) {
+      res.status(400).json({ error: 'Expected a non-empty list of absolute file paths' });
+      return;
+    }
+    try {
+      widgetFiles.attach(paths);
+      res.json({ attached: paths });
+    } catch (error) {
+      res.status(400).json({ error: error instanceof Error ? error.message : 'Invalid file' });
+    }
+  });
+
   app.post('/api/noise/hidden-paths', async (req, res) => {
     const raw: unknown = (req.body as { patterns?: unknown } | undefined)?.patterns;
     const patterns = Array.isArray(raw)
@@ -1807,7 +1826,7 @@ export async function startServer(
       diffMode: options.diffMode ?? DiffMode.SPECIFIC,
       changeType: 'file',
       timestamp: new Date().toISOString(),
-      message: 'A widget file changed',
+      message: 'The widget files changed',
     });
   });
 

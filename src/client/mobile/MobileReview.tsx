@@ -1,7 +1,7 @@
 import { ListChecks, Send, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 
-import type { DiffChunk, DiffLine } from '../../types/diff';
+import type { CommentThread, DiffChunk, DiffLine } from '../../types/diff';
 import { GENERAL_THREAD_PATH } from '../../utils/commentFormatting';
 import { isWaiting } from '../../utils/looks';
 import { commitHeading, CommitSteps } from '../components/CommitSteps';
@@ -11,7 +11,9 @@ import { useAskMarks } from '../hooks/useAskMarks';
 import { useCommit } from '../hooks/useCommit';
 import { diagramsAfter, splitRounds, type RoundContent } from '../hooks/useRounds';
 import { asksOf, focusChunks, followUpOn, type Ask } from '../utils/askReview';
+import { agentNotes } from '../utils/threadTurn';
 
+import { AgentThread } from './AgentThread';
 import { AskStep } from './AskStep';
 import { CommentSheet, placeOf } from './CommentSheet';
 import { FileStep } from './FileStep';
@@ -28,6 +30,7 @@ const firstLine = (body: string) => body.replace(/[`*_>#]/g, '').split('\n')[0] 
 /** One thing to look at. */
 type Step = { key: string; title: string; subtitle: string; isDone: boolean } & (
   | { kind: 'ask'; ask: Ask; content: RoundContent }
+  | { kind: 'agent'; thread: CommentThread }
   | { kind: 'also'; path: string; chunks: DiffChunk[] }
   | { kind: 'file'; path: string }
 );
@@ -75,6 +78,17 @@ export function MobileReview(props: MobileReviewProps) {
         content: from,
       };
     });
+  const agentKey = (id: string) => `agent:${id}`;
+  const fromAgent = (content?.fromAgent ?? []).map(
+    (thread): Step => ({
+      kind: 'agent',
+      key: agentKey(thread.id),
+      title: 'From the agent',
+      subtitle: thread.file === GENERAL_THREAD_PATH ? 'About all of it' : nameOf(thread.file),
+      isDone: markOf(round ?? 0, agentKey(thread.id)) !== undefined,
+      thread,
+    }),
+  );
   const also = (props.alsoChanged ?? []).map(
     ({ path, chunks, patch }): Step => ({
       kind: 'also',
@@ -96,7 +110,7 @@ export function MobileReview(props: MobileReviewProps) {
       path,
     }),
   );
-  const steps = round === null ? files : isReady ? [...asksIn(content), ...also] : [];
+  const steps = round === null ? files : isReady ? [...asksIn(content), ...fromAgent, ...also] : [];
   // The latest round also answers for what earlier rounds left open.
   const earlier = isLatest
     ? split.contents
@@ -118,7 +132,12 @@ export function MobileReview(props: MobileReviewProps) {
     : (steps.find((item) => item.key === at) ?? steps.find((item) => !item.isDone));
   const here = isWhole ? WHOLE : (step?.key ?? END);
   const [isListOpen, setIsListOpen] = useState(false);
-  const [comment, setComment] = useState<{ line?: DiffLine; path?: string } | null>(null);
+  const [comment, setComment] = useState<{
+    line?: DiffLine;
+    path?: string;
+    /** The thread it replies to. */
+    threadId?: string;
+  } | null>(null);
 
   const go = (key: string) => {
     setTrail((walked) => [...walked, here]);
@@ -133,6 +152,7 @@ export function MobileReview(props: MobileReviewProps) {
     );
     if (!step.isDone) {
       if (step.kind === 'ask') setMark(step.content.round.n, step.ask.part.thread.id, 'ok');
+      else if (step.kind === 'agent') setMark(round ?? 0, agentKey(step.thread.id), 'ok');
       else if (step.kind === 'also') setMark(round ?? 0, fileKey(step.path), 'ok');
     }
     go(after?.key ?? END);
@@ -157,12 +177,19 @@ export function MobileReview(props: MobileReviewProps) {
   const onward = round === null ? later.at(-1) : later[0];
   const commit = useCommit(canCommit, props.commitVersion);
 
+  const stepPath =
+    step?.kind === 'ask'
+      ? step.ask.part.thread.file
+      : step?.kind === 'agent'
+        ? undefined
+        : step?.path;
   const addComment = (body: string) => {
     // Answering settles an ask, but you stay on it until you say Next.
     setAt(here);
     const line = comment?.line;
-    const path = comment?.path ?? (step?.kind === 'ask' ? step.ask.part.thread.file : step?.path);
-    if (line && path) {
+    const path = comment?.path ?? stepPath;
+    if (comment?.threadId) props.onReply(comment.threadId, body);
+    else if (line && path) {
       const { side, number } = placeOf(line);
       if (number === undefined) return;
       const id = props.onLineComment(path, number, body, line.content, side);
@@ -177,8 +204,7 @@ export function MobileReview(props: MobileReviewProps) {
     <LookContext.Consumer>
       {(openLook) => {
         const { line } = comment;
-        const path =
-          comment?.path ?? (step?.kind === 'ask' ? step.ask.part.thread.file : step?.path);
+        const path = comment.path ?? stepPath;
         const number = line && line.type !== 'delete' ? line.newLineNumber : undefined;
         return (
           <CommentSheet
@@ -251,6 +277,15 @@ export function MobileReview(props: MobileReviewProps) {
               </div>
             }
           >
+            {agentNotes(threads).map((thread) => (
+              <AgentThread
+                key={thread.id}
+                thread={thread}
+                syntaxTheme={syntaxTheme}
+                onReply={() => setComment({ threadId: thread.id })}
+                onRemoveMessage={props.onRemoveMessage}
+              />
+            ))}
             <MobileWholeChange
               {...props.wholeChange}
               viewedFiles={viewedFiles}
@@ -279,8 +314,16 @@ export function MobileReview(props: MobileReviewProps) {
                     Undo
                   </BigButton>
                 ) : (
-                  <BigButton onClick={() => setComment({})}>
-                    {step.kind === 'ask' ? 'Follow up' : 'Comment'}
+                  <BigButton
+                    onClick={() =>
+                      setComment(step.kind === 'agent' ? { threadId: step.thread.id } : {})
+                    }
+                  >
+                    {step.kind === 'ask'
+                      ? 'Follow up'
+                      : step.kind === 'agent'
+                        ? 'Reply'
+                        : 'Comment'}
                   </BigButton>
                 )}
                 <BigButton tone="main" onClick={next}>
@@ -311,6 +354,13 @@ export function MobileReview(props: MobileReviewProps) {
               isLatest={!step.content.next}
               onTap={(line) => setComment({ line })}
               onRemoveMessage={(id) => props.onRemoveMessage(step.ask.part.thread.id, id)}
+            />
+          )}
+          {step?.kind === 'agent' && (
+            <AgentThread
+              thread={step.thread}
+              syntaxTheme={syntaxTheme}
+              onRemoveMessage={props.onRemoveMessage}
             />
           )}
           {step?.kind === 'also' && (
@@ -405,7 +455,11 @@ export function MobileReview(props: MobileReviewProps) {
               <span className={`block ${item.isDone ? 'opacity-50' : ''}`}>
                 <span className="block truncate font-bold">
                   {item.isDone && <span aria-label="Looked at">✓ </span>}
-                  {item.kind === 'ask' ? firstLine(item.ask.part.sent[0]?.body ?? '') : item.title}
+                  {item.kind === 'ask'
+                    ? firstLine(item.ask.part.sent[0]?.body ?? '')
+                    : item.kind === 'agent'
+                      ? firstLine(item.thread.messages[0]?.body ?? '')
+                      : item.title}
                 </span>
                 {item.subtitle && (
                   <span className="block truncate text-sm text-github-text-muted">

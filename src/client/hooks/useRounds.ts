@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import type { CommentThread, DiffChunk, DiffCommentMessage } from '../../types/diff';
 import { GENERAL_THREAD_PATH } from '../../utils/commentFormatting';
 import { isReviewer } from '../../utils/reviewProtocol';
+import { isAgentStarted } from '../utils/threadTurn';
 
 /** One press of Send to agent, and what came back after it. */
 export type Round = {
@@ -158,6 +159,11 @@ export type RoundContent = {
   next?: Round;
   threads: RoundThread[];
   general: RoundThread[];
+  /**
+   * Threads the agent started in this round that you sent nothing on in it, the whole change
+   * first. Round 1 also has the ones from before it, which were there when you sent.
+   */
+  fromAgent: CommentThread[];
 };
 
 /**
@@ -170,6 +176,7 @@ export function splitRounds(threads: CommentThread[], rounds: Round[]) {
     next: rounds[index + 1],
     threads: [],
     general: [],
+    fromAgent: [],
   }));
   const drafts: RoundThread[] = [];
   for (const thread of threads) {
@@ -186,6 +193,14 @@ export function splitRounds(threads: CommentThread[], rounds: Round[]) {
       if (isReviewer(message.author)) part(sentIn(message, rounds)?.n ?? -1).sent.push(message);
       else part(repliedIn(message, rounds)).replies.push(message);
     }
+    const root = thread.messages[0];
+    if (root && isAgentStarted(thread)) {
+      const n = repliedIn(root, rounds) || rounds[0]?.n;
+      const opened = contents.find((c) => c.round.n === n);
+      if (opened && !parts.get(opened.round.n)?.sent.length) {
+        opened.fromAgent.push(thread);
+      }
+    }
     for (const [n, value] of parts) {
       if (n === -1) {
         drafts.push(value);
@@ -196,6 +211,8 @@ export function splitRounds(threads: CommentThread[], rounds: Round[]) {
       (thread.file === GENERAL_THREAD_PATH ? content.general : content.threads).push(value);
     }
   }
+  const isLine = (thread: CommentThread) => Number(thread.file !== GENERAL_THREAD_PATH);
+  for (const { fromAgent } of contents) fromAgent.sort((a, b) => isLine(a) - isLine(b));
   return { contents, drafts };
 }
 

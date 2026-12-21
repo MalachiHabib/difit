@@ -220,6 +220,26 @@ describe('App Component - Clear Comments Functionality', () => {
     });
   });
 
+  it('shows what the agent says about the whole change above the files, not your own', async () => {
+    mockComments = [
+      createMockThread({
+        id: 'g',
+        filePath: 'general',
+        line: 1,
+        body: 'The gist',
+        author: 'Agent',
+      }),
+      createMockThread({ id: 'mine', filePath: 'general', line: 1, body: 'My note' }),
+    ];
+
+    renderApp();
+
+    const notes = await screen.findByRole('region', { name: 'On the whole change' });
+    expect(notes).toHaveTextContent('The gist');
+    expect(notes).toHaveTextContent('Write a reply...');
+    expect(notes).not.toHaveTextContent('My note');
+  });
+
   describe('Clean flag on Startup', () => {
     it('should clear existing comments when clearComments flag is true in response', async () => {
       const responseWithClearFlag: DiffResponse = {

@@ -27,9 +27,9 @@ import { getAgentState, type ReviewSubmissions } from '../utils/agentStatus';
 import { buildComment, isOpenLook } from '../utils/looks';
 import { createDiffSelection, getDiffSelectionKey } from '../utils/diffSelection';
 
-import { ThreadFooterContext } from './components/CommentThreadCard';
 import { ChangedLines } from './components/Rounds';
 import { ArrivalCard, RoundSteps, useArrival, useRoundStep } from './components/RoundSteps';
+import { CommentThreadCard, ThreadFooterContext } from './components/CommentThreadCard';
 import { RoundAsks } from './components/RoundAsks';
 import { ThreadChangesFooter, viewIdsOf } from './components/RoundParts';
 import { DiagramViewsContext } from './components/CommentBodyRenderer';
@@ -45,6 +45,7 @@ import { HelpModal } from './components/HelpModal';
 import { NoiseFilterButton } from './components/NoiseFilterButton';
 import { ReviewBanner } from './components/ReviewBanner';
 import { askPlace } from './utils/askReview';
+import { agentNotes } from './utils/threadTurn';
 import { SendBar } from './components/SendBar';
 import { SettingsModal } from './components/SettingsModal';
 import { WordHighlightProvider } from './contexts/WordHighlightContext';
@@ -613,6 +614,7 @@ function App() {
     [normalizedThreads],
   );
   const split = useMemo(() => splitRounds(normalizedThreads, rounds), [normalizedThreads, rounds]);
+  const wholeChangeNotes = useMemo(() => agentNotes(normalizedThreads), [normalizedThreads]);
   const threadsByFile = useMemo(() => {
     const map = new Map<string, CommentThread[]>();
     normalizedThreads.forEach((thread) => {
@@ -1141,8 +1143,7 @@ function App() {
       setPlanFocus({ page, line: Array.isArray(thread.line) ? thread.line[0] : thread.line });
       return;
     }
-    if (!widgetFilePaths.has(thread.file) && thread.file !== GENERAL_THREAD_PATH)
-      setMainView('files');
+    if (!widgetFilePaths.has(thread.file)) setMainView('files');
     if (filesByPath.has(thread.file)) ensureFilesRenderedUpTo(thread.file);
     handleNavigateToComment(thread);
     // The file may still be rendering, so look for the card a few times.
@@ -1282,6 +1283,20 @@ function App() {
     onRemoveMessage: removeMessage,
     onUpdateMessage: updateMessage,
   };
+
+  const threadCard = (thread: CommentThread) => (
+    <CommentThreadCard
+      key={thread.id}
+      thread={thread}
+      location={thread.file === GENERAL_THREAD_PATH ? 'Whole change' : undefined}
+      showAuthorBadges={showAuthorBadges}
+      onRemoveThread={removeThread}
+      onReplyToThread={handleReplyToThread}
+      onRemoveMessage={removeMessage}
+      onUpdateMessage={updateMessage}
+      syntaxTheme={settings.syntaxTheme}
+    />
+  );
 
   const activeView = reviewWidgets.length > 0 ? mainView : 'files';
   const openFile = (path: string) => {
@@ -1500,6 +1515,7 @@ function App() {
                         roundDiffUrl={(n) => getCommentApiUrl(`/api/rounds/${n}/diff`)}
                         onReply={handleReplyToThread}
                         onRemoveMessage={removeMessage}
+                        renderThread={threadCard}
                         onLineComment={(filePath, line, body, content) =>
                           addThread({
                             filePath,
@@ -1591,7 +1607,13 @@ function App() {
                           diffVersion={diffDataVersion}
                         />
                       )}
-                    />
+                    >
+                      {wholeChangeNotes.length > 0 && (
+                        <section aria-label="On the whole change" className="space-y-3 p-4">
+                          {wholeChangeNotes.map(threadCard)}
+                        </section>
+                      )}
+                    </DesktopWholeChange>
                   </div>
 
                   {lookAt && lookProps && (

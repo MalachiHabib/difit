@@ -28,6 +28,7 @@ export function DesktopWholeChange({
   hoveredIndexRef,
   onLoad,
   renderFile,
+  children,
 }: Pick<WholeChangeProps, 'files' | 'renderedFiles' | 'registerFile'> & {
   scrollRef: RefObject<HTMLElement | null>;
   /** Kept in the page while a round or the diagrams are on screen, so it keeps its place. */
@@ -36,9 +37,12 @@ export function DesktopWholeChange({
   hoveredIndexRef: RefObject<number | null>;
   onLoad: (path: string) => void;
   renderFile: (file: DiffFile, index: number) => ReactNode;
+  /** What comes above the first file, and scrolls with them. */
+  children?: ReactNode;
 }) {
   return (
     <main ref={scrollRef} className={`flex-1 overflow-y-auto ${isHidden ? 'hidden' : ''}`}>
+      {children}
       {files.map((file, fileIndex) => {
         const isRendered = renderedFiles.has(file.path);
         return (
