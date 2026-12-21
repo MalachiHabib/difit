@@ -1,7 +1,8 @@
 import { lazy, Suspense } from 'react';
 
-import type { DiffLine } from '../../types/diff';
+import type { DiffCommentMessage, DiffLine } from '../../types/diff';
 import { CommentBodyRenderer } from '../components/CommentBodyRenderer';
+import { DeleteButton } from '../components/DeleteButton';
 import { useAskChunks } from '../components/RoundAsks';
 import { viewIdsOf } from '../components/RoundParts';
 import type { RoundContent, ThreadHistory } from '../hooks/useRounds';
@@ -21,6 +22,7 @@ export function AskStep({
   diagrams = '',
   isLatest,
   onTap,
+  onRemoveMessage,
 }: {
   ask: Ask;
   content: RoundContent;
@@ -31,6 +33,7 @@ export function AskStep({
   diagrams?: string;
   isLatest: boolean;
   onTap: (line: DiffLine) => void;
+  onRemoveMessage: (messageId: string) => void;
 }) {
   const { part } = ask;
   const file = part.thread.file;
@@ -41,6 +44,19 @@ export function AskStep({
     .flatMap((reply) => viewsNamed(reply.body, known))
     .filter((id, index, all) => all.indexOf(id) === index);
   const hasCode = chunks !== null && chunks.length > 0;
+  const said = (message: DiffCommentMessage) => (
+    <div key={message.id} className="flex items-start gap-2">
+      <div className="min-w-0 flex-1">
+        <CommentBodyRenderer body={message.body} syntaxTheme={syntaxTheme} />
+      </div>
+      <DeleteButton
+        isLarge
+        label="Delete comment"
+        question={message.id === part.thread.messages[0]?.id ? 'Delete the thread?' : 'Delete?'}
+        onDelete={() => onRemoveMessage(message.id)}
+      />
+    </div>
+  );
   return (
     <>
       {followUp && (
@@ -50,15 +66,10 @@ export function AskStep({
           ))}
         </Block>
       )}
-      <Block>
-        <CommentBodyRenderer
-          body={part.sent.map((m) => m.body).join('\n\n')}
-          syntaxTheme={syntaxTheme}
-        />
-      </Block>
+      <Block>{part.sent.map(said)}</Block>
       {part.replies.map((reply) => (
         <div key={reply.id} className="px-1 text-base text-github-text-primary">
-          <CommentBodyRenderer body={reply.body} syntaxTheme={syntaxTheme} />
+          {said(reply)}
         </div>
       ))}
       {chunks?.map((chunk, index) => (

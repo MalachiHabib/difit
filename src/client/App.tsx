@@ -287,6 +287,7 @@ function App() {
   const skipNextCommentSyncRef = useRef(false);
   // Last server comment version seen; echoed back as baseVersion so the server can detect concurrent writes.
   const serverCommentVersionRef = useRef<number | null>(null);
+  const commentSyncRef = useRef(Promise.resolve());
   const pendingBootstrapAfterLocalResetRef = useRef(false);
 
   useEffect(() => {
@@ -1013,9 +1014,13 @@ function App() {
       };
     }
 
-    syncThreadsToServer(threads).catch((syncError) => {
-      console.error('Failed to sync comments:', syncError);
-    });
+    // One at a time, each on the version the last one made: overlapping writes look like someone
+    // else's, and get merged, which would bring back a comment just deleted.
+    commentSyncRef.current = commentSyncRef.current
+      .then(() => syncThreadsToServer(threads))
+      .catch((syncError) => {
+        console.error('Failed to sync comments:', syncError);
+      });
 
     return () => {
       window.removeEventListener('beforeunload', sendCommentsBeforeUnload);
@@ -1494,6 +1499,7 @@ function App() {
                         reviewKey={commentsContextKey ?? 'review'}
                         roundDiffUrl={(n) => getCommentApiUrl(`/api/rounds/${n}/diff`)}
                         onReply={handleReplyToThread}
+                        onRemoveMessage={removeMessage}
                         onLineComment={(filePath, line, body, content) =>
                           addThread({
                             filePath,

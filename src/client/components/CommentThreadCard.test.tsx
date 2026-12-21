@@ -70,19 +70,23 @@ describe('CommentThreadCard', () => {
     expect(screen.getAllByText('New')).toHaveLength(2);
   });
 
-  it('does not show delete action for replies authored by someone else', () => {
+  it('deletes a reply someone else wrote, after asking', async () => {
+    const user = userEvent.setup();
+    const onRemoveMessage = vi.fn();
     render(
       <CommentThreadCard
         thread={mockThread}
         onRemoveThread={vi.fn()}
         onReplyToThread={vi.fn().mockResolvedValue(undefined)}
-        onRemoveMessage={vi.fn()}
+        onRemoveMessage={onRemoveMessage}
         onUpdateMessage={vi.fn()}
       />,
     );
 
-    expect(screen.getByText('Reply comment')).toBeInTheDocument();
-    expect(screen.queryByTitle('Delete reply')).not.toBeInTheDocument();
+    await user.click(screen.getByTitle('Delete reply'));
+    expect(onRemoveMessage).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'Delete' }));
+    expect(onRemoveMessage).toHaveBeenCalledWith('thread-1', 'message-2');
   });
 
   it('lets you remove a note the agent left on its own', () => {
@@ -104,7 +108,7 @@ describe('CommentThreadCard', () => {
       />,
     );
 
-    expect(screen.getByTitle('Remove thread')).toBeInTheDocument();
+    expect(screen.getByTitle('Delete thread')).toBeInTheDocument();
     expect(screen.queryByTitle('Edit message')).not.toBeInTheDocument();
   });
 
@@ -127,12 +131,13 @@ describe('CommentThreadCard', () => {
     expect(onRemoveThread).toHaveBeenCalledWith('thread-1');
   });
 
-  it('starts an answered comment as one line, and keeps it on record', async () => {
+  it('starts an answered comment as one line, and can still delete it', async () => {
     const user = userEvent.setup();
+    const onRemoveThread = vi.fn();
     render(
       <CommentThreadCard
         thread={{ ...mockThread, isUnsent: false }}
-        onRemoveThread={vi.fn()}
+        onRemoveThread={onRemoveThread}
         onReplyToThread={vi.fn().mockResolvedValue(undefined)}
         onRemoveMessage={vi.fn()}
         onUpdateMessage={vi.fn()}
@@ -142,7 +147,10 @@ describe('CommentThreadCard', () => {
     expect(screen.queryByText('Reply comment')).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Expand thread' }));
     expect(screen.getByText('Reply comment')).toBeInTheDocument();
-    expect(screen.queryByTitle('Remove thread')).not.toBeInTheDocument();
+    await user.click(screen.getByTitle('Delete thread'));
+    expect(screen.getByText('Delete the whole thread?')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Delete' }));
+    expect(onRemoveThread).toHaveBeenCalledWith('thread-1');
   });
 
   it('cancels the inline delete confirmation with the cancel button', async () => {

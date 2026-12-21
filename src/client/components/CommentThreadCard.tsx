@@ -1,13 +1,13 @@
-import { Check, ChevronDown, ChevronRight, Edit2, MessageSquare, Trash2, X } from 'lucide-react';
-import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
+import { Check, ChevronDown, ChevronRight, Edit2, MessageSquare, X } from 'lucide-react';
+import React, { createContext, useContext, useState } from 'react';
 
 import { type CommentThread, type DiffCommentMessage } from '../../types/diff';
-import { useClickOutside } from '../hooks/useClickOutside';
 import { firstLine, isAck, optionAnswer, type OptionAnswer } from '../../utils/threadState';
 import { threadLocation } from '../utils/threadTurn';
 
 import { CommentBodyRenderer } from './CommentBodyRenderer';
 import { CommentForm } from './CommentForm';
+import { DeleteButton } from './DeleteButton';
 import type { AppearanceSettings } from './SettingsModal';
 import { isReviewer } from '../../utils/reviewProtocol';
 
@@ -35,32 +35,8 @@ function ThreadMessageItem({
   onClick,
 }: ThreadMessageItemProps) {
   const [isEditing, setIsEditing] = useState(false);
-  const [isConfirming, setIsConfirming] = useState(false);
-  const confirmContainerRef = useRef<HTMLDivElement>(null);
-  const confirmButtonRef = useRef<HTMLButtonElement>(null);
   const showAuthorHeader = showAuthorBadge && Boolean(message.author);
   const isUserAuthoredMessage = isReviewer(message.author);
-
-  useClickOutside(confirmContainerRef, () => setIsConfirming(false), isConfirming);
-
-  useEffect(() => {
-    if (!isConfirming) return;
-
-    confirmButtonRef.current?.focus();
-
-    // Capture phase so Escape only cancels the confirmation and never reaches
-    // surrounding Escape handlers (e.g. the CommentsListModal close hotkey).
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        event.stopPropagation();
-        setIsConfirming(false);
-      }
-    };
-
-    document.addEventListener('keydown', handleKeyDown, true);
-    return () => document.removeEventListener('keydown', handleKeyDown, true);
-  }, [isConfirming]);
 
   const handleStartEdit = (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -109,41 +85,9 @@ function ThreadMessageItem({
               syntaxTheme={syntaxTheme}
             />
           </div>
-          {isUserAuthoredMessage &&
-            (isConfirming ? (
-              <div
-                ref={confirmContainerRef}
-                className="flex shrink-0 items-center gap-1.5 pt-0.5"
-                onClick={(e) => e.stopPropagation()}
-              >
-                <span className="whitespace-nowrap text-xs text-github-text-secondary">
-                  Delete?
-                </span>
-                <button
-                  ref={confirmButtonRef}
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setIsConfirming(false);
-                    onDelete?.();
-                  }}
-                  className="whitespace-nowrap rounded border border-github-border bg-github-bg-tertiary px-2 py-1 text-xs font-medium text-github-danger transition-all hover:bg-github-bg-primary"
-                >
-                  Delete
-                </button>
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setIsConfirming(false);
-                  }}
-                  className="whitespace-nowrap rounded border border-github-border bg-github-bg-tertiary px-2 py-1 text-xs text-github-text-primary transition-all hover:bg-github-bg-primary"
-                >
-                  Cancel
-                </button>
-              </div>
-            ) : (
-              <div className="flex shrink-0 items-start gap-2 pt-0.5">
+          {(isUserAuthoredMessage || onDelete) && (
+            <div className="flex shrink-0 items-start gap-2 pt-0.5">
+              {isUserAuthoredMessage && (
                 <button
                   type="button"
                   onClick={handleStartEdit}
@@ -152,22 +96,10 @@ function ThreadMessageItem({
                 >
                   <Edit2 size={12} />
                 </button>
-                {onDelete && (
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setIsConfirming(true);
-                    }}
-                    className="rounded border border-github-border bg-github-bg-tertiary p-1.5 text-github-danger transition-all hover:bg-github-bg-primary"
-                    title="Delete reply"
-                    aria-label="Delete reply"
-                  >
-                    <Trash2 size={12} />
-                  </button>
-                )}
-              </div>
-            ))}
+              )}
+              {onDelete && <DeleteButton label="Delete reply" onDelete={onDelete} />}
+            </div>
+          )}
         </>
       ) : (
         <CommentForm
@@ -247,12 +179,9 @@ export function CommentThreadCard({
   const answer =
     isReviewer(lastMessage.author) && !thread.isUnsent ? undefined : optionAnswer(thread);
 
-  // What you sent stays on record: only a comment that hasn't gone out can be taken back, or a
-  // note the agent left on its own.
-  const isAgentNote = !thread.messages.some((message) => isReviewer(message.author));
-  const canRemove =
-    isAgentNote ||
-    (thread.isUnsent !== false && thread.messages.every((message) => isReviewer(message.author)));
+  // Only a comment that hasn't gone out goes without asking: nobody has read it yet.
+  const isDraft =
+    thread.isUnsent === true && thread.messages.every((message) => isReviewer(message.author));
 
   return (
     <div
@@ -320,7 +249,7 @@ export function CommentThreadCard({
             </button>
           )}
         </div>
-        {!isCollapsed && canRemove && (
+        {isDraft ? (
           <button
             type="button"
             onClick={(e) => {
@@ -334,6 +263,12 @@ export function CommentThreadCard({
             <X size={12} />
             Remove
           </button>
+        ) : (
+          <DeleteButton
+            label="Delete thread"
+            question={thread.messages.length > 1 ? 'Delete the whole thread?' : 'Delete?'}
+            onDelete={() => onRemoveThread(thread.id)}
+          />
         )}
       </div>
 
@@ -364,12 +299,18 @@ export function CommentThreadCard({
 
           {replies.slice(hiddenReplies).map((message) =>
             !isReviewer(message.author) && isAck(message.body) ? (
-              <p
+              <div
                 key={message.id}
                 className="ml-4 flex items-center gap-1 border-l border-github-border pl-3 text-xs text-github-text-muted"
               >
                 <Check size={12} /> Acknowledged by {message.author || 'agent'}
-              </p>
+                <span className="ml-auto">
+                  <DeleteButton
+                    label="Delete reply"
+                    onDelete={() => onRemoveMessage(thread.id, message.id)}
+                  />
+                </span>
+              </div>
             ) : (
               <div key={message.id} className="ml-4 border-l border-github-border pl-3">
                 <ThreadMessageItem

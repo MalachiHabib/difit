@@ -1,6 +1,7 @@
 import type { CommentThread, DiffChunk, DiffLine } from '../../types/diff';
 import { isReviewer } from '../../utils/reviewProtocol';
 import { CommentBodyRenderer } from '../components/CommentBodyRenderer';
+import { DeleteButton } from '../components/DeleteButton';
 
 import { placeOf } from './CommentSheet';
 import { Block, CodeLines, type SyntaxTheme } from './ui';
@@ -13,6 +14,7 @@ export function FileStep({
   syntaxTheme,
   isCondensed,
   onTap,
+  onRemoveMessage,
 }: {
   path: string;
   chunks: DiffChunk[];
@@ -20,6 +22,7 @@ export function FileStep({
   syntaxTheme?: SyntaxTheme;
   isCondensed?: boolean;
   onTap: (line: DiffLine) => void;
+  onRemoveMessage: (threadId: string, messageId: string) => void;
 }) {
   const messagesOn = (line: DiffLine) => {
     const { side, number } = placeOf(line);
@@ -28,7 +31,9 @@ export function FileStep({
         const at = Array.isArray(thread.line) ? thread.line[1] : thread.line;
         return thread.file === path && (thread.side ?? 'new') === side && at === number;
       })
-      .flatMap((thread) => thread.messages);
+      .flatMap((thread) =>
+        thread.messages.map((message, index) => ({ thread, message, isRoot: index === 0 })),
+      );
   };
   if (chunks.length === 0) return <Block>Nothing to show</Block>;
   return chunks.map((chunk, index) => (
@@ -40,14 +45,22 @@ export function FileStep({
       isCondensed={isCondensed}
       onTap={onTap}
       after={(line) =>
-        messagesOn(line).map((message) => (
+        messagesOn(line).map(({ thread, message, isRoot }) => (
           <div
             key={message.id}
-            className={`border-l-4 bg-github-bg-secondary p-3 font-sans text-base ${
+            className={`flex items-start gap-2 border-l-4 bg-github-bg-secondary p-3 font-sans text-base ${
               isReviewer(message.author) ? 'border-github-warning' : 'border-[#a371f7]'
             }`}
           >
-            <CommentBodyRenderer body={message.body} syntaxTheme={syntaxTheme} />
+            <div className="min-w-0 flex-1">
+              <CommentBodyRenderer body={message.body} syntaxTheme={syntaxTheme} />
+            </div>
+            <DeleteButton
+              isLarge
+              label="Delete comment"
+              question={isRoot && thread.messages.length > 1 ? 'Delete the thread?' : 'Delete?'}
+              onDelete={() => onRemoveMessage(thread.id, message.id)}
+            />
           </div>
         ))
       }

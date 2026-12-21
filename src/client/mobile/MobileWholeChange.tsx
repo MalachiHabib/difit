@@ -21,12 +21,14 @@ export function MobileWholeChange({
   threads,
   syntaxTheme,
   onTap,
+  onRemoveMessage,
 }: WholeChangeProps & {
   viewedFiles: ReadonlySet<string>;
   onToggleViewed: (path: string) => void;
   threads: CommentThread[];
   syntaxTheme?: SyntaxTheme;
   onTap: (path: string, line: DiffLine) => void;
+  onRemoveMessage: (threadId: string, messageId: string) => void;
 }) {
   return files.map((file) => {
     const { path } = file;
@@ -103,6 +105,7 @@ export function MobileWholeChange({
                 syntaxTheme={syntaxTheme}
                 isCondensed
                 onTap={(line) => onTap(path, line)}
+                onRemoveMessage={onRemoveMessage}
               />
             </div>
           ))}

@@ -258,6 +258,7 @@ export function MobileReview(props: MobileReviewProps) {
               threads={threads}
               syntaxTheme={syntaxTheme}
               onTap={(path, line) => setComment({ path, line })}
+              onRemoveMessage={props.onRemoveMessage}
             />
           </Screen>
         </div>
@@ -309,6 +310,7 @@ export function MobileReview(props: MobileReviewProps) {
               diagrams={diagramsAfter(step.content, props.diagramSource)}
               isLatest={!step.content.next}
               onTap={(line) => setComment({ line })}
+              onRemoveMessage={(id) => props.onRemoveMessage(step.ask.part.thread.id, id)}
             />
           )}
           {step?.kind === 'also' && (
@@ -318,6 +320,7 @@ export function MobileReview(props: MobileReviewProps) {
               threads={threads}
               syntaxTheme={syntaxTheme}
               onTap={(line) => setComment({ line })}
+              onRemoveMessage={props.onRemoveMessage}
             />
           )}
           {!step && (

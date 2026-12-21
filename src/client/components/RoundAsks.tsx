@@ -58,6 +58,7 @@ import { AskPeek } from './AskPeek';
 import { CommentBodyRenderer } from './CommentBodyRenderer';
 import { CommentForm } from './CommentForm';
 import { commitHeading, CommitSteps } from './CommitSteps';
+import { DeleteButton } from './DeleteButton';
 import { plural, viewIdsOf } from './RoundParts';
 import type { AppearanceSettings } from './SettingsModal';
 
@@ -100,6 +101,8 @@ type Props = {
   /** Where round `n`'s own diff comes from. */
   roundDiffUrl: (n: number) => string;
   onReply: (threadId: string, body: string) => Promise<void>;
+  /** Deletes a message, or its whole thread when it's the first one. */
+  onRemoveMessage: (threadId: string, messageId: string) => void;
   /** An ask to open on, once. */
   focus: string | null;
   onFocused: () => void;
@@ -373,6 +376,7 @@ export function RoundAsks(props: Props) {
                 setMark(n, id, 'follow');
                 advance(id);
               }}
+              onRemoveMessage={(id) => props.onRemoveMessage(currentAsk.part.thread.id, id)}
               onUndo={() => setMark(n, currentAsk.part.thread.id, null)}
             />
           )}
@@ -576,11 +580,16 @@ function Said({
   messages,
   syntaxTheme,
   muted,
+  rootId,
+  onDelete,
 }: {
   who: string;
   messages: DiffCommentMessage[];
   syntaxTheme?: AppearanceSettings['syntaxTheme'];
   muted?: boolean;
+  /** The message that started the thread: deleting it deletes the thread. */
+  rootId: string | undefined;
+  onDelete: (messageId: string) => void;
 }) {
   const agent = who.startsWith('Agent');
   return (
@@ -594,7 +603,16 @@ function Said({
       </div>
       <div className={`${muted ? 'text-sm' : 'text-[15px]'} text-github-text-primary`}>
         {messages.map((message) => (
-          <CommentBodyRenderer key={message.id} body={message.body} syntaxTheme={syntaxTheme} />
+          <div key={message.id} className="flex items-start gap-3">
+            <div className="min-w-0 flex-1">
+              <CommentBodyRenderer body={message.body} syntaxTheme={syntaxTheme} />
+            </div>
+            <DeleteButton
+              label="Delete comment"
+              question={message.id === rootId ? 'Delete the whole thread?' : 'Delete?'}
+              onDelete={() => onDelete(message.id)}
+            />
+          </div>
         ))}
       </div>
     </div>
@@ -648,6 +666,7 @@ function AskPane({
   onFollowUp,
   onCancelReply,
   onReply,
+  onRemoveMessage,
   onUndo,
 }: {
   ask: Ask;
@@ -665,6 +684,7 @@ function AskPane({
   onFollowUp: () => void;
   onCancelReply: () => void;
   onReply: (body: string) => Promise<void>;
+  onRemoveMessage: (messageId: string) => void;
   onUndo: () => void;
 }) {
   const { part } = ask;
@@ -673,6 +693,7 @@ function AskPane({
   // The comment that started the thread, when it was sent in an earlier round.
   const earlier = part.thread.messages[0];
   const startedEarlier = earlier !== undefined && !part.sent.some((m) => m.id === earlier.id);
+  const said = { syntaxTheme, rootId: earlier?.id, onDelete: onRemoveMessage };
   const known = viewIdsOf(diagramSource);
   const views = [
     ...lensViewsFor(diagramSource, file, place.range),
@@ -704,13 +725,9 @@ function AskPane({
       </header>
 
       <div className="space-y-3">
-        {startedEarlier && (
-          <Said who="You, earlier" messages={[earlier]} syntaxTheme={syntaxTheme} muted />
-        )}
-        <Said who="You" messages={part.sent} syntaxTheme={syntaxTheme} />
-        {part.replies.length > 0 && (
-          <Said who="Agent" messages={part.replies} syntaxTheme={syntaxTheme} />
-        )}
+        {startedEarlier && <Said who="You, earlier" messages={[earlier]} {...said} muted />}
+        <Said who="You" messages={part.sent} {...said} />
+        {part.replies.length > 0 && <Said who="Agent" messages={part.replies} {...said} />}
       </div>
 
       {chunks && chunks.length > 0 && (

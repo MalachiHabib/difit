@@ -179,6 +179,16 @@ describe('MobileReview', () => {
     expect(screen.getByText('rename this')).toBeInTheDocument();
   });
 
+  it('deletes a comment on a line, after asking', () => {
+    const { onRemoveMessage } = show({
+      threads: [thread('t1', 'Rename this', '2026-01-01T00:00:00Z')],
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Delete comment' }));
+    expect(onRemoveMessage).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    expect(onRemoveMessage).toHaveBeenCalledWith('t1', 't1-m');
+  });
+
   it('shows what you wrote before it goes, to remove or send', () => {
     const value = show({ threads: [thread('t', 'rename this', '2026-01-01T00:00:00Z')] });
     fireEvent.click(screen.getByRole('button', { name: 'Send 1' }));
