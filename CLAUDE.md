@@ -14,5 +14,3 @@ every review. Goal: work on several changes at once, understand the code, and st
 - **Agents talk to difit only through the CLI** (`comment`, `commit propose`, `noise hide`, `hub
 --ensure`). Shared protocol strings live in `src/utils/reviewProtocol.ts`.
 - **Fast.** Watch files and push changes to the page; don't poll or fan out requests.
-- **Pushing.** In this repo only, Claude may push to `main` and feature branches without asking
-  for confirmation. Still commit locally first, and never force-push.
