@@ -61,7 +61,7 @@ describe('useDiffComments', () => {
       act(() => {
         result.current.addComment({
           filePath: 'src/client/components/CommentForm.tsx',
-          body: 'コメント内容',
+          body: 'Comment body',
           side: 'new',
           line: 42,
         });
@@ -71,7 +71,7 @@ describe('useDiffComments', () => {
       expect(comment).toBeDefined();
       const prompt = result.current.generatePrompt(comment!.id);
 
-      expect(prompt).toBe('src/client/components/CommentForm.tsx:L42\nコメント内容');
+      expect(prompt).toBe('src/client/components/CommentForm.tsx:L42\nComment body');
     });
 
     it('should format multi-line comment correctly', () => {
@@ -80,7 +80,7 @@ describe('useDiffComments', () => {
       act(() => {
         result.current.addComment({
           filePath: 'src/client/components/CommentForm.tsx',
-          body: '複数行',
+          body: 'Several lines',
           side: 'new',
           line: { start: 36, end: 39 },
         });
@@ -90,7 +90,7 @@ describe('useDiffComments', () => {
       expect(comment).toBeDefined();
       const prompt = result.current.generatePrompt(comment!.id);
 
-      expect(prompt).toBe('src/client/components/CommentForm.tsx:L36-L39\n複数行');
+      expect(prompt).toBe('src/client/components/CommentForm.tsx:L36-L39\nSeveral lines');
     });
 
     it('should return empty string for non-existent comment', () => {
@@ -115,7 +115,7 @@ describe('useDiffComments', () => {
       act(() => {
         result.current.addComment({
           filePath: 'src/client/components/CommentForm.tsx',
-          body: '複数行',
+          body: 'Several lines',
           side: 'new',
           line: { start: 36, end: 39 },
         });
@@ -124,7 +124,7 @@ describe('useDiffComments', () => {
       act(() => {
         result.current.addComment({
           filePath: 'src/client/components/CommentForm.tsx',
-          body: 'コメント内容',
+          body: 'Comment body',
           side: 'new',
           line: 42,
         });
@@ -146,10 +146,10 @@ describe('useDiffComments', () => {
       const expected = `diff main...feature-branch (abc1234...def5678)
 =====
 src/client/components/CommentForm.tsx:L36-L39
-複数行
+Several lines
 =====
 src/client/components/CommentForm.tsx:L42
-コメント内容`;
+Comment body`;
 
       expect(prompt).toBe(expected);
     });

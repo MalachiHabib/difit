@@ -112,7 +112,7 @@ const codeFenceDiffChunks: MergedChunk[] = [
     lines: [
       {
         type: 'context',
-        content: 'AIエージェントから使えるようにする',
+        content: 'Make it available to agents',
         oldLineNumber: 1,
         newLineNumber: 1,
       },
@@ -120,13 +120,13 @@ const codeFenceDiffChunks: MergedChunk[] = [
       { type: 'context', content: '```bash', oldLineNumber: 3, newLineNumber: 3 },
       {
         type: 'delete',
-        content: 'npx skills add yoshiko-pg/difit # エージェントにスキルを追加',
+        content: 'npx skills add example/tool # add the skill',
         oldLineNumber: 4,
         newLineNumber: undefined,
       },
       {
         type: 'add',
-        content: 'npx skills add yoshiko-pg/difit # エージェントにスキル群を追加',
+        content: 'npx skills add example/tool # add all the skills',
         oldLineNumber: undefined,
         newLineNumber: 4,
       },
@@ -134,7 +134,7 @@ const codeFenceDiffChunks: MergedChunk[] = [
       { type: 'context', content: '', oldLineNumber: 6, newLineNumber: 6 },
       {
         type: 'context',
-        content: 'インストールされる主な skill:',
+        content: 'Main skills installed:',
         oldLineNumber: 7,
         newLineNumber: 7,
       },
@@ -335,15 +335,11 @@ describe('MarkdownDiffViewer', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Diff Preview' }));
 
-    const oldLine = screen.getByText(
-      'npx skills add yoshiko-pg/difit # エージェントにスキルを追加',
-    );
-    const newLine = screen.getByText(
-      'npx skills add yoshiko-pg/difit # エージェントにスキル群を追加',
-    );
+    const oldLine = screen.getByText('npx skills add example/tool # add the skill');
+    const newLine = screen.getByText('npx skills add example/tool # add all the skills');
 
     expect(oldLine.closest('.markdown-preview-code')).toContainElement(newLine);
-    expect(screen.getByText('インストールされる主な skill:')).toBeInTheDocument();
+    expect(screen.getByText('Main skills installed:')).toBeInTheDocument();
     expect(screen.queryByText('```bash')).not.toBeInTheDocument();
     expect(screen.queryByText('```')).not.toBeInTheDocument();
   });
