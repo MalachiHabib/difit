@@ -39,8 +39,8 @@ every round, so the user is never left waiting.
    ```
 
 4. **Diagram, always.** Draw how the change works as a whole, so the user can take it in before
-   reading lines. Write it as LikeC4 to `overview.c4` in the review folder. In the satac repo
-   follow `satac-context-map`; elsewhere use the same shape: one box per module or outside system
+   reading lines. Write it as LikeC4 to `overview.c4` in the review folder. Follow the repo's
+   diagram conventions if it has any; otherwise draw one box per module or outside system
    the change touches, one arrow per call labelled with the method, the change marked in colour,
    and a `dynamic view` of the main flow in call order. Link each view to its code with `// lens`
    and `// files` lines (see Diagrams in `steer-review`). Run `difit widget check` until `OK`.
