@@ -33,10 +33,28 @@ function track(event: React.MouseEvent, onMove: (dx: number, dy: number) => void
     window.removeEventListener('mousemove', move);
     window.removeEventListener('mouseup', up);
     document.body.style.userSelect = '';
+    shield.remove();
   };
   document.body.style.userSelect = 'none';
+  // Over the whole page, so a frame in the window can't swallow the pointer.
+  const shield = document.createElement('div');
+  shield.style.cssText = 'position: fixed; inset: 0; z-index: 2147483647;';
+  shield.style.cursor = getComputedStyle(event.target as Element).cursor;
+  document.body.append(shield);
   window.addEventListener('mousemove', move);
   window.addEventListener('mouseup', up);
+}
+
+/** A place in the middle of the page for a window up to `w` by `h`. */
+export function centered(w: number, h: number): Rect {
+  const width = Math.min(w, window.innerWidth - 32);
+  const height = Math.min(h, window.innerHeight - 32);
+  return {
+    x: (window.innerWidth - width) / 2,
+    y: (window.innerHeight - height) / 2,
+    w: width,
+    h: height,
+  };
 }
 
 type Props = {
@@ -57,6 +75,10 @@ type Props = {
   onPlaced?: () => void;
   /** When set, shows a close button in the title bar. */
   onClose?: () => void;
+  /** Names the close button. */
+  closeLabel?: string;
+  /** Raises the window over other windows. */
+  zIndex?: number;
   /** Highlights the border, for example to show a mode is on. */
   accent?: boolean;
   children: ReactNode;
@@ -71,6 +93,8 @@ export function FloatingWindow({
   fit: initialFit,
   onPlaced,
   onClose,
+  closeLabel = 'Close',
+  zIndex,
   accent,
   children,
 }: Props) {
@@ -132,7 +156,7 @@ export function FloatingWindow({
       className={`fixed z-40 flex flex-col rounded-lg border bg-github-bg-primary shadow-xl ${
         accent ? 'border-[#a371f7]' : 'border-github-border'
       }`}
-      style={style}
+      style={{ ...style, zIndex }}
     >
       <div
         className="flex cursor-move select-none items-center gap-2 border-b border-github-border px-3 py-1.5 text-xs"
@@ -148,7 +172,7 @@ export function FloatingWindow({
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close"
+            aria-label={closeLabel}
             className="-my-1 flex h-8 w-8 items-center justify-center rounded-md text-github-text-secondary hover:bg-github-bg-tertiary hover:text-github-text-primary"
           >
             <X size={20} />

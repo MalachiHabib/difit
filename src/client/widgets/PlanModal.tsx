@@ -1,10 +1,11 @@
-import { FileText, X } from 'lucide-react';
+import { FileText } from 'lucide-react';
 import { useEffect, useRef, useState, type SyntheticEvent } from 'react';
 import { createPortal } from 'react-dom';
 
 import type { CommentThread, ReviewWidget } from '../../types/diff';
 import { CommentForm } from '../components/CommentForm';
 import { CommentThreadCard } from '../components/CommentThreadCard';
+import { centered, FloatingWindow } from '../components/FloatingWindow';
 
 import type { WidgetComments } from './ReviewOverview';
 
@@ -45,7 +46,7 @@ type PlanModalProps = {
   focus?: PlanFocus;
 };
 
-/** Shows the review's plan pages in a dialog over the diff, one tab per page, with their comments beside them. */
+/** Shows the review's plan pages in a window over the diff, one tab per page, with their comments beside them. */
 export function PlanModal({ plans, onClose, comments, focus }: PlanModalProps) {
   const [selected, setSelected] = useState(focus?.page ?? 0);
   const [frameDoc, setFrameDoc] = useState<Document | null>(null);
@@ -99,94 +100,74 @@ export function PlanModal({ plans, onClose, comments, focus }: PlanModalProps) {
 
   // Rendered into the body so no sticky header or diagram toolbar in the page can sit above it.
   return createPortal(
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-label={planLabel(active, activeIndex)}
-      className="fixed inset-0 z-[2000] flex bg-black/60 p-6"
-      onClick={onClose}
-    >
-      <div
-        className="flex min-w-0 flex-1 flex-col overflow-hidden rounded-md border border-github-border bg-github-bg-primary"
-        onClick={(event) => event.stopPropagation()}
-      >
-        <header className="flex flex-wrap items-center gap-3 border-b border-github-border bg-github-bg-secondary px-5 py-3">
+    <FloatingWindow
+      label={planLabel(active, activeIndex)}
+      title={
+        <>
           <span className="flex items-center gap-2 text-sm font-semibold text-github-text-primary">
             <FileText size={16} className="text-github-accent" />
             Plan
           </span>
           <PlanTabs plans={plans} active={active} onSelect={selectPage} />
-          <div className="ml-auto flex items-center gap-2">
-            <button
-              type="button"
-              onClick={onClose}
-              title="Close (Esc)"
-              aria-label="Close plan"
-              className="rounded p-1 text-github-text-secondary hover:bg-github-bg-tertiary hover:text-github-text-primary"
-            >
-              <X size={16} />
-            </button>
-          </div>
-        </header>
-        <div className="flex min-h-0 flex-1">
-          {/* No scripts in the page run, and its links stay inside the frame or open a new tab. */}
-          <iframe
-            title={planLabel(active, activeIndex)}
-            srcDoc={active.source}
-            sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox"
-            onLoad={handleLoad}
-            className="min-h-0 min-w-0 flex-1 border-0 bg-github-bg-primary"
-          />
-          {comments && (
-            <aside
-              aria-label="Plan comments"
-              className="w-96 shrink-0 space-y-3 overflow-y-auto border-l border-github-border bg-github-bg-secondary p-3"
-            >
-              {draft && (
-                <div>
-                  <blockquote className="mx-3 line-clamp-3 border-l-2 border-github-border pl-2 text-xs text-github-text-secondary">
-                    {draft.snapshot}
-                  </blockquote>
-                  <CommentForm
-                    onSubmit={async (body) => {
-                      await comments.onAddComment(
-                        filePath,
-                        draft.line,
-                        body,
-                        draft.snapshot,
-                        'new',
-                      );
-                      setDraft(null);
-                    }}
-                    onCancel={() => setDraft(null)}
-                    syntaxTheme={comments.syntaxTheme}
-                  />
-                </div>
-              )}
-              {threads.map((thread) => (
-                <CommentThreadCard
-                  key={thread.id}
-                  thread={thread}
-                  location={`Block ${String(thread.line)}`}
-                  showAuthorBadges={comments.showAuthorBadges}
-                  onRemoveThread={comments.onRemoveThread}
-                  onReplyToThread={comments.onReplyToThread}
-                  onRemoveMessage={comments.onRemoveMessage}
-                  onUpdateMessage={comments.onUpdateMessage}
-                  onClick={() => frameDoc && flashBlock(frameDoc, threadLine(thread))}
+        </>
+      }
+      initial={centered(window.innerWidth - 48, window.innerHeight - 48)}
+      zIndex={2000}
+      closeLabel="Close plan"
+      onClose={onClose}
+    >
+      <div className="flex h-full min-h-0">
+        {/* No scripts in the page run, and its links stay inside the frame or open a new tab. */}
+        <iframe
+          title={planLabel(active, activeIndex)}
+          srcDoc={active.source}
+          sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox"
+          onLoad={handleLoad}
+          className="min-h-0 min-w-0 flex-1 border-0 bg-github-bg-primary"
+        />
+        {comments && (
+          <aside
+            aria-label="Plan comments"
+            className="w-96 shrink-0 space-y-3 overflow-y-auto border-l border-github-border bg-github-bg-secondary p-3"
+          >
+            {draft && (
+              <div>
+                <blockquote className="mx-3 line-clamp-3 border-l-2 border-github-border pl-2 text-xs text-github-text-secondary">
+                  {draft.snapshot}
+                </blockquote>
+                <CommentForm
+                  onSubmit={async (body) => {
+                    await comments.onAddComment(filePath, draft.line, body, draft.snapshot, 'new');
+                    setDraft(null);
+                  }}
+                  onCancel={() => setDraft(null)}
                   syntaxTheme={comments.syntaxTheme}
                 />
-              ))}
-              {!draft && threads.length === 0 && (
-                <p className="text-xs text-github-text-muted">
-                  Hover a heading, paragraph, list item or table row and press + to comment on it.
-                </p>
-              )}
-            </aside>
-          )}
-        </div>
+              </div>
+            )}
+            {threads.map((thread) => (
+              <CommentThreadCard
+                key={thread.id}
+                thread={thread}
+                location={`Block ${String(thread.line)}`}
+                showAuthorBadges={comments.showAuthorBadges}
+                onRemoveThread={comments.onRemoveThread}
+                onReplyToThread={comments.onReplyToThread}
+                onRemoveMessage={comments.onRemoveMessage}
+                onUpdateMessage={comments.onUpdateMessage}
+                onClick={() => frameDoc && flashBlock(frameDoc, threadLine(thread))}
+                syntaxTheme={comments.syntaxTheme}
+              />
+            ))}
+            {!draft && threads.length === 0 && (
+              <p className="text-xs text-github-text-muted">
+                Hover a heading, paragraph, list item or table row and press + to comment on it.
+              </p>
+            )}
+          </aside>
+        )}
       </div>
-    </div>,
+    </FloatingWindow>,
     document.body,
   );
 }

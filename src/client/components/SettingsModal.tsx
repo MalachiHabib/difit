@@ -1,4 +1,4 @@
-import { Settings, X } from 'lucide-react';
+import { Settings } from 'lucide-react';
 import { useState, useEffect } from 'react';
 import { useHotkeysContext } from 'react-hotkeys-hook';
 
@@ -17,6 +17,7 @@ import {
   getThemesForResolvedTheme,
   isSyntaxThemeForResolvedTheme,
 } from '../utils/themeLoader';
+import { centered, FloatingWindow } from './FloatingWindow';
 import { Tooltip } from './Tooltip';
 
 interface EditorSettings {
@@ -194,21 +195,21 @@ export function SettingsModal({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 flex items-center justify-center z-50 pointer-events-none">
-      <div className="bg-github-bg-secondary border border-github-border rounded-lg w-full max-w-3xl mx-4 pointer-events-auto overflow-hidden">
-        <div className="flex items-center justify-between p-4 border-b border-github-border">
-          <h2 className="text-lg font-semibold text-github-text-primary flex items-center gap-2">
-            <Settings size={20} />
-            Settings
-          </h2>
-          <button
-            onClick={onClose}
-            className="text-github-text-secondary hover:text-github-text-primary p-1"
-          >
-            <X size={18} />
-          </button>
-        </div>
-
+    <FloatingWindow
+      label="Settings"
+      title={
+        <h2 className="flex items-center gap-2 text-sm font-semibold text-github-text-primary">
+          <Settings size={16} />
+          Settings
+        </h2>
+      }
+      initial={centered(768, 620)}
+      fit="down"
+      zIndex={50}
+      closeLabel="Close settings"
+      onClose={onClose}
+    >
+      <div className="h-full min-h-0 overflow-y-auto bg-github-bg-secondary">
         <div className="flex flex-col sm:flex-row min-h-[420px]">
           <nav
             aria-label="Settings sections"
@@ -556,7 +557,7 @@ export function SettingsModal({
           </button>
         </div>
       </div>
-    </div>
+    </FloatingWindow>
   );
 }
 

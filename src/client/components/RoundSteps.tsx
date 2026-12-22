@@ -1,7 +1,9 @@
-import { ChevronLeft, ChevronRight, CornerDownLeft, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, CornerDownLeft } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 
 import type { Round } from '../hooks/useRounds';
+
+import { FloatingWindow } from './FloatingWindow';
 
 const SEEN_KEY = 'difit.roundsSeen';
 
@@ -109,33 +111,33 @@ export function ArrivalCard({
     return () => window.removeEventListener('keydown', onKey);
   }, [onOpen]);
   return (
-    <div
-      role="dialog"
-      aria-label={`Round ${round.n} is ready`}
-      className="fixed bottom-16 right-6 z-50 w-80 rounded-lg border border-github-border bg-github-bg-primary p-4 shadow-xl"
+    <FloatingWindow
+      label={`Round ${round.n} is ready`}
+      title={
+        <>
+          <span className="h-2 w-2 shrink-0 rounded-full bg-[#a371f7]" />
+          <span className="text-sm font-semibold text-github-text-primary">
+            Round {round.n} is ready
+          </span>
+        </>
+      }
+      // Above the send bar, in the corner.
+      initial={{ x: window.innerWidth - 344, y: window.innerHeight - 224, w: 320, h: 160 }}
+      fit="up"
+      zIndex={50}
+      closeLabel="Dismiss"
+      onClose={onDismiss}
     >
-      <div className="flex items-start gap-2">
-        <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-[#a371f7]" />
-        <div className="flex-1">
-          <p className="font-semibold text-github-text-primary">Round {round.n} is ready</p>
-        </div>
+      <div className="p-3">
         <button
           type="button"
-          onClick={onDismiss}
-          aria-label="Dismiss"
-          className="text-github-text-muted hover:text-github-text-primary"
+          onClick={onOpen}
+          className="flex w-full items-center justify-center gap-2 rounded-md bg-github-accent py-1.5 text-sm font-semibold text-white"
         >
-          <X size={14} />
+          Open round {round.n} <CornerDownLeft size={13} />
         </button>
       </div>
-      <button
-        type="button"
-        onClick={onOpen}
-        className="mt-3 flex w-full items-center justify-center gap-2 rounded-md bg-github-accent py-1.5 text-sm font-semibold text-white"
-      >
-        Open round {round.n} <CornerDownLeft size={13} />
-      </button>
-    </div>
+    </FloatingWindow>
   );
 }
 

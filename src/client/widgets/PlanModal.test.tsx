@@ -25,7 +25,7 @@ describe('PlanModal', () => {
     expect(screen.getByTitle('Plan 2')).toHaveAttribute('srcdoc', '<p>second page</p>');
   });
 
-  it('closes on Escape, the close button and a click outside the page', () => {
+  it('closes on Escape and the close button, not on a click in the window', () => {
     const onClose = vi.fn();
     render(<PlanModal plans={plans.slice(0, 1)} onClose={onClose} />);
 
@@ -33,7 +33,7 @@ describe('PlanModal', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Close plan' }));
     fireEvent.click(screen.getByRole('dialog'));
 
-    expect(onClose).toHaveBeenCalledTimes(3);
+    expect(onClose).toHaveBeenCalledTimes(2);
   });
 
   it('numbers top-level blocks in document order', () => {
