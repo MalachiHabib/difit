@@ -60,6 +60,7 @@ import {
   type CommentThread,
   type DiffCommentThread,
   type DiffResponse,
+  type CodeView,
   type DiffSelection,
   type GeneratedStatusResponse,
   type RevisionsResponse,
@@ -85,6 +86,8 @@ interface ServerOptions {
   diffMode?: DiffMode;
   repoPath?: string;
   contextLines?: number;
+  /** The view every file opens in, over the reviewer's saved choice. */
+  view?: CodeView;
   title?: string;
   description?: string;
   widgets?: ReviewWidget[];
@@ -704,6 +707,7 @@ export async function startServer(
       sharedRepositoryId,
       title: options.title,
       description: options.description,
+      view: options.view,
       repoName: options.stdinDiff ? undefined : basename(repositoryPath),
       branch: options.stdinDiff ? undefined : branchLabel(repositoryPath, requestedTargetCommitish),
       hue,

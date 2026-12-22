@@ -8,7 +8,13 @@ import { basename } from 'node:path';
 
 import { branchLabel, startServer } from '../server/server.js';
 import { registerSession } from '../server/sessionRegistry.js';
-import { type CommentImport, type DiffSelection, type ReviewWidget } from '../types/diff.js';
+import {
+  type CodeView,
+  type CommentImport,
+  type DiffSelection,
+  type ReviewWidget,
+} from '../types/diff.js';
+import { parseCodeView } from '../utils/codeView.js';
 import { createDiffSelection } from '../utils/diffSelection.js';
 import { parseWidgetOptions } from '../utils/widgets.js';
 import { DiffMode } from '../types/watch.js';
@@ -103,6 +109,7 @@ interface CliOptions {
   mergeBase?: boolean;
   title?: string;
   description?: string;
+  view?: string;
 }
 
 const program = new Command();
@@ -158,6 +165,10 @@ program
     '--merge-base',
     'resolve the base revision with git merge-base before diffing (Git revision mode only)',
   )
+  .option(
+    '--view <view>',
+    'open every file as "diff" (its changes) or "file" (the whole file, comments on any line)',
+  )
   .option('--title <title>', 'custom browser tab title for this review session')
   .option('--description <text>', 'a short summary of the change, shown in the banner at the top')
   .action(async (commitish: string, compareWith: string | undefined, options: CliOptions) => {
@@ -175,6 +186,18 @@ program
       ) {
         console.error('Error: --context must be a non-negative integer');
         process.exit(1);
+      }
+
+      let view: CodeView | undefined;
+      if (options.view !== undefined) {
+        try {
+          view = parseCodeView(options.view);
+        } catch (error) {
+          console.error(
+            `Error: ${error instanceof Error ? error.message : 'Invalid --view value'}`,
+          );
+          process.exit(1);
+        }
       }
 
       if (options.background && !isBackgroundChild) {
@@ -220,6 +243,10 @@ program
         }
         if (options.mergeBase) {
           console.error('Error: --merge-base option cannot be used with stdin diff');
+          process.exit(1);
+        }
+        if (view === 'file') {
+          console.error('Error: --view file cannot be used with stdin diff (there are no files)');
           process.exit(1);
         }
         // Read unified diff from stdin
@@ -315,6 +342,7 @@ program
         contextLines: options.context,
         diffMode: determineDiffMode(selection, compareWith),
         repoPath,
+        view,
         title: options.title,
         description: options.description,
         ...(commentImports.length > 0 ? { commentImports } : {}),

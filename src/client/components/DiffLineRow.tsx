@@ -26,6 +26,10 @@ interface DiffLineRowProps {
   diffSegments?: DiffSegment[];
   /** Shown in the line number gutter, like a mark for done comments. */
   gutterMarker?: React.ReactNode;
+  /** A line of a file shown whole: one line number column, no +/- column. */
+  isWholeFile?: boolean;
+  /** Extra element ids in the gutter, so keyboard navigation finds the row in either column. */
+  anchorIds?: string[];
 }
 
 const getLineClass = (line: DiffLine | ExpandedLine) => {
@@ -61,6 +65,8 @@ export const DiffLineRow: React.FC<DiffLineRowProps> = React.memo(
     filename,
     diffSegments,
     gutterMarker,
+    isWholeFile = false,
+    anchorIds,
   }) => {
     const lineNumber = line.newLineNumber || line.oldLineNumber;
     const showLineActions = hoveredLineIndex === index && lineNumber;
@@ -78,10 +84,15 @@ export const DiffLineRow: React.FC<DiffLineRowProps> = React.memo(
         onMouseMove={onMouseMove}
         onClick={onClick}
       >
-        <td className="w-[var(--line-number-width)] min-w-[var(--line-number-width)] max-w-[var(--line-number-width)] px-2 text-right text-github-text-muted bg-github-bg-secondary border-r border-github-border select-none align-top relative">
-          {line.oldLineNumber || ''}
-        </td>
+        {!isWholeFile && (
+          <td className="w-[var(--line-number-width)] min-w-[var(--line-number-width)] max-w-[var(--line-number-width)] px-2 text-right text-github-text-muted bg-github-bg-secondary border-r border-github-border select-none align-top relative">
+            {line.oldLineNumber || ''}
+          </td>
+        )}
         <td className="w-[var(--line-number-width)] min-w-[var(--line-number-width)] max-w-[var(--line-number-width)] px-2 text-right text-github-text-muted bg-github-bg-secondary border-r border-github-border select-none align-top relative overflow-visible">
+          {anchorIds?.map((id) => (
+            <span key={id} id={id} className="absolute inset-0 pointer-events-none" />
+          ))}
           {gutterMarker}
           <span className="relative">{line.newLineNumber || ''}</span>
           {showLineActions && (
@@ -97,6 +108,7 @@ export const DiffLineRow: React.FC<DiffLineRowProps> = React.memo(
             syntaxTheme={syntaxTheme}
             filename={filename}
             diffSegments={diffSegments}
+            hidePrefix={isWholeFile}
           />
         </td>
       </tr>

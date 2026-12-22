@@ -1,4 +1,4 @@
-import { Settings, Keyboard, Shapes, FileText, FileCode } from 'lucide-react';
+import { Settings, Keyboard, Shapes, FileText, FileCode, FileDiff } from 'lucide-react';
 import {
   useState,
   useEffect,
@@ -58,11 +58,13 @@ import { WordHighlightProvider } from './contexts/WordHighlightContext';
 import { useAppearanceSettings } from './hooks/useAppearanceSettings';
 import { useNoiseFilter } from './hooks/useNoiseFilter';
 import { useDiffComments } from './hooks/useDiffComments';
+import { useCodeView } from './hooks/useCodeView';
 import { useExpandedLines, type MergedChunk } from './hooks/useExpandedLines';
 import { useFileWatch } from './hooks/useFileWatch';
 import { useKeyboardNavigation } from './hooks/useKeyboardNavigation';
 import { useLazyDiffRendering } from './hooks/useLazyDiffRendering';
 import { useViewedFiles } from './hooks/useViewedFiles';
+import { useWholeFiles } from './hooks/useWholeFiles';
 import { useViewport } from './hooks/useViewport';
 import { fetchClientSettings, saveClientSettings } from './services/userSettings';
 import { hasMultipleCommentAuthors } from './utils/commentAuthors';
@@ -75,6 +77,7 @@ import {
   expansionFor,
   getMergedChunksForVersion,
 } from './utils/mergedChunks';
+import { wholeFileUnavailableReason } from './utils/fileView';
 import { buildFileLineIndex, isThreadOutdated } from './utils/outdatedComments';
 import { isPlanWidget, PlanModal, planThreadPath, type PlanFocus } from './widgets/PlanModal';
 import { ReviewOverview, type WidgetComments } from './widgets/ReviewOverview';
@@ -519,6 +522,31 @@ function App() {
     getMergedChunksRef.current = getMergedChunks;
   }, [getMergedChunks]);
 
+  // File view: a file shown whole takes the place of its diff chunks, so rendering, keyboard
+  // navigation and comments all work on the same lines.
+  const codeView = useCodeView(rawDiffData?.view);
+  const { viewOf } = codeView;
+  const { wholeFiles, loadWholeFile } = useWholeFiles({
+    baseCommitish: diffData?.baseCommitish,
+    targetCommitish: diffData?.targetCommitish,
+    diffIdentity: diffDataVersion,
+  });
+  const targetCommitishForWholeFiles = diffData?.targetCommitish;
+  const wantsWholeFile = useCallback(
+    (file: DiffResponse['files'][number]) =>
+      viewOf(file.path) === 'file' &&
+      wholeFileUnavailableReason(file, targetCommitishForWholeFiles) === undefined,
+    [viewOf, targetCommitishForWholeFiles],
+  );
+  const wholeChunksOf = useCallback(
+    (file: DiffResponse['files'][number]): MergedChunk[] | undefined => {
+      if (!wantsWholeFile(file)) return undefined;
+      const wholeFile = wholeFiles.get(file.path);
+      return wholeFile?.status === 'ready' ? [wholeFile.chunk] : undefined;
+    },
+    [wantsWholeFile, wholeFiles],
+  );
+
   const [mergedChunksState, setMergedChunksState] = useState(EMPTY_MERGED_CHUNKS_STATE);
   const filesByPath = useMemo(() => {
     const map = new Map<string, DiffResponse['files'][number]>();
@@ -536,11 +564,24 @@ function App() {
     }
 
     setMergedChunksState(
-      buildMergedChunksState(diffDataVersion, renderedFilePaths, filesByPath, (file) =>
-        getMergedChunksRef.current(file),
+      buildMergedChunksState(
+        diffDataVersion,
+        renderedFilePaths,
+        filesByPath,
+        (file) => wholeChunksOf(file) ?? getMergedChunksRef.current(file),
       ),
     );
-  }, [diffData, diffDataVersion, filesByPath, renderedFilePaths, lastUpdatedAt]);
+  }, [diffData, diffDataVersion, filesByPath, renderedFilePaths, lastUpdatedAt, wholeChunksOf]);
+
+  // Read a whole file only once it is rendered and open, as the diff itself renders lazily.
+  useEffect(() => {
+    renderedFilePaths.forEach((path) => {
+      const file = filesByPath.get(path);
+      if (file && !collapsedFiles.has(path) && wantsWholeFile(file)) {
+        loadWholeFile(file);
+      }
+    });
+  }, [renderedFilePaths, filesByPath, collapsedFiles, wantsWholeFile, loadWholeFile]);
 
   // Create files with merged chunks for keyboard navigation
   const navigableFiles = useMemo(() => {
@@ -1584,6 +1625,7 @@ function App() {
                         overviewCount={reviewWidgets.length}
                         fileCount={diffData.files.length}
                       >
+                        <CodeViewTabs view={codeView.view} onChange={codeView.setView} />
                         {/* Hidden code is never hidden quietly: the control shows while anything is. */}
                         {(noise.hideImports || noise.hiddenPaths.length > 0) && (
                           <NoiseFilterButton
@@ -1647,6 +1689,13 @@ function App() {
                           prefetchFileContent={prefetchFileContent}
                           isExpandLoading={isExpandLoading}
                           diffVersion={diffDataVersion}
+                          wantsWholeFile={viewOf(file.path) === 'file'}
+                          wholeFile={wholeFiles.get(file.path)}
+                          wholeFileUnavailableReason={wholeFileUnavailableReason(
+                            file,
+                            diffData.targetCommitish,
+                          )}
+                          onToggleWholeFile={codeView.toggleFile}
                         />
                       )}
                     >
@@ -1761,7 +1810,43 @@ function MainTabs({
         {tab('files', 'Files changed', fileCount, FileCode)}
         {overviewCount > 0 && tab('overview', 'Diagrams', overviewCount, Shapes)}
       </div>
-      <div className="ml-auto">{children}</div>
+      <div className="ml-auto flex items-center gap-2">{children}</div>
+    </div>
+  );
+}
+
+/** Shows every file as a diff or whole; a file's own header can switch it alone. */
+function CodeViewTabs({
+  view,
+  onChange,
+}: {
+  view: 'diff' | 'file';
+  onChange: (view: 'diff' | 'file') => void;
+}) {
+  const option = (id: 'diff' | 'file', label: string, Icon: typeof FileDiff, title: string) => (
+    <button
+      type="button"
+      aria-pressed={view === id}
+      onClick={() => onChange(id)}
+      title={title}
+      className={`flex items-center gap-1 rounded px-2 py-1 text-xs font-medium transition-colors ${
+        view === id
+          ? 'bg-github-bg-tertiary text-github-text-primary'
+          : 'text-github-text-secondary hover:text-github-text-primary'
+      }`}
+    >
+      <Icon size={14} />
+      {label}
+    </button>
+  );
+  return (
+    <div
+      role="group"
+      aria-label="Show files as"
+      className="mb-1 flex items-center gap-0.5 rounded-md border border-github-border p-0.5"
+    >
+      {option('diff', 'Diff', FileDiff, 'Show every file as a diff')}
+      {option('file', 'File', FileText, 'Show every file whole, with comments on any line')}
     </div>
   );
 }

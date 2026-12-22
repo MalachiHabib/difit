@@ -16,6 +16,8 @@ export type DiffViewerBodyProps = {
   cursor?: CursorPosition | null;
   fileIndex?: number;
   mergedChunks: MergedChunk[];
+  /** `mergedChunks` is the whole file as plain source, not a diff. */
+  isWholeFile?: boolean;
   isExpandLoading: boolean;
   expandHiddenLines: (
     file: DiffFile,

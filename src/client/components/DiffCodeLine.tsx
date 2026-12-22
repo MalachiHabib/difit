@@ -12,6 +12,8 @@ interface DiffCodeLineProps {
   filename?: string;
   diffSegments?: DiffSegment[];
   showPrefixBorder?: boolean;
+  /** Hides the +/- column, for a file shown whole. */
+  hidePrefix?: boolean;
 }
 
 const getLinePrefix = (type: DiffLine['type']) => {
@@ -42,6 +44,7 @@ export function DiffCodeLine({
   filename,
   diffSegments,
   showPrefixBorder = true,
+  hidePrefix = false,
 }: DiffCodeLineProps) {
   const { getOldTokens, getNewTokens } = useFileLevelTokensLookup();
   const getPrecomputedTokens = () => {
@@ -60,13 +63,15 @@ export function DiffCodeLine({
 
   return (
     <div className="flex items-center relative min-h-[16px]">
-      <span
-        className={`w-5 text-center flex-shrink-0 ${showPrefixBorder ? 'border-r border-github-border' : ''} ${getPrefixClass(
-          line.type,
-        )}`}
-      >
-        {getLinePrefix(line.type)}
-      </span>
+      {!hidePrefix && (
+        <span
+          className={`w-5 text-center flex-shrink-0 ${showPrefixBorder ? 'border-r border-github-border' : ''} ${getPrefixClass(
+            line.type,
+          )}`}
+        >
+          {getLinePrefix(line.type)}
+        </span>
+      )}
       {diffSegments ? (
         <WordLevelDiffHighlighter
           segments={diffSegments}
