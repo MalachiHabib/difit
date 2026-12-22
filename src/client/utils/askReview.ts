@@ -155,6 +155,80 @@ export function focusChunks(chunks: DiffChunk[], patch: string, context = 3): Di
   return found ? result : chunks;
 }
 
+/**
+ * Finds the one change marked at new-side `line`, as a patch header `focusChunks` can cut to.
+ * Removed lines leave nothing to mark, so they're marked on the line now in their place.
+ */
+export function changeAt(chunks: DiffChunk[], line: number): string | undefined {
+  for (const chunk of chunks) {
+    let oldLine = chunk.oldStart;
+    let newLine = chunk.newStart;
+    let removed = 0;
+    let added = 0;
+    const found = () => {
+      const start = newLine - added;
+      return removed + added > 0 && line >= start && line <= Math.max(start, newLine - 1);
+    };
+    const header = () => `@@ -${oldLine - removed},${removed} +${newLine - added},${added} @@`;
+    for (const { type } of chunk.lines) {
+      if (type === 'delete') {
+        removed += 1;
+        oldLine += 1;
+      } else if (type === 'add') {
+        added += 1;
+        newLine += 1;
+      } else {
+        if (found()) return header();
+        removed = 0;
+        added = 0;
+        oldLine += 1;
+        newLine += 1;
+      }
+    }
+    if (found()) return header();
+  }
+  return undefined;
+}
+
+/** A comment behind a change, and where the rounds show it. */
+export type ChangeSource = {
+  part: RoundThread;
+  /** The latest round it took part in. */
+  round: number;
+  /** What to open there: its ask, or what the agent started. */
+  item: string;
+};
+
+/** The comments a round's `change` in `file` came from. Empty when no comment explains it. */
+export function sourcesOf(
+  change: string,
+  file: string,
+  n: number,
+  contents: RoundContent[],
+  histories: Record<string, ThreadHistory>,
+): ChangeSource[] {
+  const own = hunkRanges(change);
+  const touches = (threadId: string) =>
+    hunkRanges(histories[threadId]?.segments.find((s) => s.round === n)?.patch ?? '').some((a) =>
+      own.some(
+        (b) =>
+          (a.oldStart <= b.oldEnd && b.oldStart <= a.oldEnd) ||
+          (a.newStart <= b.newEnd && b.newStart <= a.newEnd),
+      ),
+    );
+  const sources = new Map<string, ChangeSource>();
+  for (const { round, threads, fromAgent } of [...contents].reverse()) {
+    for (const part of threads) {
+      const { id, file: path } = part.thread;
+      if (path !== file || sources.has(id) || !touches(id)) continue;
+      if (part.sent.length > 0) sources.set(id, { part, round: round.n, item: id });
+      else if (fromAgent.some((thread) => thread.id === id))
+        sources.set(id, { part, round: round.n, item: 'agent' });
+    }
+  }
+  return [...sources.values()];
+}
+
 function chunkOf(lines: DiffLine[]): DiffChunk {
   const oldStart = lines.find((l) => l.oldLineNumber !== undefined)?.oldLineNumber ?? 0;
   const newStart = lines.find((l) => l.newLineNumber !== undefined)?.newLineNumber ?? 0;

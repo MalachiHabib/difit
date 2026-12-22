@@ -7,6 +7,7 @@ import type { RoundThread, ThreadHistory } from '../hooks/useRounds';
 import {
   askOutcome,
   askPlace,
+  changeAt,
   contextChunk,
   draftSummary,
   focusChunks,
@@ -15,6 +16,7 @@ import {
   lineNow,
   nextOpen,
   sideBySide,
+  sourcesOf,
   viewsNamed,
   wholeFileRows,
 } from './askReview';
@@ -126,6 +128,58 @@ describe('focusChunks', () => {
   it('leaves the chunks alone when the patch matches nothing', () => {
     expect(focusChunks(chunks, '@@ -40 +40 @@')).toBe(chunks);
     expect(focusChunks(chunks, '')).toBe(chunks);
+  });
+});
+
+describe('changeAt', () => {
+  const chunks: DiffChunk[] = [
+    {
+      header: '',
+      oldStart: 1,
+      oldLines: 5,
+      newStart: 1,
+      newLines: 4,
+      lines: [
+        line('normal', 1, 1),
+        line('delete', 2),
+        line('add', undefined, 2),
+        line('normal', 3, 3),
+        line('delete', 4),
+        line('normal', 5, 4),
+      ],
+    },
+  ];
+
+  it('finds the change a marked line belongs to, and no other', () => {
+    expect(changeAt(chunks, 2)).toBe('@@ -2,1 +2,1 @@');
+    expect(changeAt(chunks, 3)).toBeUndefined();
+  });
+
+  it('finds removed lines from the line now in their place', () => {
+    expect(changeAt(chunks, 4)).toBe('@@ -4,1 +4,0 @@');
+  });
+});
+
+describe('sourcesOf', () => {
+  const contents = [1, 2].map((n) => ({
+    round: { n, sentAt: '' },
+    threads: n === 1 ? [part('a.ts')] : [],
+    general: [],
+    fromAgent: [],
+  }));
+  const histories = {
+    t: history({ segments: [{ ...segment(2, 1, 1), patch: '@@ -2 +2 @@\n-a\n+b' }] }),
+  };
+
+  it('finds the comment behind a change, in the round it was last part of', () => {
+    const found = sourcesOf('@@ -2,1 +2,1 @@', 'a.ts', 2, contents, histories);
+    expect(found.map(({ round, item }) => [round, item])).toEqual([[1, 't']]);
+  });
+
+  it('finds none for another change, file or round', () => {
+    expect(sourcesOf('@@ -9,1 +9,1 @@', 'a.ts', 2, contents, histories)).toEqual([]);
+    expect(sourcesOf('@@ -2,1 +2,1 @@', 'b.ts', 2, contents, histories)).toEqual([]);
+    expect(sourcesOf('@@ -2,1 +2,1 @@', 'a.ts', 1, contents, histories)).toEqual([]);
   });
 });
 

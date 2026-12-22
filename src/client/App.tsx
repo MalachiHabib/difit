@@ -1357,6 +1357,12 @@ function App() {
     onExpand: (file, chunkIndex) => void expandLines(file, chunkIndex, 'up'),
   };
 
+  const latestRound = rounds.at(-1);
+  const openInRound = (n: number, item: string) => {
+    setAskFocus(item);
+    setViewRound(n);
+  };
+
   const canOpenInEditor =
     diffData.openInEditorAvailable !== false &&
     settings.editor.id !== 'none' &&
@@ -1368,7 +1374,17 @@ function App() {
       <DiagramViewsContext.Provider value={isMobile ? NO_DIAGRAMS : diagramViewIds}>
         <LookContext.Provider value={openLook}>
           <ThreadFooterContext.Provider value={roundFooter}>
-            {viewRound === null && latestChanges && <ChangedLines files={latestChanges.files} />}
+            {viewRound === null && latestChanges && latestRound && (
+              <ChangedLines
+                files={latestChanges.files}
+                n={latestRound.n}
+                contents={split.contents}
+                histories={threadHistories}
+                roundDiffUrl={getCommentApiUrl(`/api/rounds/${latestRound.n}/diff`)}
+                syntaxTheme={settings.syntaxTheme}
+                onOpen={openInRound}
+              />
+            )}
             {isMobile ? (
               <MobileReview
                 key={viewRound ?? 'whole'}
@@ -1528,10 +1544,7 @@ function App() {
                         focus={askFocus}
                         onFocused={clearAskFocus}
                         onStep={setViewRound}
-                        onOpenAsk={(n, threadId) => {
-                          setAskFocus(threadId);
-                          setViewRound(n);
-                        }}
+                        onOpenAsk={openInRound}
                         commitVersion={`${diffDataVersion}:${commitChanges}`}
                       />
                     )}

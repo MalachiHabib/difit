@@ -106,7 +106,7 @@ type Props = {
   onRemoveMessage: (threadId: string, messageId: string) => void;
   /** Draws a whole thread, to read and reply to. */
   renderThread: (thread: CommentThread) => ReactNode;
-  /** An ask to open on, once. */
+  /** An ask, or another item, to open on, once. */
   focus: string | null;
   onFocused: () => void;
   /** Adds a comment on a line and gives its id. */
