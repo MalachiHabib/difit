@@ -59,4 +59,7 @@ them the same way. A stdin diff, deleted files and images have no File view.
   `nvim` for **Open in editor**. The settings page overrides it.
 - `DIFIT_CONFIG_DIR`: where settings and running sessions are kept (default `~/.difit`).
 
-Forked from [yoshiko-pg/difit](https://github.com/yoshiko-pg/difit) (MIT).
+## License
+
+[MIT](LICENSE). An independent project, not affiliated with
+[yoshiko-pg/difit](https://github.com/yoshiko-pg/difit), whose code it started from.
