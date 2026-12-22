@@ -37,14 +37,20 @@ import { LookPane, type LookPaneProps } from './components/LookPane';
 import { LookContext } from './contexts/LookContext';
 import { MobileReview } from './mobile/MobileReview';
 import { useLooks } from './hooks/useLooks';
-import { splitRounds, useAlsoChanged, useRounds, useThreadHistories } from './hooks/useRounds';
+import {
+  splitRounds,
+  useAlsoChanged,
+  useRounds,
+  useThreadHistories,
+  type FileChange,
+} from './hooks/useRounds';
 import { DesktopWholeChange, type WholeChangeProps } from './components/DesktopWholeChange';
 import { DiffViewer } from './components/DiffViewer';
 import { FileList } from './components/FileList';
 import { HelpModal } from './components/HelpModal';
 import { NoiseFilterButton } from './components/NoiseFilterButton';
 import { ReviewBanner } from './components/ReviewBanner';
-import { askPlace } from './utils/askReview';
+import { addressedComments, askPlace } from './utils/askReview';
 import { agentNotes } from './utils/threadTurn';
 import { SendBar } from './components/SendBar';
 import { SettingsModal } from './components/SettingsModal';
@@ -78,6 +84,7 @@ import { NOISE_REQUEST_PREFIX } from '../utils/reviewProtocol';
 const CodeLens = lazy(() => import('./widgets/CodeLens'));
 
 const EMPTY_COMMENT_THREADS: CommentThread[] = [];
+const NO_CHANGES: FileChange[] = [];
 const EMPTY_MERGED_CHUNKS: MergedChunk[] = [];
 const DIFF_VIEW_MODE_STORAGE_KEY = 'difit.diffViewMode';
 const NO_DIAGRAMS: ReadonlySet<string> = new Set();
@@ -628,6 +635,27 @@ function App() {
     return map;
   }, [normalizedThreads]);
 
+  // A comment that has been dealt with leaves only its bar in the gutter, which opens it. In a
+  // deleted file there's no line to put the bar on.
+  const addressed = useMemo(
+    () =>
+      addressedComments(split, threadHistories).filter(({ part }) => {
+        const file = filesByPath.get(part.thread.file);
+        return file !== undefined && file.status !== 'deleted';
+      }),
+    [split, threadHistories, filesByPath],
+  );
+  const { cardThreads, cardsByFile } = useMemo(() => {
+    const done = new Set(addressed.map(({ part }) => part.thread.id));
+    const hasCard = (thread: CommentThread) => !done.has(thread.id);
+    return {
+      cardThreads: normalizedThreads.filter(hasCard),
+      cardsByFile: new Map(
+        [...threadsByFile].map(([path, fileThreads]) => [path, fileThreads.filter(hasCard)]),
+      ),
+    };
+  }, [normalizedThreads, threadsByFile, addressed]);
+
   // A comment written in a round's whole file can be on a line the diff leaves out: open it up,
   // so every comment shows on its code here too.
   const revealedRef = useRef(new Set<string>());
@@ -704,7 +732,7 @@ function App() {
   const { cursor, isHelpOpen, setIsHelpOpen, setCursorPosition, rememberFilePosition } =
     useKeyboardNavigation({
       files: navigableFiles,
-      comments: normalizedThreads,
+      comments: cardThreads,
       viewMode: diffMode,
       reviewedFiles: viewedFiles,
       onToggleReviewed: toggleFileReviewed,
@@ -1374,9 +1402,10 @@ function App() {
       <DiagramViewsContext.Provider value={isMobile ? NO_DIAGRAMS : diagramViewIds}>
         <LookContext.Provider value={openLook}>
           <ThreadFooterContext.Provider value={roundFooter}>
-            {viewRound === null && latestChanges && latestRound && (
+            {viewRound === null && latestRound && (
               <ChangedLines
-                files={latestChanges.files}
+                files={latestChanges?.files ?? NO_CHANGES}
+                addressed={addressed}
                 n={latestRound.n}
                 contents={split.contents}
                 histories={threadHistories}
@@ -1487,7 +1516,7 @@ function App() {
                         <FileList
                           files={diffData.files}
                           onScrollToFile={openFile}
-                          comments={normalizedThreads}
+                          comments={cardThreads}
                           reviewedFiles={viewedFiles}
                           onToggleReviewed={toggleFileReviewed}
                           onToggleFolderReviewed={toggleFolderReviewed}
@@ -1586,7 +1615,7 @@ function App() {
                       renderFile={(file, fileIndex) => (
                         <DiffViewer
                           file={file}
-                          threads={threadsByFile.get(file.path) ?? EMPTY_COMMENT_THREADS}
+                          threads={cardsByFile.get(file.path) ?? EMPTY_COMMENT_THREADS}
                           showAuthorBadges={showAuthorBadges}
                           diffMode={diffMode}
                           reviewedFiles={viewedFiles}

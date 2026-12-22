@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { WordHighlightProvider } from '../contexts/WordHighlightContext';
 import type { RoundContent } from '../hooks/useRounds';
+import type { Addressed } from '../utils/askReview';
 
 import { ChangedLines } from './Rounds';
 
@@ -54,13 +55,14 @@ const histories = {
   },
 };
 
-const show = (explained: boolean) => {
+const show = (explained: boolean, addressed: Addressed[] = [], changed = files) => {
   const onOpen = vi.fn();
   const onLineClick = vi.fn();
   render(
     <WordHighlightProvider>
       <ChangedLines
-        files={files}
+        files={changed}
+        addressed={addressed}
         n={1}
         contents={contents}
         histories={explained ? histories : {}}
@@ -118,6 +120,36 @@ describe('ChangedLines', () => {
     fireEvent.click(screen.getByTestId('gutter-2'));
     fireEvent.keyDown(document.body, { key: 'Escape' });
     expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('marks a comment an earlier round dealt with, and opens that round', () => {
+    const segment = { round: 1, added: 1, removed: 1, patch: '@@ -2 +2 @@', chunks: [chunk] };
+    const done = {
+      part: { thread, sent: [sent], replies: [reply] },
+      round: 1,
+      item: 't',
+      start: 1,
+      end: 1,
+      segment,
+    };
+    const { onOpen } = show(false, [done as Addressed], []);
+    fireEvent.click(screen.getByTestId('gutter-1'));
+    expect(screen.getByRole('dialog', { name: 'Changed in Round 1' })).toBeInTheDocument();
+    expect(screen.getByText('Rename this')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Open in Round 1' }));
+    expect(onOpen).toHaveBeenCalledWith(1, 't');
+  });
+
+  it('drags by its title bar and stays open on a click elsewhere', () => {
+    show(true);
+    fireEvent.click(screen.getByTestId('gutter-2'));
+    const dialog = screen.getByRole('dialog');
+    const left = parseFloat(dialog.style.left);
+    fireEvent.mouseDown(screen.getByText('Changed in Round 1'), { clientX: 10, clientY: 10 });
+    fireEvent.mouseMove(window, { clientX: 60, clientY: 40 });
+    fireEvent.mouseUp(window);
+    fireEvent.click(document.body);
+    expect(parseFloat(screen.getByRole('dialog').style.left)).toBe(left + 50);
   });
 
   it('leaves the code and unmarked lines to the diff', () => {

@@ -1,36 +1,37 @@
-import {
-  FloatingPortal,
-  autoUpdate,
-  flip,
-  hide,
-  offset,
-  shift,
-  size,
-  useDismiss,
-  useFloating,
-  useInteractions,
-} from '@floating-ui/react';
-import { ArrowRight, X } from 'lucide-react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { ArrowRight } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
 import type { DiffChunk, DiffCommentMessage, DiffFile } from '../../types/diff';
 import type { FileChange, RoundContent, ThreadHistory } from '../hooks/useRounds';
-import { changeAt, focusChunks, sourcesOf } from '../utils/askReview';
+import {
+  changeAt,
+  focusChunks,
+  sourcesOf,
+  type Addressed,
+  type ChangeSource,
+} from '../utils/askReview';
 import { isAgentStarted } from '../utils/threadTurn';
 
 import { AskCode } from './AskCode';
 import { CommentBodyRenderer } from './CommentBodyRenderer';
+import { FloatingWindow } from './FloatingWindow';
 import type { AppearanceSettings } from './SettingsModal';
 
 const MAX_MARKED_LINES = 3000;
 
+/** The lines to mark, by file. */
+type Marks = Pick<FileChange, 'path' | 'ranges'>[];
+
 type Props = {
+  /** What the latest round changed. */
   files: FileChange[];
-  /** The latest round, whose changes these are. */
+  /** The comments dealt with in any round, which show as a bar alone. */
+  addressed: Addressed[];
+  /** The latest round. */
   n: number;
   contents: RoundContent[];
   histories: Record<string, ThreadHistory>;
-  /** Where the round's own diff comes from. */
+  /** Where the latest round's own diff comes from. */
   roundDiffUrl: string;
   syntaxTheme?: AppearanceSettings['syntaxTheme'];
   /** Opens an ask, or another item, in a round. */
@@ -39,8 +40,14 @@ type Props = {
 
 type Spot = { path: string; line: number; anchor: HTMLElement };
 
+const isMarked = (marks: Marks, path: string, line: number) =>
+  marks.some(
+    (file) =>
+      file.path === path && file.ranges.some(({ start, end }) => line >= start && line <= end),
+  );
+
 /** The marked line whose gutter was clicked, if one was. */
-function markedSpot(target: EventTarget | null, files: FileChange[]): Spot | null {
+function markedSpot(target: EventTarget | null, marks: Marks): Spot | null {
   const anchor =
     target instanceof Element
       ? target.closest<HTMLElement>('tr[data-new-line] > td:first-child')
@@ -48,60 +55,90 @@ function markedSpot(target: EventTarget | null, files: FileChange[]): Spot | nul
   const path = anchor?.closest<HTMLElement>('[data-file-path]')?.dataset.filePath;
   if (!anchor || path === undefined) return null;
   const line = Number(anchor.parentElement?.dataset.newLine);
-  const isMarked = files
-    .find((file) => file.path === path)
-    ?.ranges.some((range) => line >= range.start && line <= range.end);
-  return isMarked ? { path, line, anchor } : null;
+  return isMarked(marks, path, line) ? { path, line, anchor } : null;
 }
 
 /**
- * Marks the diff lines that changed after the latest send, with a bar in the gutter. The bar opens
- * what changed there and why.
+ * Marks the diff lines that changed after the latest send, and the comments dealt with in any
+ * round, with a bar in the gutter. The bar opens what changed there and why.
  */
 export function ChangedLines(props: Props) {
-  const { files } = props;
-  const [spot, setSpot] = useState<Spot | null>(null);
+  const { files, addressed } = props;
+  const [open, setOpen] = useState<{ spot: Spot; window: number } | null>(null);
+  // Once you've put the window somewhere, the next bar opens in it there.
+  const isPlaced = useRef(false);
+
+  const marks = useMemo<Marks>(
+    () => [
+      ...files,
+      ...addressed.map(({ part, start, end }) => ({
+        path: part.thread.file,
+        ranges: [{ start, end }],
+      })),
+    ],
+    [files, addressed],
+  );
+  const css = useMemo(() => markCss(marks), [marks]);
 
   // The code moved on, so the line may be another one now.
-  const [spotFiles, setSpotFiles] = useState(files);
-  if (spotFiles !== files) {
-    setSpotFiles(files);
-    setSpot(null);
+  const [openCss, setOpenCss] = useState(css);
+  if (openCss !== css) {
+    setOpenCss(css);
+    setOpen(null);
   }
 
   // Caught before the diff sees it, where a click on a line moves the cursor.
   useEffect(() => {
     const onClick = (event: MouseEvent) => {
       if (event.shiftKey) return;
-      const clicked = markedSpot(event.target, files);
-      if (!clicked) return;
+      const spot = markedSpot(event.target, marks);
+      if (!spot) return;
       event.stopPropagation();
-      setSpot((open) => (open?.anchor === clicked.anchor ? null : clicked));
+      setOpen((was) => {
+        if (was?.spot.anchor === spot.anchor) return null;
+        if (was && isPlaced.current) return { spot, window: was.window };
+        isPlaced.current = false;
+        return { spot, window: (was?.window ?? 0) + 1 };
+      });
     };
     document.addEventListener('click', onClick, true);
     return () => document.removeEventListener('click', onClick, true);
-  }, [files]);
+  }, [marks]);
 
-  const css = useMemo(() => markCss(files), [files]);
+  const isOpen = open !== null;
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      if (event.target instanceof Element && event.target.closest('input, textarea')) return;
+      setOpen(null);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [isOpen]);
+
   if (css === null) return null;
   return (
     <>
       <style>{css}</style>
-      {spot && (
-        <ChangePeek
-          key={`${spot.path}:${spot.line}`}
+      {open && (
+        <ChangeWindow
+          key={open.window}
           {...props}
-          spot={spot}
-          onClose={() => setSpot(null)}
+          spot={open.spot}
+          onPlaced={() => {
+            isPlaced.current = true;
+          }}
+          onClose={() => setOpen(null)}
         />
       )}
     </>
   );
 }
 
-function markCss(files: FileChange[]): string | null {
+function markCss(marks: Marks): string | null {
   const selectors: string[] = [];
-  for (const file of files) {
+  for (const file of marks) {
     const scope = `[data-file-path="${CSS.escape(file.path)}"]`;
     for (const range of file.ranges) {
       for (let line = range.start; line <= range.end; line += 1) {
@@ -135,49 +172,65 @@ function useRoundChunks(roundDiffUrl: string, path: string) {
   return chunks;
 }
 
-/** One change of the latest round, beside its line: what was said about it, and before and after. */
-function ChangePeek({
+const GAP = 8;
+
+/** Where the window opens: under the line, or over it when there's more room there. */
+function placeBy(anchor: HTMLElement) {
+  const box = anchor.getBoundingClientRect();
+  const w = Math.min(900, window.innerWidth - 2 * GAP);
+  const x = Math.max(GAP, Math.min(box.left, window.innerWidth - GAP - w));
+  const below = window.innerHeight - box.bottom - 2 * GAP;
+  const above = box.top - 2 * GAP;
+  const isUp = below < 320 && above > below;
+  const h = Math.max(160, Math.min(520, isUp ? above : below));
+  const y = isUp ? box.top - GAP / 2 - h : box.bottom + GAP / 2;
+  return { initial: { x, y, w, h }, fit: isUp ? ('up' as const) : ('down' as const) };
+}
+
+/** A change at the line, with the comments it came from. */
+type Change = { round: number; chunks: DiffChunk[]; sources: ChangeSource[] };
+
+/** What changed at one line and what was said about it, in a window you can put anywhere. */
+function ChangeWindow({
   spot,
+  files,
+  addressed,
   n,
   contents,
   histories,
   roundDiffUrl,
   syntaxTheme,
   onOpen,
+  onPlaced,
   onClose,
-}: Props & { spot: Spot; onClose: () => void }) {
+}: Props & { spot: Spot; onPlaced: () => void; onClose: () => void }) {
+  const [place] = useState(() => placeBy(spot.anchor));
+  const isLatest = isMarked(files, spot.path, spot.line);
   const chunks = useRoundChunks(roundDiffUrl, spot.path);
-  const change = chunks ? changeAt(chunks, spot.line) : undefined;
-  const sources = change ? sourcesOf(change, spot.path, n, contents, histories) : [];
-  const only = sources[0];
+  const isLoading = isLatest && chunks === null;
 
-  const panel = useRef<HTMLDivElement>(null);
-  const { refs, floatingStyles, context, middlewareData } = useFloating({
-    open: true,
-    onOpenChange: (open) => {
-      if (!open) onClose();
-    },
-    elements: { reference: spot.anchor },
-    placement: 'bottom-start',
-    strategy: 'fixed',
-    middleware: [
-      offset(4),
-      flip({ padding: 8 }),
-      shift({ padding: 8 }),
-      size({
-        padding: 8,
-        apply: ({ availableHeight, elements }) => {
-          elements.floating.style.setProperty('--room', `${Math.max(160, availableHeight)}px`);
-        },
-      }),
-      hide(),
-    ],
-    whileElementsMounted: autoUpdate,
-  });
-  // Not a focus manager: it would put an element of its own in the table row.
-  useEffect(() => panel.current?.focus({ preventScroll: true }), []);
-  const { getFloatingProps } = useInteractions([useDismiss(context)]);
+  const changes: Change[] = [];
+  const header = isLatest && chunks ? changeAt(chunks, spot.line) : undefined;
+  if (chunks && header) {
+    const sources = sourcesOf(header, spot.path, n, contents, histories);
+    changes.push({ round: n, chunks: focusChunks(chunks, header), sources });
+  }
+  for (const done of isLoading ? [] : addressed) {
+    const { part, start, end, segment } = done;
+    if (part.thread.file !== spot.path || spot.line < start || spot.line > end) continue;
+    if (changes.some((c) => c.sources.some((s) => s.item === done.item))) continue;
+    changes.push({
+      round: done.round,
+      chunks: focusChunks(segment.chunks ?? [], segment.patch),
+      sources: [done],
+    });
+  }
 
+  const rounds = [...new Set(changes.map((change) => change.round))].sort((a, b) => a - b);
+  const title =
+    rounds.length > 1
+      ? `Changed in Rounds ${rounds.join(' and ')}`
+      : `Changed in Round ${rounds[0] ?? n}`;
   const openButton = (round: number, item: string) => (
     <button
       type="button"
@@ -187,80 +240,78 @@ function ChangePeek({
       Open in Round {round} <ArrowRight size={13} />
     </button>
   );
+  const linkOf = (change: Change, source: ChangeSource | undefined) =>
+    openButton(source?.round ?? change.round, source?.item ?? 'also');
+  // One thing to open goes in the title bar; more go beside what they open.
+  const [first] = changes;
+  const isSingle = changes.length === 1 && first !== undefined && first.sources.length < 2;
 
   return (
-    <FloatingPortal>
+    <FloatingWindow
+      label={title}
+      title={<span className="font-semibold text-github-text-primary">{title}</span>}
+      actions={isSingle ? linkOf(first, first.sources[0]) : undefined}
+      initial={place.initial}
+      fit={place.fit}
+      onPlaced={onPlaced}
+      onClose={onClose}
+    >
       <div
-        ref={refs.setFloating}
-        {...getFloatingProps()}
-        aria-label={`Changed in Round ${n}`}
-        role="dialog"
-        style={{
-          ...floatingStyles,
-          visibility: middlewareData.hide?.referenceHidden ? 'hidden' : undefined,
-        }}
-        className="z-40 w-[min(900px,calc(100vw-16px))]"
+        key={`${spot.path}:${spot.line}`}
+        className="h-full min-h-0 space-y-3 overflow-y-auto p-3"
       >
-        <div
-          ref={panel}
-          tabIndex={-1}
-          className="flex max-h-[min(var(--room),520px)] flex-col overflow-hidden rounded-lg border border-github-border bg-github-bg-primary shadow-xl outline-none"
-        >
-          <header className="flex shrink-0 items-center gap-2 border-b border-github-border bg-github-bg-secondary py-1 pl-3 pr-1.5">
-            <span className="text-xs font-semibold text-github-text-primary">
-              Changed in Round {n}
-            </span>
-            {change && sources.length < 2 && openButton(only?.round ?? n, only?.item ?? 'also')}
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label="Close"
-              className={`rounded p-1.5 text-github-text-secondary hover:bg-github-bg-tertiary hover:text-github-text-primary ${
-                change && sources.length < 2 ? '' : 'ml-auto'
-              }`}
-            >
-              <X size={14} />
-            </button>
-          </header>
-          <div className="min-h-0 space-y-3 overflow-y-auto p-3">
-            {!chunks && <p className="text-sm text-github-text-muted">Loading…</p>}
-            {chunks && !change && (
-              <p className="text-sm text-github-text-muted">
-                difit couldn't read what changed here.
-              </p>
+        {isLoading && <p className="text-sm text-github-text-muted">Loading…</p>}
+        {!isLoading && changes.length === 0 && (
+          <p className="text-sm text-github-text-muted">difit couldn't read what changed here.</p>
+        )}
+        {changes.map((change, index) => (
+          <section
+            key={index}
+            className={`space-y-3 ${index > 0 ? 'border-t border-github-border pt-3' : ''}`}
+          >
+            {!isSingle && change.sources.length === 0 && (
+              <div className="flex">{linkOf(change, undefined)}</div>
             )}
-            {chunks && change && (
-              <AskCode
-                chunks={focusChunks(chunks, change)}
-                file={spot.path}
-                syntaxTheme={syntaxTheme}
+            <AskCode chunks={change.chunks} file={spot.path} syntaxTheme={syntaxTheme} />
+            {change.sources.map((source) => (
+              <Conversation
+                key={source.part.thread.id}
+                source={source}
+                link={isSingle ? null : linkOf(change, source)}
+              />
+            ))}
+          </section>
+        ))}
+      </div>
+    </FloatingWindow>
+  );
+}
+
+/** What was said on a comment in its round, with the comment that started it. */
+function Conversation({ source, link }: { source: ChangeSource; link: ReactNode }) {
+  const { thread, sent, replies } = source.part;
+  const root = thread.messages.slice(0, 1);
+  const startedEarlier = !sent.some(({ id }) => id === root[0]?.id);
+  return (
+    <div className="flex items-start gap-3">
+      <div className="min-w-0 flex-1 space-y-2">
+        {source.item === 'agent' ? (
+          <Words who="Agent" messages={root} />
+        ) : (
+          <>
+            {startedEarlier && (
+              <Words
+                who={isAgentStarted(thread) ? 'Agent, earlier' : 'You, earlier'}
+                messages={root}
               />
             )}
-            {sources.map(({ part, round, item }) => (
-              <div key={part.thread.id} className="flex items-start gap-3">
-                <div className="min-w-0 flex-1 space-y-2">
-                  {item === 'agent' ? (
-                    <Words who="Agent" messages={part.thread.messages.slice(0, 1)} />
-                  ) : (
-                    <>
-                      {!part.sent.some(({ id }) => id === part.thread.messages[0]?.id) && (
-                        <Words
-                          who={isAgentStarted(part.thread) ? 'Agent, earlier' : 'You, earlier'}
-                          messages={part.thread.messages.slice(0, 1)}
-                        />
-                      )}
-                      <Words who="You" messages={part.sent} />
-                      <Words who="Agent" messages={part.replies} />
-                    </>
-                  )}
-                </div>
-                {sources.length > 1 && openButton(round, item)}
-              </div>
-            ))}
-          </div>
-        </div>
+            <Words who="You" messages={sent} />
+            <Words who="Agent" messages={replies} />
+          </>
+        )}
       </div>
-    </FloatingPortal>
+      {link}
+    </div>
   );
 }
 

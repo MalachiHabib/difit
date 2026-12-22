@@ -1,5 +1,5 @@
 import { X } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 
 type Rect = { x: number; y: number; w: number; h: number };
 type Edge = 'n' | 's' | 'e' | 'w' | 'ne' | 'nw' | 'se' | 'sw';
@@ -46,6 +46,15 @@ type Props = {
   actions?: ReactNode;
   /** Where the window first opens. */
   initial: Rect;
+  /** Names the window for screen readers. */
+  label?: string;
+  /**
+   * Makes the window as tall as its content, up to `initial.h`, until it's resized. It grows down
+   * from the top of `initial`, or up from the bottom.
+   */
+  fit?: 'down' | 'up';
+  /** Called when the window is dragged or resized. */
+  onPlaced?: () => void;
   /** When set, shows a close button in the title bar. */
   onClose?: () => void;
   /** Highlights the border, for example to show a mode is on. */
@@ -54,23 +63,43 @@ type Props = {
 };
 
 /** A window over the page that can be dragged by its title bar, resized from any edge or corner, and maximized or restored by double-clicking the title bar. */
-export function FloatingWindow({ title, actions, initial, onClose, accent, children }: Props) {
+export function FloatingWindow({
+  title,
+  actions,
+  initial,
+  label,
+  fit: initialFit,
+  onPlaced,
+  onClose,
+  accent,
+  children,
+}: Props) {
   const [rect, setRect] = useState(initial);
+  const [fit, setFit] = useState(initialFit);
+  const root = useRef<HTMLDivElement>(null);
   const [maximized, setMaximized] = useState(false);
 
   const startMove = (event: React.MouseEvent) => {
     if (event.button !== 0 || (event.target as HTMLElement).closest('button')) return;
     const from = maximized
       ? { ...rect, x: event.clientX - rect.w / 2, y: event.clientY - 12 }
-      : rect;
-    if (maximized) setMaximized(false);
-    track(event, (dx, dy) => setRect(clamp({ ...from, x: from.x + dx, y: from.y + dy })));
+      : { ...rect, y: root.current?.offsetTop ?? rect.y };
+    track(event, (dx, dy) => {
+      if (maximized) setMaximized(false);
+      // From here on the top edge is the one that stays put.
+      if (fit) setFit('down');
+      onPlaced?.();
+      setRect(clamp({ ...from, x: from.x + dx, y: from.y + dy }));
+    });
   };
 
   const startResize = (edge: Edge) => (event: React.MouseEvent) => {
     event.stopPropagation();
-    const from = rect;
+    const box = root.current;
+    const from = fit && box ? { ...rect, y: box.offsetTop, h: box.offsetHeight } : rect;
     track(event, (dx, dy) => {
+      setFit(undefined);
+      onPlaced?.();
       let { x, y, w, h } = from;
       if (edge.includes('e')) w = Math.max(MIN_W, from.w + dx);
       if (edge.includes('s')) h = Math.max(MIN_H, from.h + dy);
@@ -90,14 +119,16 @@ export function FloatingWindow({ title, actions, initial, onClose, accent, child
     ? { left: 8, top: 8, width: 'calc(100vw - 16px)', height: 'calc(100vh - 16px)' }
     : {
         left: rect.x,
-        top: rect.y,
         width: rect.w,
-        height: rect.h,
+        ...(fit === 'up' ? { bottom: window.innerHeight - rect.y - rect.h } : { top: rect.y }),
+        ...(fit ? { maxHeight: rect.h } : { height: rect.h }),
       };
 
   return (
     <div
+      ref={root}
       role="dialog"
+      aria-label={label}
       className={`fixed z-40 flex flex-col rounded-lg border bg-github-bg-primary shadow-xl ${
         accent ? 'border-[#a371f7]' : 'border-github-border'
       }`}
@@ -124,7 +155,11 @@ export function FloatingWindow({ title, actions, initial, onClose, accent, child
           </button>
         )}
       </div>
-      <div className="relative min-h-0 flex-1 overflow-hidden rounded-b-lg">{children}</div>
+      <div
+        className={`relative min-h-0 flex-1 overflow-hidden rounded-b-lg ${fit ? 'flex flex-col' : ''}`}
+      >
+        {children}
+      </div>
       {!maximized &&
         EDGES.map(({ edge, className, cursor }) => (
           <div

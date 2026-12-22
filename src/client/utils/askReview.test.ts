@@ -5,6 +5,7 @@ import { GENERAL_THREAD_PATH } from '../../utils/commentFormatting';
 import type { RoundThread, ThreadHistory } from '../hooks/useRounds';
 
 import {
+  addressedComments,
   askOutcome,
   askPlace,
   changeAt,
@@ -180,6 +181,44 @@ describe('sourcesOf', () => {
     expect(sourcesOf('@@ -9,1 +9,1 @@', 'a.ts', 2, contents, histories)).toEqual([]);
     expect(sourcesOf('@@ -2,1 +2,1 @@', 'b.ts', 2, contents, histories)).toEqual([]);
     expect(sourcesOf('@@ -2,1 +2,1 @@', 'a.ts', 1, contents, histories)).toEqual([]);
+  });
+});
+
+describe('addressedComments', () => {
+  const round = (n: number, sent: boolean, doneAt?: string) => ({
+    round: { n, sentAt: '', doneAt },
+    threads: sent ? [part('a.ts')] : [],
+    general: [],
+    fromAgent: [],
+  });
+  const changedIn = (n: number) => ({ t: history({ segments: [segment(n, 1, 1)] }) });
+  const ids = (...args: Parameters<typeof addressedComments>) =>
+    addressedComments(...args).map((done) => [done.round, done.item, done.start]);
+
+  it('finds a comment whose finished round changed its lines', () => {
+    const split = { contents: [round(1, true, 'x')], drafts: [] };
+    expect(ids(split, changedIn(1))).toEqual([[1, 't', 4]]);
+  });
+
+  it('leaves one answered in words, or still with the agent', () => {
+    expect(ids({ contents: [round(1, true, 'x')], drafts: [] }, { t: history({}) })).toEqual([]);
+    expect(ids({ contents: [round(1, true)], drafts: [] }, changedIn(1))).toEqual([]);
+  });
+
+  it('leaves one with options you have yet to pick from', () => {
+    const asked = part('a.ts');
+    asked.thread.messages = [
+      { ...asked.replies[0]!, author: 'Agent', body: '- (a) Keep\n- (b) Drop' },
+    ];
+    const contents = [{ ...round(1, true, 'x'), threads: [asked] }];
+    expect(ids({ contents, drafts: [] }, changedIn(1))).toEqual([]);
+  });
+
+  it('leaves one you followed up on, sent or not', () => {
+    const contents = [round(1, true, 'x')];
+    expect(ids({ contents, drafts: [part('a.ts')] }, changedIn(1))).toEqual([]);
+    const later = [{ ...contents[0]!, next: { n: 2, sentAt: '' } }, round(2, true, 'x')];
+    expect(ids({ contents: later, drafts: [] }, changedIn(1))).toEqual([]);
   });
 });
 

@@ -2,7 +2,8 @@ import { diffLines } from 'diff';
 
 import type { DiffChunk, DiffLine } from '../../types/diff';
 import { GENERAL_THREAD_PATH } from '../../utils/commentFormatting';
-import type { RoundContent, RoundThread, ThreadHistory } from '../hooks/useRounds';
+import { optionAnswer } from '../../utils/threadState';
+import type { RoundContent, RoundThread, ThreadHistory, ThreadSegment } from '../hooks/useRounds';
 
 /**
  * What happened to an ask in a round, worked out from the code alone: its lines changed, stayed
@@ -227,6 +228,43 @@ export function sourcesOf(
     }
   }
   return [...sources.values()];
+}
+
+/** A comment whose lines the agent changed after it was sent, and what it changed for it. */
+export type Addressed = ChangeSource & {
+  /** Where its lines are now. */
+  start: number;
+  end: number;
+  segment: ThreadSegment;
+};
+
+/**
+ * The comments that are done with: you sent something on them, the round it went out in is over,
+ * and that round changed their lines. One answered in words alone, or waiting, isn't.
+ */
+export function addressedComments(
+  { contents, drafts }: { contents: RoundContent[]; drafts: RoundThread[] },
+  histories: Record<string, ThreadHistory>,
+): Addressed[] {
+  const seen = new Set(drafts.map(({ thread }) => thread.id));
+  const result: Addressed[] = [];
+  for (const { round, next, threads } of [...contents].reverse()) {
+    for (const part of threads) {
+      const { id, side } = part.thread;
+      if (seen.has(id) || part.sent.length === 0) continue;
+      // Only the latest thing you said counts.
+      seen.add(id);
+      const history = histories[id];
+      const segment = history?.segments.find((s) => s.round === round.n);
+      if (side === 'old' || !history || !segment || !(round.doneAt || next)) continue;
+      // Options you haven't picked from still need you.
+      const options = optionAnswer(part.thread);
+      if (options && !options.answerId) continue;
+      const { start, end } = history;
+      result.push({ part, round: round.n, item: id, start, end, segment });
+    }
+  }
+  return result;
 }
 
 function chunkOf(lines: DiffLine[]): DiffChunk {
