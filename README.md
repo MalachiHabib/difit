@@ -22,6 +22,7 @@ Use `difit skills install --dir <folder>` for another agent's skills folder.
 ```sh
 difit                      # review HEAD in the browser
 difit . main               # review the working tree against main
+difit . main --view file   # the same, every file shown whole (comments on any line)
 difit hub                  # one window over every running review (port: $DIFIT_HUB_PORT or 4960)
 ```
 
@@ -34,6 +35,7 @@ to save your answers in the repo's agent instructions.
 | Command                                         | What it does                                         |
 | ----------------------------------------------- | ---------------------------------------------------- |
 | `difit . <base> --background`                   | Open a review, print `{ port, url, pid, hubUrl }`    |
+| `difit . <base> --view file`                    | Open it with every file shown whole, not as a diff   |
 | `difit hub --ensure`                            | Start the hub if it isn't running, print its URL     |
 | `difit comment wait --port <p>`                 | Wait for **Send**, print the comments                |
 | `difit comment add / ack / get / remove`        | Answer, mark done, read and tidy threads             |
@@ -44,6 +46,11 @@ to save your answers in the repo's agent instructions.
 | `difit widget attach --port <p> <files>`        | Add widget files to a running review                 |
 
 Run `difit <command> --help` for every option.
+
+**Diff** or **File**, above the files, shows every file as its changes or whole; each file's
+header switches it alone. File view shows the file as it is in the reviewed revision, with
+comments on any line. They are the same comments as on the diff's new side, so the agent gets
+them the same way. A stdin diff, deleted files and images have no File view.
 
 ## Settings
 
