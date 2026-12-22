@@ -689,6 +689,117 @@ describe('useKeyboardNavigation', () => {
     });
   });
 
+  describe('Whole File Toggle (Space)', () => {
+    const wholeFile1: DiffFile = {
+      ...mockFiles[0]!,
+      chunks: [
+        {
+          header: '',
+          oldStart: 0,
+          oldLines: 0,
+          newStart: 1,
+          newLines: 40,
+          lines: Array.from({ length: 40 }, (_, index) => ({
+            type: 'normal' as const,
+            newLineNumber: index + 1,
+            content: `line ${index + 1}`,
+          })),
+        },
+      ],
+    };
+
+    const setup = (hovered: number | null = null) => {
+      const onToggleWholeFile = vi.fn();
+      const hook = renderHook(
+        ({ files }: { files: DiffFile[] }) =>
+          useKeyboardNavigation({
+            files,
+            comments: [],
+            viewMode: 'unified',
+            onToggleReviewed: vi.fn(),
+            onToggleWholeFile,
+            reviewedFiles: new Set<string>(),
+            getHoveredFileIndex: () => hovered,
+          }),
+        { wrapper, initialProps: { files: mockFiles } },
+      );
+      return { ...hook, onToggleWholeFile, user: userEvent.setup() };
+    };
+
+    it('switches the file the cursor is on, over the hovered one', async () => {
+      const { result, user, onToggleWholeFile } = setup(1);
+      act(() =>
+        result.current.setCursorPosition({
+          fileIndex: 0,
+          chunkIndex: 0,
+          lineIndex: 0,
+          side: 'left',
+        }),
+      );
+      await user.keyboard(' ');
+      expect(onToggleWholeFile.mock.calls).toEqual([['file1.js']]);
+    });
+
+    it('switches the hovered file when there is no cursor', async () => {
+      const { user, onToggleWholeFile } = setup(1);
+      await user.keyboard(' ');
+      expect(onToggleWholeFile.mock.calls).toEqual([['file2.js']]);
+    });
+
+    it('leaves Space to the page when no file is focused', () => {
+      const { onToggleWholeFile } = setup();
+      const event = new KeyboardEvent('keydown', {
+        key: ' ',
+        code: 'Space',
+        bubbles: true,
+        cancelable: true,
+      });
+      document.dispatchEvent(event);
+      expect(event.defaultPrevented).toBe(false);
+      expect(onToggleWholeFile).not.toHaveBeenCalled();
+    });
+
+    it('keeps the cursor on the same line when the chunks change, and back', () => {
+      const { result, rerender } = setup();
+      const lineAt = (files: DiffFile[]) => {
+        const at = result.current.cursor!;
+        return files[at.fileIndex]!.chunks[at.chunkIndex]!.lines[at.lineIndex]!.newLineNumber;
+      };
+      const lastChunk = mockFiles[0]!.chunks.length - 1;
+      const lineIndex = mockFiles[0]!.chunks[lastChunk]!.lines.length - 1;
+      act(() =>
+        result.current.setCursorPosition({
+          fileIndex: 0,
+          chunkIndex: lastChunk,
+          lineIndex,
+          side: 'right',
+        }),
+      );
+      const before = lineAt(mockFiles);
+
+      const wholeFiles = [wholeFile1, ...mockFiles.slice(1)];
+      rerender({ files: wholeFiles });
+      expect(result.current.cursor).toMatchObject({ chunkIndex: 0, lineIndex: before! - 1 });
+
+      rerender({ files: mockFiles });
+      expect(lineAt(mockFiles)).toBe(before);
+    });
+
+    it('moves from a deleted line to the code that follows it', () => {
+      const { result, rerender } = setup();
+      act(() =>
+        result.current.setCursorPosition({
+          fileIndex: 0,
+          chunkIndex: 0,
+          lineIndex: 0,
+          side: 'left',
+        }),
+      );
+      rerender({ files: [wholeFile1, ...mockFiles.slice(1)] });
+      expect(result.current.cursor).toMatchObject({ chunkIndex: 0, lineIndex: 0 });
+    });
+  });
+
   describe('Mark Viewed and Advance (Shift+V)', () => {
     it('should mark current file as viewed and move cursor to next unviewed file', async () => {
       const user = userEvent.setup();

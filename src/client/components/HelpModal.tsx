@@ -199,6 +199,14 @@ export function HelpModal({ isOpen, onClose }: HelpModalProps) {
                   Toggle viewed state of current (or hovered) file
                 </span>
               </div>
+              <div className="flex justify-between text-sm">
+                <kbd className="px-2 py-1 bg-github-bg-tertiary border border-github-border rounded text-github-text-primary font-mono">
+                  Space
+                </kbd>
+                <span className="text-github-text-secondary">
+                  Switch current (or hovered) file between diff and whole file
+                </span>
+              </div>
               <div className="flex justify-between gap-4 text-sm">
                 <div className="flex items-center gap-1">
                   <kbd className="px-2 py-1 bg-github-bg-tertiary border border-github-border rounded text-github-text-primary font-mono">

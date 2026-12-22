@@ -48,7 +48,7 @@ to save your answers in the repo's agent instructions.
 Run `difit <command> --help` for every option.
 
 **Diff** or **File**, above the files, shows every file as its changes or whole; each file's
-header switches it alone. File view shows the file as it is in the reviewed revision, with
+header, or **Space** on the file you're on, switches it alone. File view shows the file as it is in the reviewed revision, with
 comments on any line. They are the same comments as on the diff's new side, so the agent gets
 them the same way. A stdin diff, deleted files and images have no File view.
 

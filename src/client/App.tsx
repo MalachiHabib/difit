@@ -525,7 +525,7 @@ function App() {
   // File view: a file shown whole takes the place of its diff chunks, so rendering, keyboard
   // navigation and comments all work on the same lines.
   const codeView = useCodeView(rawDiffData?.view);
-  const { viewOf } = codeView;
+  const { viewOf, toggleFile } = codeView;
   const { wholeFiles, loadWholeFile } = useWholeFiles({
     baseCommitish: diffData?.baseCommitish,
     targetCommitish: diffData?.targetCommitish,
@@ -770,6 +770,14 @@ function App() {
   const hoveredFileIndexRef = useRef<number | null>(null);
   const getHoveredFileIndex = useCallback(() => hoveredFileIndexRef.current, []);
 
+  const toggleWholeFile = useCallback(
+    (path: string) => {
+      const file = filesByPath.get(path);
+      if (file && !wholeFileUnavailableReason(file, targetCommitishForWholeFiles)) toggleFile(path);
+    },
+    [filesByPath, targetCommitishForWholeFiles, toggleFile],
+  );
+
   const { cursor, isHelpOpen, setIsHelpOpen, setCursorPosition, rememberFilePosition } =
     useKeyboardNavigation({
       files: navigableFiles,
@@ -777,6 +785,7 @@ function App() {
       viewMode: diffMode,
       reviewedFiles: viewedFiles,
       onToggleReviewed: toggleFileReviewed,
+      onToggleWholeFile: toggleWholeFile,
       getHoveredFileIndex,
       // A round has its own keys; `[` and `]` step rounds once there are any.
       enabled: viewRound === null && lookAt === null,
