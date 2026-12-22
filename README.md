@@ -1,3 +1,5 @@
+@ test
+
 # difit
 
 A local diff viewer for reviewing changes together with a coding agent. The agent opens a review
