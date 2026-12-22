@@ -11,7 +11,8 @@ difit is a toolbox. It doesn't decide how the user works; the user does, once pe
 
 - **Review a diff:** `difit . <base> --background` opens a review. `--comment` preloads threads on
   lines, `--widget-file` attaches a diagram, Markdown or a plan page, `--title` and `--description`
-  label it. Run as many reviews as you like.
+  label it, `--view file` opens every file whole rather than as a diff (comments on any line come
+  back like diff comments). Run as many reviews as you like.
 - **One hub:** `difit hub --ensure` starts the hub if it isn't running and prints its URL. It lists
   every running review. A launch prints `hubUrl`, the hub link to that review.
 - **Talk on lines:** `difit comment wait` blocks until the user presses **Send**.

@@ -38,6 +38,8 @@ export interface UseKeyboardNavigationProps {
   viewMode?: DiffViewMode;
   reviewedFiles: Set<string>;
   onToggleReviewed: (filePath: string) => void;
+  /** Switches a file between its diff and the whole file. */
+  onToggleWholeFile?: (filePath: string) => void;
   onCreateComment?: () => void;
   /** Opens design mode on a line of the code as it is now. */
   onLook?: (file: string, line: number) => void;

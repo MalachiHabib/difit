@@ -2,9 +2,10 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
-import type { DiffChunk as DiffChunkData } from '../../types/diff';
+import type { CommentThread, DiffChunk as DiffChunkData } from '../../types/diff';
 import { DEFAULT_DIFF_VIEW_MODE } from '../../utils/diffMode';
 import { WordHighlightProvider } from '../contexts/WordHighlightContext';
+import { buildWholeFileChunk } from '../utils/fileView';
 
 import { DiffChunk } from './DiffChunk';
 import { SideBySideDiffChunk } from './SideBySideDiffChunk';
@@ -218,5 +219,77 @@ describe('DiffChunk range comments', () => {
         'new',
       );
     });
+  });
+});
+
+describe('DiffChunk whole file', () => {
+  const wholeFile = buildWholeFileChunk(['# Title', '', 'Unchanged prose.', 'More prose.']);
+  const thread: CommentThread = {
+    id: 'thread-1',
+    file: 'docs/guide.md',
+    line: 4,
+    side: 'new',
+    createdAt: '2024-01-01T00:00:00Z',
+    updatedAt: '2024-01-01T00:00:00Z',
+    messages: [
+      {
+        id: 'message-1',
+        body: 'An existing comment on line four',
+        author: 'User',
+        createdAt: '2024-01-01T00:00:00Z',
+        updatedAt: '2024-01-01T00:00:00Z',
+      },
+    ],
+  };
+
+  const renderWholeFile = (mode: 'split' | 'unified', onAddComment = vi.fn()) =>
+    renderWithProviders(
+      <DiffChunk
+        chunk={wholeFile}
+        chunkIndex={0}
+        threads={[thread]}
+        mode={mode}
+        isWholeFile
+        onAddComment={onAddComment}
+        onRemoveThread={noop}
+        onReplyToThread={asyncNoop}
+        onRemoveMessage={noop}
+        onUpdateMessage={noop}
+        filename="docs/guide.md"
+      />,
+    );
+
+  it('shows every line in one numbered column, without +/- marks, even in the split layout', () => {
+    const { container } = renderWholeFile('split');
+    const rows = container.querySelectorAll('[data-diff-line-row="true"]');
+    expect(rows).toHaveLength(4);
+    expect(rows[0]!.children).toHaveLength(2);
+    expect(rows[2]!.textContent).toBe('3Unchanged prose.');
+    expect(rows[2]!.className).not.toMatch(/diff-addition|diff-deletion/);
+  });
+
+  it('answers to both sides of the split layout for keyboard navigation', () => {
+    const { container } = renderWholeFile('split');
+    expect(container.querySelector('#file-0-chunk-0-line-2-right')).not.toBeNull();
+    expect(container.querySelector('#file-0-chunk-0-line-2-left')).not.toBeNull();
+  });
+
+  it('stores a comment on any line as a comment on the new side at that line', async () => {
+    const onAddComment = vi.fn().mockResolvedValue(undefined);
+    const { container } = renderWholeFile('unified', onAddComment);
+
+    const rows = container.querySelectorAll('[data-diff-line-row="true"]');
+    fireEvent.click(rows[2]!, { shiftKey: true });
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Tighten this' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+
+    await waitFor(() => {
+      expect(onAddComment).toHaveBeenCalledWith(3, 'Tighten this', 'Unchanged prose.', 'new');
+    });
+  });
+
+  it('shows existing new-side comments under their lines', () => {
+    renderWholeFile('unified');
+    expect(screen.getByText('An existing comment on line four')).toBeTruthy();
   });
 });

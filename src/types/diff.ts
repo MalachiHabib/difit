@@ -25,6 +25,8 @@ export interface DiffLine {
 }
 
 export type DiffViewMode = 'split' | 'unified';
+/** What a file shows: its changes, or the whole file as it is now. */
+export type CodeView = 'diff' | 'file';
 export type DiffSide = 'old' | 'new';
 export type DiffLineRange = number | { start: number; end: number };
 
@@ -73,6 +75,8 @@ export interface DiffResponse {
   /** The review's colour, as a hue from 0 to 359. */
   hue?: number;
   widgets?: ReviewWidget[];
+  /** The view the review was launched with (`--view`), over the reviewer's saved choice. */
+  view?: CodeView;
 }
 
 /** A diagram or other visual shown in the review overview above the files. */

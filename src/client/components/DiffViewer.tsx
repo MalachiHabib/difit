@@ -11,8 +11,10 @@ import { FileLevelTokensProvider } from '../contexts/FileLevelTokensContext';
 import { type CursorPosition } from '../hooks/keyboardNavigation';
 import { type MergedChunk } from '../hooks/useExpandedLines';
 import { useFileLevelTokens } from '../hooks/useFileLevelTokens';
+import type { WholeFile } from '../utils/fileView';
 import { isWholeFileHighlightExtension } from '../utils/languageDetection';
 import { getViewerForFile } from '../viewers/registry';
+import { TextDiffViewer } from '../viewers/TextDiffViewer';
 import type { DiffViewerBodyProps } from '../viewers/types';
 
 import { DiffViewerHeader } from './DiffViewerHeader';
@@ -74,6 +76,13 @@ interface DiffViewerProps {
   } | null;
   onCommentTriggerHandled?: () => void;
   diffVersion?: number;
+  /** The reviewer asked for this file whole (File view) rather than as a diff. */
+  wantsWholeFile?: boolean;
+  /** The whole file, once asked for. */
+  wholeFile?: WholeFile;
+  /** Why this file can't be shown whole, when it can't. */
+  wholeFileUnavailableReason?: string;
+  onToggleWholeFile?: (path: string) => void;
 }
 
 type LineRange = { start: number; end: number };
@@ -206,6 +215,10 @@ export const DiffViewer = memo(function DiffViewer({
   prefetchFileContent,
   isExpandLoading,
   diffVersion,
+  wantsWholeFile = false,
+  wholeFile,
+  wholeFileUnavailableReason,
+  onToggleWholeFile,
 }: DiffViewerProps) {
   const isCollapsed = collapsedFiles.has(file.path);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -218,6 +231,21 @@ export const DiffViewer = memo(function DiffViewer({
   // highlighted by their own language instead of line-by-line, which can't see
   // the surrounding context.
   const wholeFileHighlight = viewer.id === 'default' && isWholeFileHighlightExtension(file.path);
+  // App swaps the file's chunks for the whole file once it has loaded; until then (or when it
+  // can't load) the diff shows with a note.
+  const isShowingWholeFile =
+    wantsWholeFile && wholeFile?.status === 'ready' && mergedChunks[0] === wholeFile.chunk;
+  const wholeFileNote = !wantsWholeFile
+    ? null
+    : wholeFileUnavailableReason
+      ? `${wholeFileUnavailableReason} Showing the diff.`
+      : wholeFile?.status === 'unavailable'
+        ? `Can't show the whole file: ${wholeFile.reason} Showing the diff.`
+        : !isShowingWholeFile
+          ? 'Loading the whole file...'
+          : wholeFile?.status === 'ready' && wholeFile.chunk.lines.length === 0
+            ? 'This file is empty.'
+            : null;
 
   // Observe visibility for lazy prefetch
   useEffect(() => {
@@ -253,7 +281,13 @@ export const DiffViewer = memo(function DiffViewer({
   );
 
   useEffect(() => {
-    if (isCollapsed || isExpandLoading || !canExpandHiddenLines || threads.length === 0) {
+    if (
+      isCollapsed ||
+      isExpandLoading ||
+      !canExpandHiddenLines ||
+      isShowingWholeFile ||
+      threads.length === 0
+    ) {
       return;
     }
 
@@ -320,6 +354,7 @@ export const DiffViewer = memo(function DiffViewer({
     isExpandLoading,
     mergedChunks,
     canExpandHiddenLines,
+    isShowingWholeFile,
   ]);
 
   const fileLevelTokens = useFileLevelTokens({
@@ -343,6 +378,7 @@ export const DiffViewer = memo(function DiffViewer({
     cursor,
     fileIndex,
     mergedChunks,
+    isWholeFile: isShowingWholeFile,
     isExpandLoading,
     expandHiddenLines: expandLines,
     expandAllBetweenChunks,
@@ -372,12 +408,26 @@ export const DiffViewer = memo(function DiffViewer({
         onToggleCollapsed={onToggleCollapsed}
         onToggleAllCollapsed={onToggleAllCollapsed}
         onToggleReviewed={onToggleReviewed}
+        codeView={
+          onToggleWholeFile && !wholeFileUnavailableReason
+            ? { isWholeFile: wantsWholeFile, onToggle: () => onToggleWholeFile(file.path) }
+            : undefined
+        }
       />
 
       {!isCollapsed && (
         <FileLevelTokensProvider value={fileLevelTokens}>
+          {wholeFileNote && (
+            <div className="border-b border-github-border px-4 py-2 text-xs text-github-text-muted">
+              {wholeFileNote}
+            </div>
+          )}
           <div className="overflow-y-auto">
-            <ViewerComponent {...viewerProps} />
+            {isShowingWholeFile ? (
+              <TextDiffViewer {...viewerProps} />
+            ) : (
+              <ViewerComponent {...viewerProps} />
+            )}
           </div>
         </FileLevelTokensProvider>
       )}

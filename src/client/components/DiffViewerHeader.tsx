@@ -6,6 +6,7 @@ import {
   FileDiff,
   FilePen,
   FilePlus,
+  FileText,
   FileX,
   Square,
 } from 'lucide-react';
@@ -23,6 +24,8 @@ interface DiffViewerHeaderProps {
   onToggleCollapsed: (path: string) => void;
   onToggleAllCollapsed: (shouldCollapse: boolean) => void;
   onToggleReviewed: (path: string) => void;
+  /** Switches this file between its diff and the whole file. Absent when it can't be shown whole. */
+  codeView?: { isWholeFile: boolean; onToggle: () => void };
 }
 
 const getFileIcon = (status: DiffFile['status']) => {
@@ -47,6 +50,7 @@ export const DiffViewerHeader = ({
   onToggleCollapsed,
   onToggleAllCollapsed,
   onToggleReviewed,
+  codeView,
 }: DiffViewerHeaderProps) => {
   const [isCopied, setIsCopied] = useState(false);
 
@@ -117,6 +121,9 @@ export const DiffViewerHeader = ({
             Updated
           </span>
         )}
+        {codeView && (
+          <CodeViewToggle isWholeFile={codeView.isWholeFile} onToggle={codeView.onToggle} />
+        )}
         <div className="flex items-center gap-2 text-xs">
           <span className="font-medium px-1 py-0.5 rounded text-github-accent bg-green-100/10">
             +{file.additions}
@@ -138,6 +145,38 @@ export const DiffViewerHeader = ({
           Viewed
         </button>
       </div>
+    </div>
+  );
+};
+
+/** Diff or whole file, for one file. */
+const CodeViewToggle = ({
+  isWholeFile,
+  onToggle,
+}: {
+  isWholeFile: boolean;
+  onToggle: () => void;
+}) => {
+  const option = (isSelected: boolean, label: string, Icon: typeof FileText, title: string) => (
+    <button
+      type="button"
+      aria-pressed={isSelected}
+      onClick={isSelected ? undefined : onToggle}
+      className={`flex items-center gap-1 px-2 py-1 text-xs font-medium rounded transition-colors ${
+        isSelected
+          ? 'bg-github-bg-tertiary text-github-text-primary'
+          : 'text-github-text-secondary hover:text-github-text-primary cursor-pointer'
+      }`}
+      title={title}
+    >
+      <Icon size={14} />
+      {label}
+    </button>
+  );
+  return (
+    <div className="flex items-center gap-0.5 rounded-md border border-github-border p-0.5">
+      {option(!isWholeFile, 'Diff', FileDiff, 'Show this file as a diff')}
+      {option(isWholeFile, 'File', FileText, 'Show this whole file, with comments on any line')}
     </div>
   );
 };

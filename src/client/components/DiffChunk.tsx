@@ -57,6 +57,8 @@ interface DiffChunkProps {
   onCommentTriggerHandled?: () => void;
   filename?: string;
   onOpenInEditor?: (filePath: string, lineNumber: number) => void;
+  /** The chunk is a whole file: plain source in one column, whatever the diff layout. */
+  isWholeFile?: boolean;
 }
 
 export const DiffChunk = memo(function DiffChunk({
@@ -78,6 +80,7 @@ export const DiffChunk = memo(function DiffChunk({
   onCommentTriggerHandled,
   filename,
   onOpenInEditor,
+  isWholeFile = false,
 }: DiffChunkProps) {
   const [startLine, setStartLine] = useState<number | null>(null);
   const [endLine, setEndLine] = useState<number | null>(null);
@@ -282,8 +285,8 @@ export const DiffChunk = memo(function DiffChunk({
   };
 
   const getCommentLayout = (line: DiffLine): 'left' | 'right' | 'full' => {
-    // In unified mode, always use full width for comments
-    if (mode === 'unified') {
+    // In unified mode and for a whole file, always use full width for comments
+    if (mode === 'unified' || isWholeFile) {
       return 'full';
     }
 
@@ -397,7 +400,7 @@ export const DiffChunk = memo(function DiffChunk({
   }, [chunk.lines]);
 
   // Use side-by-side component for split mode
-  if (mode === 'split') {
+  if (mode === 'split' && !isWholeFile) {
     return (
       <SideBySideDiffChunk
         chunk={chunk}
@@ -420,6 +423,8 @@ export const DiffChunk = memo(function DiffChunk({
       />
     );
   }
+
+  const columnCount = isWholeFile ? 2 : 3;
 
   return (
     <div className="bg-github-bg-primary">
@@ -444,7 +449,11 @@ export const DiffChunk = memo(function DiffChunk({
               ? getThreadsForLine(commentLineNumber, commentSide)
               : [];
             // Generate ID for all lines to match the format used in useKeyboardNavigation
-            const lineId = `file-${fileIndex}-chunk-${chunkIndex}-line-${index}`;
+            const baseLineId = `file-${fileIndex}-chunk-${chunkIndex}-line-${index}`;
+            // Keyboard navigation in the split layout looks for a side suffix; a whole file has
+            // one column, so it answers to both.
+            const isSplitWholeFile = isWholeFile && mode === 'split';
+            const lineId = isSplitWholeFile ? `${baseLineId}-right` : baseLineId;
             const isCurrentLine =
               cursor && cursor.chunkIndex === chunkIndex && cursor.lineIndex === index;
             const selection = commentLineNumber
@@ -501,6 +510,8 @@ export const DiffChunk = memo(function DiffChunk({
                   syntaxTheme={syntaxTheme}
                   filename={filename}
                   diffSegments={wordLevelDiffMap.get(index)}
+                  isWholeFile={isWholeFile}
+                  anchorIds={isSplitWholeFile ? [`${baseLineId}-left`] : undefined}
                   onClick={(e) => {
                     // Determine the side based on line type for unified mode
                     const side = line.type === 'delete' ? 'left' : 'right';
@@ -520,7 +531,7 @@ export const DiffChunk = memo(function DiffChunk({
                   const layout = getCommentLayout(line);
                   return (
                     <tr key={thread.id} className="bg-github-bg-secondary">
-                      <td colSpan={3} className="p-0 border-t border-github-border">
+                      <td colSpan={columnCount} className="p-0 border-t border-github-border">
                         <div
                           className={`flex ${
                             layout === 'left'
@@ -551,7 +562,7 @@ export const DiffChunk = memo(function DiffChunk({
                   commentingLine.side === currentLineSide &&
                   formTargetLineNumber === currentLineNumber && (
                     <tr className="bg-[var(--bg-secondary)]">
-                      <td colSpan={3} className="p-0">
+                      <td colSpan={columnCount} className="p-0">
                         <div
                           className={`flex ${
                             getCommentLayout(line) === 'left'

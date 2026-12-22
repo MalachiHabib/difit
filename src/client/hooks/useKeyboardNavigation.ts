@@ -3,6 +3,7 @@ import { useHotkeys } from 'react-hotkeys-hook';
 
 import { DEFAULT_DIFF_VIEW_MODE } from '../../utils/diffMode';
 import { NAVIGATION_SELECTORS } from '../constants/navigation';
+import { type CursorLine, cursorLineAt, findCursorLine } from '../utils/navigation/cursorLine';
 import { getElementId, getCommentKey } from '../utils/navigation/domHelpers';
 import { fixSide, hasContentOnSide } from '../utils/navigation/lineHelpers';
 
@@ -29,6 +30,7 @@ export function useKeyboardNavigation({
   viewMode = DEFAULT_DIFF_VIEW_MODE,
   reviewedFiles,
   onToggleReviewed,
+  onToggleWholeFile,
   onCreateComment,
   onLook,
   onRefresh,
@@ -50,6 +52,30 @@ export function useKeyboardNavigation({
 
   // Create scroll function
   const scrollToElement = useMemo(() => createScrollToElement(), []);
+
+  // Chunks change under the cursor when a file switches between its diff and the whole file: keep
+  // the cursor on the same code, and in view.
+  const cursorLineRef = useRef<{ cursor: CursorPosition; line: CursorLine } | null>(null);
+  useEffect(() => {
+    if (!cursor) {
+      cursorLineRef.current = null;
+      return;
+    }
+    const known = cursorLineRef.current;
+    if (known?.cursor === cursor) {
+      const found = findCursorLine(known.line, cursor, files);
+      const hasMoved =
+        found && (found.chunkIndex !== cursor.chunkIndex || found.lineIndex !== cursor.lineIndex);
+      if (hasMoved) {
+        const position = fixSide(found, files);
+        setCursor(position);
+        scrollToElement(getElementId(position, viewMode));
+      }
+      return;
+    }
+    const line = cursorLineAt(cursor, files);
+    cursorLineRef.current = line && { cursor, line };
+  }, [cursor, files, viewMode, scrollToElement]);
 
   // Build comment index for efficient lookup
   const commentIndex = useMemo(() => {
@@ -481,6 +507,28 @@ export function useKeyboardNavigation({
     },
     hotkeyOptions,
     [cursor, files, onToggleReviewed, getHoveredFileIndex],
+  );
+
+  // Switch the current (or hovered) file between its diff and the whole file
+  useHotkeys(
+    'space',
+    (event) => {
+      // A control reached with the keyboard keeps Space for itself. One that was only clicked
+      // doesn't, or Space would stop working right after a click.
+      const control =
+        event.target instanceof Element &&
+        event.target.closest('button, a, summary, [role="button"], [role="checkbox"]');
+      if (control && control.matches(':focus-visible')) return;
+
+      const fileIndex = cursor?.fileIndex ?? getHoveredFileIndex?.() ?? null;
+      const file = fileIndex === null ? undefined : files[fileIndex];
+      // With no file to switch, Space still scrolls the page.
+      if (!file || !onToggleWholeFile) return;
+      event.preventDefault();
+      if (!event.repeat) onToggleWholeFile(file.path);
+    },
+    { ...hotkeyOptions, preventDefault: false },
+    [cursor, files, onToggleWholeFile, getHoveredFileIndex],
   );
 
   // Mark current file as viewed (collapse) and move to the next unviewed file

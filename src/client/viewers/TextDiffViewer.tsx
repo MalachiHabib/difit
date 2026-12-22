@@ -14,6 +14,7 @@ export function TextDiffViewer({
   cursor,
   fileIndex,
   mergedChunks,
+  isWholeFile,
   isExpandLoading,
   expandHiddenLines,
   expandAllBetweenChunks,
@@ -120,6 +121,7 @@ export function TextDiffViewer({
                 }
                 onCommentTriggerHandled={onCommentTriggerHandled}
                 filename={file.path}
+                isWholeFile={isWholeFile}
               />
             </div>
 
