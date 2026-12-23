@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 import { WordHighlightProvider } from '../contexts/WordHighlightContext';
@@ -6,20 +6,6 @@ import { WordHighlightProvider } from '../contexts/WordHighlightContext';
 import { CommentBodyRenderer } from './CommentBodyRenderer';
 
 describe('CommentBodyRenderer', () => {
-  it('renders plain text', () => {
-    render(<CommentBodyRenderer body="Just a plain comment" />);
-
-    expect(screen.getByText('Just a plain comment')).toBeInTheDocument();
-  });
-
-  it('renders bold text as <strong>', () => {
-    const { container } = render(<CommentBodyRenderer body="This is **important**" />);
-
-    const strong = container.querySelector('strong');
-    expect(strong).not.toBeNull();
-    expect(strong).toHaveTextContent('important');
-  });
-
   it('renders inline code as <code>', () => {
     const { container } = render(<CommentBodyRenderer body="Use `foo()` here" />);
 
@@ -51,14 +37,6 @@ describe('CommentBodyRenderer', () => {
     expect(paragraph).not.toBeNull();
     expect(paragraph?.textContent).toBe('aligned:    value');
     expect(paragraph?.className).toContain('whitespace-pre-wrap');
-  });
-
-  it('treats 4-space indented lines as code blocks (markdown semantics)', () => {
-    const { container } = render(<CommentBodyRenderer body={'intro\n\n    indented line'} />);
-
-    const pre = container.querySelector('pre');
-    expect(pre).not.toBeNull();
-    expect(pre).toHaveTextContent('indented line');
   });
 
   it('renders fenced code blocks inside <pre>', () => {

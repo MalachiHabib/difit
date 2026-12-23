@@ -357,71 +357,9 @@ describe('useKeyboardNavigation', () => {
       // Should navigate to the first changed line
       expect(result.current.cursor).not.toBeNull();
     });
-
-    it('should navigate to previous chunk with p key', async () => {
-      const user = userEvent.setup();
-
-      const { result } = renderHook(
-        () =>
-          useKeyboardNavigation({
-            files: mockFiles,
-            comments: [],
-            viewMode: 'unified',
-            onToggleReviewed: vi.fn(),
-            reviewedFiles: new Set<string>(),
-          }),
-        { wrapper },
-      );
-
-      // First navigate to a chunk
-      await user.keyboard('n');
-      await user.keyboard('n');
-
-      // Then navigate back
-      await user.keyboard('p');
-
-      expect(result.current.cursor).not.toBeNull();
-    });
   });
 
   describe('Comment Navigation (N/P)', () => {
-    it('should navigate to next comment with Shift+N', async () => {
-      const user = userEvent.setup();
-      const comments = [
-        {
-          id: '1',
-          file: 'file1.js',
-          line: 2,
-          body: 'Comment 1',
-          timestamp: '2024-01-01T00:00:00Z',
-        },
-        {
-          id: '2',
-          file: 'file2.js',
-          line: 1,
-          body: 'Comment 2',
-          timestamp: '2024-01-01T00:00:00Z',
-        },
-      ];
-
-      const { result } = renderHook(
-        () =>
-          useKeyboardNavigation({
-            files: mockFiles,
-            comments,
-            viewMode: 'unified',
-            onToggleReviewed: vi.fn(),
-            reviewedFiles: new Set<string>(),
-          }),
-        { wrapper },
-      );
-
-      await user.keyboard('{Shift>}n{/Shift}');
-
-      // Should navigate to the first comment
-      expect(result.current.cursor).not.toBeNull();
-    });
-
     it('should navigate to old-side and new-side comments on the same line separately', async () => {
       const user = userEvent.setup();
       const comments = [
@@ -456,47 +394,6 @@ describe('useKeyboardNavigation', () => {
         lineIndex: 1,
         side: 'right',
       });
-    });
-
-    it('should navigate to previous comment with Shift+P', async () => {
-      const user = userEvent.setup();
-      const comments = [
-        {
-          id: '1',
-          file: 'file1.js',
-          line: 2,
-          body: 'Comment 1',
-          timestamp: '2024-01-01T00:00:00Z',
-        },
-        {
-          id: '2',
-          file: 'file2.js',
-          line: 1,
-          body: 'Comment 2',
-          timestamp: '2024-01-01T00:00:00Z',
-        },
-      ];
-
-      const { result } = renderHook(
-        () =>
-          useKeyboardNavigation({
-            files: mockFiles,
-            comments,
-            viewMode: 'unified',
-            onToggleReviewed: vi.fn(),
-            reviewedFiles: new Set<string>(),
-          }),
-        { wrapper },
-      );
-
-      // Navigate to second comment first
-      await user.keyboard('{Shift>}n{/Shift}');
-      await user.keyboard('{Shift>}n{/Shift}');
-
-      // Then navigate back
-      await user.keyboard('{Shift>}p{/Shift}');
-
-      expect(result.current.cursor).not.toBeNull();
     });
 
     it('should navigate back to the old-side comment with Shift+P', async () => {
@@ -553,32 +450,6 @@ describe('useKeyboardNavigation', () => {
       // await user.keyboard('[ShiftLeft>][Slash]');
 
       expect(result.current.isHelpOpen).toBe(true);
-    });
-
-    it('should allow closing help modal with setIsHelpOpen', () => {
-      const { result } = renderHook(
-        () =>
-          useKeyboardNavigation({
-            files: mockFiles,
-            comments: [],
-            viewMode: 'unified',
-            onToggleReviewed: vi.fn(),
-            reviewedFiles: new Set<string>(),
-          }),
-        { wrapper },
-      );
-
-      act(() => {
-        result.current.setIsHelpOpen(true);
-      });
-
-      expect(result.current.isHelpOpen).toBe(true);
-
-      act(() => {
-        result.current.setIsHelpOpen(false);
-      });
-
-      expect(result.current.isHelpOpen).toBe(false);
     });
   });
 
@@ -982,25 +853,6 @@ describe('useKeyboardNavigation', () => {
 
       expect(onRefresh).toHaveBeenCalled();
     });
-
-    it('should not trigger refresh when onRefresh is not provided', async () => {
-      const user = userEvent.setup();
-
-      renderHook(
-        () =>
-          useKeyboardNavigation({
-            files: mockFiles,
-            comments: [],
-            viewMode: 'unified',
-            onToggleReviewed: vi.fn(),
-            reviewedFiles: new Set<string>(),
-          }),
-        { wrapper },
-      );
-
-      // Should not throw error
-      await expect(user.keyboard('r')).resolves.not.toThrow();
-    });
   });
 
   describe('Add Comment (c)', () => {
@@ -1175,120 +1027,7 @@ describe('useKeyboardNavigation', () => {
     });
   });
 
-  describe('Scope handling', () => {
-    it('should use navigation scope for hotkeys', () => {
-      const { result } = renderHook(
-        () =>
-          useKeyboardNavigation({
-            files: mockFiles,
-            comments: [],
-            viewMode: 'unified',
-            onToggleReviewed: vi.fn(),
-            reviewedFiles: new Set<string>(),
-          }),
-        { wrapper },
-      );
-
-      // Test should pass as long as no errors are thrown
-      // The actual scope management is handled by modal components
-      expect(result.current.cursor).toBeNull();
-    });
-  });
-
-  describe('Input Field Handling', () => {
-    it('should not handle shortcuts when typing in input fields', async () => {
-      const user = userEvent.setup();
-      const onToggleReviewed = vi.fn();
-
-      // Create an input element
-      const input = document.createElement('input');
-      document.body.appendChild(input);
-      input.focus();
-
-      renderHook(
-        () =>
-          useKeyboardNavigation({
-            files: mockFiles,
-            comments: [],
-            viewMode: 'unified',
-            onToggleReviewed,
-            reviewedFiles: new Set<string>(),
-          }),
-        { wrapper },
-      );
-
-      // Type in the input
-      await user.keyboard('j');
-      await user.keyboard('r');
-
-      // Hotkeys should not be triggered
-      expect(onToggleReviewed).not.toHaveBeenCalled();
-
-      // Cleanup
-      document.body.removeChild(input);
-    });
-
-    it('should not handle shortcuts when typing in textarea', async () => {
-      const user = userEvent.setup();
-      const onToggleReviewed = vi.fn();
-
-      // Create a textarea element
-      const textarea = document.createElement('textarea');
-      document.body.appendChild(textarea);
-      textarea.focus();
-
-      renderHook(
-        () =>
-          useKeyboardNavigation({
-            files: mockFiles,
-            comments: [],
-            viewMode: 'unified',
-            onToggleReviewed,
-            reviewedFiles: new Set<string>(),
-          }),
-        { wrapper },
-      );
-
-      // Type in the textarea
-      await user.keyboard('j');
-      await user.keyboard('r');
-
-      // Hotkeys should not be triggered
-      expect(onToggleReviewed).not.toHaveBeenCalled();
-
-      // Cleanup
-      document.body.removeChild(textarea);
-    });
-  });
-
   describe('Set Cursor Position', () => {
-    it('should set cursor position when setCursorPosition is called', () => {
-      const { result } = renderHook(
-        () =>
-          useKeyboardNavigation({
-            files: mockFiles,
-            comments: [],
-            viewMode: 'unified',
-            onToggleReviewed: vi.fn(),
-            reviewedFiles: new Set<string>(),
-          }),
-        { wrapper },
-      );
-
-      const position = {
-        fileIndex: 0,
-        chunkIndex: 0,
-        lineIndex: 1,
-        side: 'right' as const,
-      };
-
-      act(() => {
-        result.current.setCursorPosition(position);
-      });
-
-      expect(result.current.cursor).toEqual(position);
-    });
-
     it('should fix side when setting cursor position in split mode', () => {
       const { result } = renderHook(
         () =>

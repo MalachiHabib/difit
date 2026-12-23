@@ -318,12 +318,6 @@ describe('CLI Utils', () => {
         );
       });
 
-      it('should allow special arguments in target position', () => {
-        expect(validateDiffArguments('working')).toEqual({ valid: true });
-        expect(validateDiffArguments('staged', 'HEAD')).toEqual({ valid: true });
-        expect(validateDiffArguments('.', 'main')).toEqual({ valid: true });
-      });
-
       it('should allow staged as base only with working target', () => {
         expect(validateDiffArguments('working', 'staged')).toEqual({ valid: true });
 
@@ -345,11 +339,6 @@ describe('CLI Utils', () => {
         expect(result2.valid).toBe(false);
         expect(result2.error).toBe('Cannot compare main with itself');
       });
-
-      it('should allow different values', () => {
-        expect(validateDiffArguments('HEAD', 'HEAD^')).toEqual({ valid: true });
-        expect(validateDiffArguments('main', 'develop')).toEqual({ valid: true });
-      });
     });
 
     describe('working directory restrictions', () => {
@@ -359,14 +348,6 @@ describe('CLI Utils', () => {
         expect(result.error).toBe(
           '"working" shows unstaged changes and cannot be compared with another commit. Use "." instead to compare all uncommitted changes with a specific commit.',
         );
-      });
-
-      it('should allow working without compareWith', () => {
-        expect(validateDiffArguments('working')).toEqual({ valid: true });
-      });
-
-      it('should allow working with staged', () => {
-        expect(validateDiffArguments('working', 'staged')).toEqual({ valid: true });
       });
 
       it('should reject working with other commits', () => {
@@ -381,11 +362,6 @@ describe('CLI Utils', () => {
         expect(result2.error).toBe(
           '"working" shows unstaged changes and cannot be compared with another commit. Use "." instead to compare all uncommitted changes with a specific commit.',
         );
-      });
-
-      it('should allow other special args with compareWith', () => {
-        expect(validateDiffArguments('staged', 'HEAD')).toEqual({ valid: true });
-        expect(validateDiffArguments('.', 'main')).toEqual({ valid: true });
       });
     });
 
@@ -425,11 +401,6 @@ describe('CLI Utils', () => {
       expect(shortHash('a1b2c3d4e5f6789012345678901234567890abcd')).toBe('a1b2c3d');
       expect(shortHash('1234567890abcdef')).toBe('1234567');
       expect(shortHash('abc123')).toBe('abc123');
-    });
-
-    it('should handle short hashes', () => {
-      expect(shortHash('abc')).toBe('abc');
-      expect(shortHash('')).toBe('');
     });
   });
 });

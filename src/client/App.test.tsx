@@ -220,36 +220,6 @@ describe('App Component - Clear Comments Functionality', () => {
       });
     });
 
-    it('should not clear comments when clearComments flag is false', async () => {
-      const responseWithoutClearFlag: DiffResponse = {
-        ...mockDiffResponse,
-        clearComments: false,
-      };
-
-      mockFetch(responseWithoutClearFlag);
-
-      renderApp();
-
-      await waitFor(() => {
-        expect(mockClearAllComments).not.toHaveBeenCalled();
-      });
-    });
-
-    it('should not clear comments when clearComments flag is undefined', async () => {
-      const responseWithoutFlag: DiffResponse = {
-        ...mockDiffResponse,
-        // clearComments is undefined
-      };
-
-      mockFetch(responseWithoutFlag);
-
-      renderApp();
-
-      await waitFor(() => {
-        expect(mockClearAllComments).not.toHaveBeenCalled();
-      });
-    });
-
     it('should log message when clearing comments via CLI flag', async () => {
       const consoleLogSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
 

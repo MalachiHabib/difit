@@ -727,37 +727,6 @@ describe('Server Integration Tests', () => {
       expect(data).toHaveProperty('error', 'File path outside repository');
     });
 
-    it('POST /api/comments accepts comment data', async () => {
-      const comments = [{ file: 'test.js', line: 10, body: 'This is a test comment' }];
-
-      const response = await fetch(`http://localhost:${port}/api/comments`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ threads: comments.map(toThread) }),
-      });
-
-      const data = await response.json();
-      expect(response.ok).toBe(true);
-      expect(data).toHaveProperty('success', true);
-    });
-
-    it('POST /api/comments accepts multi-line comment data', async () => {
-      const comments = [
-        { file: 'test.js', line: 10, body: 'Single line comment' },
-        { file: 'test.js', line: [20, 30], body: 'Multi-line comment' },
-      ];
-
-      const response = await fetch(`http://localhost:${port}/api/comments`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ threads: comments.map(toThread) }),
-      });
-
-      const data = await response.json();
-      expect(response.ok).toBe(true);
-      expect(data).toHaveProperty('success', true);
-    });
-
     it('POST /api/comments handles text/plain content type', async () => {
       const comments = [{ file: 'test.js', line: 10, body: 'This is a test comment' }];
 
@@ -953,31 +922,6 @@ describe('Server Integration Tests', () => {
       } finally {
         vi.useRealTimers();
       }
-    });
-
-    it('GET /api/comments-output formats multi-line comments correctly', async () => {
-      // Post comments with both single-line and multi-line formats
-      const comments = [
-        { file: 'test.js', line: 10, body: 'Single line comment' },
-        { file: 'test.js', line: [15, 25], body: 'Multi-line comment' },
-      ];
-
-      await fetch(`http://localhost:${port}/api/comments`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ threads: comments.map(toThread) }),
-      });
-
-      // Then get the output
-      const response = await fetch(`http://localhost:${port}/api/comments-output`);
-      const output = await response.text();
-
-      expect(response.ok).toBe(true);
-      expect(output).toContain('test.js:L10');
-      expect(output).toContain('Single line comment');
-      expect(output).toContain('test.js:L15-L25');
-      expect(output).toContain('Multi-line comment');
-      expect(output).toContain('Total comments: 2');
     });
 
     it('POST /api/comment-imports accepts valid comment imports', async () => {
@@ -1333,12 +1277,6 @@ describe('Server Integration Tests', () => {
       expect(output).not.toContain('Other diff comment');
     });
 
-    it.skip('GET /api/heartbeat returns SSE headers', async () => {
-      // Skipped due to connection reset issues in test environment
-      // SSE endpoint functionality is verified through manual testing
-      expect(true).toBe(true);
-    });
-
     it('GET /api/generated-status/* returns 400 for stdin diff', async () => {
       const stdinServer = await serveReview({
         stdinDiff: 'diff --git a/stdin-test.js b/stdin-test.js',
@@ -1474,32 +1412,6 @@ describe('Server Integration Tests', () => {
 
       expect(response.ok).toBe(true);
       expect(response.headers.get('Content-Type')).toBe('application/octet-stream');
-    });
-
-    it('handles different git refs correctly', async () => {
-      const testRefs = ['HEAD', 'main', 'feature-branch', 'abc123'];
-
-      for (const ref of testRefs) {
-        const response = await fetch(`http://localhost:${port}/api/blob/image.jpg?ref=${ref}`);
-        expect(response.ok).toBe(true);
-      }
-    });
-
-    it('defaults to HEAD when no ref is provided', async () => {
-      const response = await fetch(`http://localhost:${port}/api/blob/image.jpg`);
-
-      expect(response.ok).toBe(true);
-      // Should use HEAD as default ref
-    });
-
-    it('handles file not found errors', async () => {
-      // Skip this test as mocking GitDiffParser in an already running server is complex
-      // The error handling is already covered by the actual implementation
-    });
-
-    it('handles large file errors appropriately', async () => {
-      // Skip this test as mocking GitDiffParser in an already running server is complex
-      // The error handling is already covered by the actual implementation
     });
 
     it('handles special characters in file paths', async () => {

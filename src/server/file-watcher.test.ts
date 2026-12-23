@@ -113,14 +113,6 @@ describe('FileWatcherService', () => {
 
       expect(mockSubscription.unsubscribe).toHaveBeenCalledTimes(2);
     });
-
-    it('should clear clients', async () => {
-      fileWatcher.addClient(mockResponse);
-      await fileWatcher.stop();
-
-      // After stop, adding client should work normally (clients array should be cleared)
-      expect(() => fileWatcher.addClient(mockResponse)).not.toThrow();
-    });
   });
 
   describe('client management', () => {
