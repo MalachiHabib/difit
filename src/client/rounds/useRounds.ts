@@ -1,44 +1,34 @@
-import { useEffect, useState } from 'react';
+import { keepPreviousData, queryOptions, useQuery } from '@tanstack/react-query';
 
 import type { Round } from '../../review/model';
-import type { FileChange } from '../../types/diff';
-import { useReviewUrl } from '../page/ReviewUrlContext';
+import { roundService } from '../api/roundService';
+import { useReviewAddress } from '../page/ReviewAddressContext';
 import type { AlsoChangedFile, ThreadHistory } from './rounds';
 
-/** What changed in the working tree after a send. */
-export type RoundChanges = { files: FileChange[] };
+const NO_HISTORIES: Record<string, ThreadHistory> = {};
+const NO_FILES: AlsoChangedFile[] = [];
 
-async function getJson<T>(url: string, fallback: T): Promise<T> {
-  try {
-    const response = await fetch(url);
-    return response.ok ? ((await response.json()) as T) : fallback;
-  } catch {
-    return fallback;
-  }
-}
+/** A round's own diff. The latest round's runs up to the code as it is now, so it's never kept. */
+export const roundDiffQuery = (review: string, n: number) =>
+  queryOptions({
+    queryKey: ['round-diff', review, n],
+    queryFn: () => roundService.diff(review, n),
+    staleTime: 0,
+    gcTime: 0,
+  });
 
 /** What the agent changed after the latest round went out. Loads again whenever the diff does. */
 export function useLatestChanges(rounds: Round[], diffVersion: unknown) {
-  const reviewUrl = useReviewUrl();
-  const [latestChanges, setLatestChanges] = useState<RoundChanges | null>(null);
+  const review = useReviewAddress();
   const latest = rounds.at(-1);
   const n = latest?.snapshot ? latest.n : null;
-  useEffect(() => {
-    if (n === null) {
-      setLatestChanges(null);
-      return;
-    }
-    let cancelled = false;
-    void getJson<RoundChanges | null>(reviewUrl(`/api/rounds/${n}/changes`), null).then(
-      (changes) => {
-        if (!cancelled) setLatestChanges(changes);
-      },
-    );
-    return () => {
-      cancelled = true;
-    };
-  }, [reviewUrl, n, diffVersion]);
-  return latestChanges;
+  const { data } = useQuery({
+    queryKey: ['round-changes', review, n, diffVersion],
+    queryFn: () => roundService.changes(review, n ?? 0),
+    enabled: n !== null,
+    placeholderData: keepPreviousData,
+  });
+  return (n !== null && data) || null;
 }
 
 /**
@@ -46,37 +36,25 @@ export function useLatestChanges(rounds: Round[], diffVersion: unknown) {
  * round. reins works it out from saved copies of the code; the agent has no say in it.
  */
 export function useThreadHistories(diffVersion: unknown, roundCount: number, threadCount: number) {
-  const reviewUrl = useReviewUrl();
-  const [histories, setHistories] = useState<Record<string, ThreadHistory>>({});
-  useEffect(() => {
-    let cancelled = false;
-    void getJson<Record<string, ThreadHistory>>(reviewUrl('/api/rounds/histories'), {}).then(
-      (data) => {
-        if (!cancelled) setHistories(data);
-      },
-    );
-    return () => {
-      cancelled = true;
-    };
-  }, [reviewUrl, diffVersion, roundCount, threadCount]);
-  return histories;
+  const review = useReviewAddress();
+  const { data = NO_HISTORIES } = useQuery({
+    queryKey: ['histories', review, diffVersion, roundCount, threadCount],
+    queryFn: () => roundService.histories(review),
+    placeholderData: keepPreviousData,
+  });
+  return data;
 }
 
-/** What a round changed that none of its comments explains, by file, as diff chunks. */
+/** What a round changed that none of its comments explains, by file, as diff chunks. Null while it loads. */
 export function useAlsoChanged(n: number | null, diffVersion: unknown) {
-  const reviewUrl = useReviewUrl();
-  const [files, setFiles] = useState<{ n: number; files: AlsoChangedFile[] }>();
-  useEffect(() => {
-    if (n === null) return;
-    let cancelled = false;
-    void getJson<{ files?: AlsoChangedFile[] }>(reviewUrl(`/api/rounds/${n}/also`), {
-      files: [],
-    }).then((data) => {
-      if (!cancelled) setFiles({ n, files: data.files ?? [] });
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [reviewUrl, n, diffVersion]);
-  return files && files.n === n ? files.files : null;
+  const review = useReviewAddress();
+  const { data, isError } = useQuery({
+    queryKey: ['also-changed', review, n, diffVersion],
+    queryFn: () => roundService.alsoChanged(review, n ?? 0),
+    enabled: n !== null,
+    // Another round's files would be wrong here.
+    placeholderData: (previous, query) => (query?.queryKey[2] === n ? previous : undefined),
+  });
+  if (n === null || (!data && !isError)) return null;
+  return data?.files ?? NO_FILES;
 }

@@ -1,7 +1,11 @@
-import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 
 import { type AppearanceSettings, DEFAULT_APPEARANCE_SETTINGS } from './appearanceSettings';
-import { fetchClientSettings, hasUnsavedClientSetting, saveClientSettings } from './userSettings';
+import {
+  hasUnsavedClientSetting,
+  saveClientSettings,
+  useFirstClientSettings,
+} from './userSettings';
 import { normalizeAutoViewedPatterns } from '../diff/autoViewedPatterns';
 import {
   APPEARANCE_STORAGE_KEY,
@@ -63,43 +67,26 @@ export function useAppearanceSettings(): UseAppearanceSettingsReturn {
     return DEFAULT_APPEARANCE_SETTINGS;
   });
 
-  const settingsRef = useRef(settings);
-  useEffect(() => {
-    settingsRef.current = settings;
-  }, [settings]);
-
   // Hydrate from the server-persisted settings (shared across ports); if the
   // server has none yet but localStorage does, seed the server from it.
-  useEffect(() => {
-    let cancelled = false;
+  useFirstClientSettings((client) => {
+    const remote = normalizeStoredSettings(client[APPEARANCE_SETTINGS_KEY]);
+    if (remote) {
+      setSettings(remote);
+      cacheSettings(remote);
+      return;
+    }
 
-    void fetchClientSettings().then((client) => {
-      if (cancelled || !client) {
-        return;
-      }
-
-      const remote = normalizeStoredSettings(client[APPEARANCE_SETTINGS_KEY]);
-      if (remote) {
-        setSettings(remote);
-        cacheSettings(remote);
-        return;
-      }
-
-      let hasLocalSettings = false;
-      try {
-        hasLocalSettings = localStorage.getItem(APPEARANCE_STORAGE_KEY) !== null;
-      } catch {
-        // Treat unreadable localStorage as empty.
-      }
-      if (hasLocalSettings) {
-        saveClientSettings({ [APPEARANCE_SETTINGS_KEY]: settingsRef.current });
-      }
-    });
-
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+    let hasLocalSettings = false;
+    try {
+      hasLocalSettings = localStorage.getItem(APPEARANCE_STORAGE_KEY) !== null;
+    } catch {
+      // Treat unreadable localStorage as empty.
+    }
+    if (hasLocalSettings) {
+      saveClientSettings({ [APPEARANCE_SETTINGS_KEY]: settings });
+    }
+  });
 
   const applyTheme = useCallback(
     (theme: 'light' | 'dark', colorVision: ColorVisionMode, palette: Palette) => {

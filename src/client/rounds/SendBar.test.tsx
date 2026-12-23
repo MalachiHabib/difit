@@ -1,10 +1,11 @@
 import type { RoundThread } from './rounds';
 import { WHOLE_REVIEW } from '../../review/comments';
 import type { CommentThread } from '../types';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import type { ComponentProps } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
+import { render } from '../api/testing';
 import { SendBar } from './SendBar';
 
 type Props = ComponentProps<typeof SendBar>;
@@ -45,7 +46,7 @@ describe('SendBar', () => {
   it('commits a change you had nothing to say about, and sends one you did', async () => {
     const repo = { branch: 'main', isDirty: true, canPush: false, isPushed: false };
     const request = { send: 1, status: 'requested' };
-    const answer = (body: object) => ({ ok: true, json: async () => body }) as Response;
+    const answer = (body: object) => Response.json(body);
     vi.mocked(global.fetch).mockImplementation(async (url) =>
       answer(String(url).endsWith('/request') ? { request, repo } : { request: null, repo }),
     );

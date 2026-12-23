@@ -1,8 +1,10 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { type DiffResponse } from '../../types/diff';
 import { getFileElementId } from '../shared/domUtils';
-import { useReviewUrl } from '../page/ReviewUrlContext';
+import { fileService } from '../api/fileService';
+import { useReviewAddress } from '../page/ReviewAddressContext';
 
 const INITIAL_RENDERED_FILE_COUNT = 8;
 const LAZY_RENDER_ROOT_MARGIN = '1200px 0px';
@@ -12,7 +14,7 @@ const SIDEBAR_SCROLL_CORRECTION_DELAY_MS = 180;
 interface UseLazyDiffRenderingOptions {
   diffData: DiffResponse | null;
   diffScrollContainerRef: React.RefObject<HTMLElement | null>;
-  setDiffData: React.Dispatch<React.SetStateAction<DiffResponse | null>>;
+  setDiffData: (update: (previous: DiffResponse | null) => DiffResponse | null) => void;
 }
 
 interface UseLazyDiffRenderingReturn {
@@ -29,12 +31,12 @@ export function useLazyDiffRendering({
   diffScrollContainerRef,
   setDiffData,
 }: UseLazyDiffRenderingOptions): UseLazyDiffRenderingReturn {
-  const reviewUrl = useReviewUrl();
+  const review = useReviewAddress();
+  const queryClient = useQueryClient();
   const [renderedFilePaths, setRenderedFilePaths] = useState<Set<string>>(new Set());
   const renderedFilePathsRef = useRef<Set<string>>(new Set());
   const lazyFileObserverRef = useRef<IntersectionObserver | null>(null);
   const lazyFileNodesRef = useRef<Map<string, HTMLDivElement>>(new Map());
-  const generatedStatusCheckedRef = useRef<Set<string>>(new Set());
   const renderedRevisionKeyRef = useRef<string | null>(null);
   const scrollRequestIdRef = useRef(0);
 
@@ -43,7 +45,6 @@ export function useLazyDiffRendering({
       const nextPaths = new Set<string>();
       renderedFilePathsRef.current = nextPaths;
       setRenderedFilePaths(nextPaths);
-      generatedStatusCheckedRef.current.clear();
       renderedRevisionKeyRef.current = null;
       return;
     }
@@ -60,7 +61,6 @@ export function useLazyDiffRendering({
     const nextPaths = new Set(initialPaths);
     renderedFilePathsRef.current = nextPaths;
     setRenderedFilePaths(nextPaths);
-    generatedStatusCheckedRef.current.clear();
   }, [diffData]);
 
   const ensureFileRendered = useCallback((filePath: string) => {
@@ -272,7 +272,6 @@ export function useLazyDiffRendering({
     if (!diffData || diffData.targetCommitish === 'stdin') return;
 
     const ref = diffData.targetCommitish || 'HEAD';
-    const generatedStatusRevisionKey = `${diffData.requestedBaseCommitish ?? ''}...${diffData.requestedTargetCommitish ?? ''}:${diffData.requestedBaseMode ?? 'direct'}`;
 
     diffData.files.forEach((file) => {
       if (
@@ -283,17 +282,16 @@ export function useLazyDiffRendering({
         return;
       }
 
-      const cacheKey = `${generatedStatusRevisionKey}:${ref}:${file.path}`;
-      if (generatedStatusCheckedRef.current.has(cacheKey)) {
-        return;
-      }
-      generatedStatusCheckedRef.current.add(cacheKey);
-
-      const encodedPath = encodeURIComponent(file.path);
-      fetch(reviewUrl(`/api/generated-status/${encodedPath}?ref=${encodeURIComponent(ref)}`))
-        .then((res) => (res.ok ? res.json() : null))
-        .then((payload: { isGenerated?: unknown } | null) => {
-          if (!payload || payload.isGenerated !== true) return;
+      // Asked once a file: the answer is kept for as long as the page is.
+      queryClient
+        .fetchQuery({
+          queryKey: ['generated', review, file.path, ref],
+          queryFn: () => fileService.isGenerated(review, file.path, ref),
+          gcTime: Infinity,
+          meta: { isQuiet: true },
+        })
+        .then((isGenerated) => {
+          if (!isGenerated) return;
 
           setDiffData((prev) => {
             if (!prev) return prev;
@@ -321,7 +319,7 @@ export function useLazyDiffRendering({
           // Ignore generated status fetch failures and keep fast path.
         });
     });
-  }, [diffData, renderedFilePaths, setDiffData, reviewUrl]);
+  }, [diffData, renderedFilePaths, setDiffData, queryClient, review]);
 
   return {
     renderedFilePaths,

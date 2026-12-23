@@ -1,13 +1,14 @@
-import { act, render, screen } from '@testing-library/react';
+import { act, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useEffect } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { PageState, ReviewSummary } from '../../types/reviews';
-import { useReviewUrl } from './ReviewUrlContext';
+import { useReviewAddress } from './ReviewAddressContext';
 import { useViewport } from '../shared/useViewport';
 import { resetClientSettingsForTests } from '../settings/userSettings';
 
+import { render } from '../api/testing';
 import { Page } from './Page';
 
 const mounted = vi.fn();
@@ -15,11 +16,11 @@ const mounted = vi.fn();
 // The review itself has its own tests; here only which one shows matters.
 vi.mock('../App', () => ({
   default: function FakeReview() {
-    const reviewUrl = useReviewUrl();
+    const address = useReviewAddress();
     useEffect(() => mounted(), []);
     return (
       <form data-empty="true" data-testid="review">
-        {reviewUrl('/api/diff')}
+        {address}
       </form>
     );
   },
@@ -72,13 +73,13 @@ describe('Page', () => {
   it('shows the first review, and another one when you pick it', async () => {
     render(<Page />);
     await showReviews(review('a'), review('b'));
-    expect(shown()).toBe('/r/a/api/diff');
+    expect(shown()).toBe('/r/a');
 
     await userEvent.click(screen.getByRole('link', { name: /branch-b/ }));
 
-    expect(shown()).toBe('/r/b/api/diff');
+    expect(shown()).toBe('/r/b');
     expect(window.location.pathname).toBe('/r/b');
-    expect(fetch).toHaveBeenLastCalledWith(expect.stringMatching(/^\/api\/state\?.*review=b$/));
+    expect(vi.mocked(fetch).mock.lastCall?.[0]).toMatch(/^\/api\/state\?.*review=b$/);
   });
 
   it('opens on the review in the address', async () => {
@@ -86,7 +87,7 @@ describe('Page', () => {
     render(<Page />);
     await showReviews(review('a'), review('b'));
 
-    expect(shown()).toBe('/r/b/api/diff');
+    expect(shown()).toBe('/r/b');
   });
 
   it('keeps the review on screen while the list changes, and starts it again on a relaunch', async () => {
@@ -116,11 +117,11 @@ describe('Page', () => {
     screen.getByTestId('review').setAttribute('data-empty', 'false');
 
     await userEvent.click(screen.getByRole('link', { name: /branch-b/ }));
-    expect(shown()).toBe('/r/a/api/diff');
+    expect(shown()).toBe('/r/a');
 
     confirm.mockReturnValue(true);
     await userEvent.click(screen.getByRole('link', { name: /branch-b/ }));
-    expect(shown()).toBe('/r/b/api/diff');
+    expect(shown()).toBe('/r/b');
   });
 
   it('shows the list or a review on a phone, never both', async () => {
@@ -131,7 +132,7 @@ describe('Page', () => {
 
     await userEvent.click(screen.getByRole('link', { name: /branch-a/ }));
 
-    expect(shown()).toBe('/r/a/api/diff');
+    expect(shown()).toBe('/r/a');
     expect(screen.queryByRole('complementary', { name: 'Reviews' })).toBeNull();
   });
 

@@ -44,8 +44,6 @@ type Props = {
   alsoChanged: AlsoChangedFile[] | null;
   syntaxTheme?: AppearanceSettings['syntaxTheme'];
   reviewKey: string;
-  /** Where round `n`'s own diff comes from. */
-  roundDiffUrl: (n: number) => string;
   onReply: (threadId: string, body: string) => Promise<void>;
   /** Deletes a message, or its whole thread when it's the first one. */
   onRemoveMessage: (threadId: string, messageId: string) => void;
@@ -381,7 +379,7 @@ export function RoundAsks(props: Props) {
               )
             }
             at={content.next?.snapshot ?? 'working'}
-            roundDiffUrl={props.roundDiffUrl(n)}
+            n={n}
             mark={peekPlace?.range}
             gone={peekPlace?.gone}
             drafts={split.drafts

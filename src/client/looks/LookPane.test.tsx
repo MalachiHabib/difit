@@ -1,7 +1,8 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import type { ComponentProps } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { render } from '../api/testing';
 import type { Look } from '../../review/model';
 
 import { WordHighlightProvider } from '../syntax/WordHighlightContext';
@@ -76,7 +77,7 @@ describe('LookPane', () => {
     );
     vi.mocked(global.fetch).mockImplementation(async (url) => {
       const file = new URL(String(url), 'http://x').searchParams.get('file') ?? '';
-      return { ok: true, json: async () => VIEWS[file] } as Response;
+      return Response.json(VIEWS[file]);
     });
   });
 

@@ -1,28 +1,20 @@
-import { useEffect, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 
-import type { LookAround } from '../../git/lookAround';
-import { useReviewUrl } from '../page/ReviewUrlContext';
+import { lookService } from '../api/lookService';
+import { useReviewAddress } from '../page/ReviewAddressContext';
 
-/** The code around a spot, with the code itself. */
-export type LookView = LookAround & { code: string };
-
-/** Loads the code around a place. `name` finds the same function again after its lines moved. */
+/**
+ * Loads the code around a place. `name` finds the same function again after its lines moved. Null
+ * while it loads; the view is null when it can't be read.
+ */
 export function useLookView(file: string, line: number, name: string | undefined, version: number) {
-  const reviewUrl = useReviewUrl();
-  const key = `${file}:${line}`;
-  const [loaded, setLoaded] = useState<{ key: string; view: LookView | null } | null>(null);
-  useEffect(() => {
-    let cancelled = false;
-    const params = new URLSearchParams({ file, line: String(line), ...(name && { name }) });
-    void fetch(reviewUrl(`/api/look-around?${params}`))
-      .then((response) => (response.ok ? (response.json() as Promise<LookView>) : null))
-      .catch(() => null)
-      .then((view) => {
-        if (!cancelled) setLoaded({ key, view });
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [key, file, line, name, version, reviewUrl]);
-  return loaded?.key === key ? loaded : null;
+  const review = useReviewAddress();
+  const { data, isPending } = useQuery({
+    queryKey: ['look-around', review, file, line, name, version],
+    queryFn: () => lookService.around(review, file, line, name),
+    // The same place stays on screen while its newer code loads.
+    placeholderData: (previous, query) =>
+      query?.queryKey[2] === file && query.queryKey[3] === line ? previous : undefined,
+  });
+  return isPending ? null : { view: data ?? null };
 }

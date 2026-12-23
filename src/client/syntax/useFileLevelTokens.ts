@@ -1,3 +1,4 @@
+import { useQuery } from '@tanstack/react-query';
 import { normalizeTokens, type Token } from 'prism-react-renderer';
 import { useEffect, useMemo, useState } from 'react';
 
@@ -5,8 +6,8 @@ import { type DiffFile } from '../../types/diff';
 import { getPrismLanguageFromFilename } from './languageDetection';
 import { loadPrismLanguage } from './languageLoader';
 import Prism from './prism';
-import { useReviewUrl } from '../page/ReviewUrlContext';
-import { blobPath } from '../diff/blobPath';
+import { fileTextQuery } from '../api/fileService';
+import { useReviewAddress } from '../page/ReviewAddressContext';
 
 type LineTokensGetter = (lineNumber: number) => Token[] | null;
 
@@ -20,16 +21,6 @@ const EMPTY: FileLevelTokens = { getOldTokens: null, getNewTokens: null };
 // Whole-file tokenization is skipped for larger files so we don't pay the cost
 // of highlighting the entire blob; these fall back to per-line highlighting.
 const MAX_WHOLE_FILE_LINES = 2000;
-
-async function fetchBlobText(url: string): Promise<string | null> {
-  try {
-    const response = await fetch(url);
-    if (!response.ok) return null;
-    return await response.text();
-  } catch {
-    return null;
-  }
-}
 
 function tokenizeContent(content: string, language: string): Token[][] | null {
   if (content.split('\n').length > MAX_WHOLE_FILE_LINES) return null;
@@ -58,12 +49,10 @@ export function useFileLevelTokens({
   targetCommitish,
   reloadKey,
 }: UseFileLevelTokensParams): FileLevelTokens {
-  const reviewUrl = useReviewUrl();
+  const review = useReviewAddress();
   const language = useMemo(() => getPrismLanguageFromFilename(file.path), [file.path]);
   const isStdinDiff = baseCommitish === 'stdin' || targetCommitish === 'stdin';
 
-  const [oldContent, setOldContent] = useState<string | null>(null);
-  const [newContent, setNewContent] = useState<string | null>(null);
   const [grammarReady, setGrammarReady] = useState<boolean>(
     () => !enabled || !!Prism.languages[language],
   );
@@ -87,43 +76,18 @@ export function useFileLevelTokens({
     };
   }, [enabled, language]);
 
-  useEffect(() => {
-    if (!enabled || isStdinDiff) {
-      setOldContent(null);
-      setNewContent(null);
-      return;
-    }
-    let cancelled = false;
-    const needOld = file.status !== 'added' && !!baseCommitish;
-    const needNew = file.status !== 'deleted' && !!targetCommitish;
-    setOldContent(null);
-    setNewContent(null);
-
-    if (needOld) {
-      const oldPath = file.oldPath || file.path;
-      void fetchBlobText(reviewUrl(blobPath(oldPath, baseCommitish as string))).then((text) => {
-        if (!cancelled) setOldContent(text);
-      });
-    }
-    if (needNew) {
-      void fetchBlobText(reviewUrl(blobPath(file.path, targetCommitish as string))).then((text) => {
-        if (!cancelled) setNewContent(text);
-      });
-    }
-    return () => {
-      cancelled = true;
-    };
-  }, [
-    enabled,
-    file.path,
-    file.oldPath,
-    file.status,
-    baseCommitish,
-    targetCommitish,
-    reloadKey,
-    isStdinDiff,
-    reviewUrl,
-  ]);
+  // Without a file's text each line is highlighted on its own, so a failure needs no words.
+  const canRead = enabled && !isStdinDiff;
+  const { data: oldContent } = useQuery({
+    ...fileTextQuery(review, file.oldPath || file.path, baseCommitish ?? '', reloadKey),
+    enabled: canRead && file.status !== 'added' && !!baseCommitish,
+    meta: { isQuiet: true },
+  });
+  const { data: newContent } = useQuery({
+    ...fileTextQuery(review, file.path, targetCommitish ?? '', reloadKey),
+    enabled: canRead && file.status !== 'deleted' && !!targetCommitish,
+    meta: { isQuiet: true },
+  });
 
   const oldTokens = useMemo<Token[][] | null>(() => {
     if (!enabled || !grammarReady || oldContent == null) return null;

@@ -1,5 +1,6 @@
+import { useQuery } from '@tanstack/react-query';
 import { ScanSearch } from 'lucide-react';
-import { useContext, useEffect, useState } from 'react';
+import { useContext } from 'react';
 
 import type { DiffChunk } from '../../types/diff';
 import type { LookSpot } from '../../review/model';
@@ -10,8 +11,8 @@ import { CodeLines } from '../syntax/CodeLines';
 
 import { AskCode } from '../rounds/AskCode';
 import type { AppearanceSettings } from '../settings/appearanceSettings';
-import { useReviewUrl } from '../page/ReviewUrlContext';
-import { blobPath } from '../diff/blobPath';
+import { fileTextQuery } from '../api/fileService';
+import { useReviewAddress } from '../page/ReviewAddressContext';
 
 /** Makes unchanged code into a chunk the code view draws, counting lines from `start`. */
 export function codeChunk(lines: string[], start: number): DiffChunk {
@@ -38,22 +39,10 @@ export function CodeSnippet({
   syntaxTheme,
 }: LookSpot & { syntaxTheme?: AppearanceSettings['syntaxTheme'] }) {
   const openLook = useContext(LookContext);
-  const reviewUrl = useReviewUrl();
-  const [lines, setLines] = useState<string[] | null>(null);
-  useEffect(() => {
-    let cancelled = false;
-    void fetch(reviewUrl(blobPath(file, 'working')))
-      .then((response) => (response.ok ? response.text() : ''))
-      .catch(() => '')
-      .then((text) => {
-        if (!cancelled) setLines(text ? text.split('\n').slice(start - 1, end) : []);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [file, start, end, reviewUrl]);
+  const { data: text } = useQuery(fileTextQuery(useReviewAddress(), file, 'working'));
   const { isMobile } = useViewport();
-  const chunk = lines && lines.length > 0 && codeChunk(lines, start);
+  const lines = text ? text.split('\n').slice(start - 1, end) : [];
+  const chunk = lines.length > 0 && codeChunk(lines, start);
   const place = `${file}:${start}${end > start ? `-${end}` : ''}`;
   return (
     <figure className="my-2">

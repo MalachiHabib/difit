@@ -1,6 +1,8 @@
+import { QueryClientProvider } from '@tanstack/react-query';
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 
+import { createQueryClient } from './api/queryClient';
 import { Page } from './page/Page';
 import './styles/global.css';
 
@@ -12,6 +14,8 @@ if (!rootElement) {
 
 ReactDOM.createRoot(rootElement).render(
   <React.StrictMode>
-    <Page />
+    <QueryClientProvider client={createQueryClient()}>
+      <Page />
+    </QueryClientProvider>
   </React.StrictMode>,
 );

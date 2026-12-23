@@ -1,8 +1,9 @@
-import { act, renderHook, waitFor } from '@testing-library/react';
+import { act, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { DiffFile } from '../../types/diff';
 
+import { renderHook } from '../api/testing';
 import { useExpandedLines } from './useExpandedLines';
 
 function createMockDiffFile(): DiffFile {

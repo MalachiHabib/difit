@@ -1,7 +1,9 @@
-import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { createContext, useCallback, useContext, useEffect, useMemo } from 'react';
 
 import type { PageState } from '../../types/reviews';
 import { createId } from '../../utils/createId';
+import { stateService } from '../api/stateService';
 
 const POLL_MS = 2000;
 const PAGE_ID = createId();
@@ -22,36 +24,30 @@ export const usePageState = () => useContext(PageStateContext);
  * Everything on the page that can change by itself hangs off this one request.
  */
 export function usePolledPageState(reviewId: string | undefined): Value {
-  const [state, setState] = useState<PageState | null>(null);
-  const shown = useRef('');
-  const wanted = useRef(reviewId);
-  wanted.current = reviewId;
+  const { data, refetch } = useQuery({
+    queryKey: ['state', reviewId],
+    queryFn: () => stateService.get(PAGE_ID, reviewId),
+    refetchInterval: POLL_MS,
+    // A tab in the background still counts as open.
+    refetchIntervalInBackground: true,
+    // The last answer stays until the next review's arrives, and none is kept for later.
+    placeholderData: keepPreviousData,
+    gcTime: 0,
+    // The next turn is the retry. A server that's gone isn't worth a message every two seconds.
+    retry: false,
+    meta: { isQuiet: true },
+  });
 
   const refresh = useCallback(async () => {
-    const query = new URLSearchParams({ page: PAGE_ID, ...(reviewId && { review: reviewId }) });
-    try {
-      const text = await (await fetch(`/api/state?${query}`)).text();
-      // Drawn again only when something is different, and never with another review's answer.
-      if (text === shown.current || wanted.current !== reviewId) return;
-      setState(JSON.parse(text) as PageState);
-      shown.current = text;
-    } catch {
-      // The server is gone. The next turn finds it again when it's back.
-    }
-  }, [reviewId]);
-
-  useEffect(() => {
-    void refresh();
-    const timer = setInterval(() => void refresh(), POLL_MS);
-    return () => clearInterval(timer);
-  }, [refresh]);
+    await refetch();
+  }, [refetch]);
 
   // Lets a review that ends with its page know that the page is gone.
   useEffect(() => {
-    const leave = () => navigator.sendBeacon(`/api/pages/${PAGE_ID}/leave`);
+    const leave = () => stateService.leave(PAGE_ID);
     window.addEventListener('pagehide', leave);
     return () => window.removeEventListener('pagehide', leave);
   }, []);
 
-  return { state, refresh };
+  return useMemo(() => ({ state: data ?? null, refresh }), [data, refresh]);
 }

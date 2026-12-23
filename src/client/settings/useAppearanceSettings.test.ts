@@ -1,6 +1,7 @@
-import { act, renderHook, waitFor } from '@testing-library/react';
+import { act, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { renderHook } from '../api/testing';
 import { resetClientSettingsForTests } from './userSettings';
 import { APPEARANCE_STORAGE_KEY } from './appearanceTheme';
 
@@ -122,15 +123,11 @@ describe('useAppearanceSettings', () => {
     it('hydrates settings from the server config and caches them locally', async () => {
       (global.fetch as any).mockImplementation((url: string) => {
         if (url.includes('/api/user-settings')) {
-          return Promise.resolve({
-            ok: true,
-            json: async () => ({
-              version: 1,
-              client: { appearance: { theme: 'light', fontSize: 16 } },
-            }),
-          });
+          return Promise.resolve(
+            Response.json({ version: 1, client: { appearance: { theme: 'light', fontSize: 16 } } }),
+          );
         }
-        return Promise.resolve({ ok: false });
+        return Promise.resolve(new Response(null, { status: 404 }));
       });
 
       const { result } = renderHook(() => useAppearanceSettings());
@@ -153,15 +150,12 @@ describe('useAppearanceSettings', () => {
       (global.fetch as any).mockImplementation((url: string, init?: RequestInit) => {
         if (url.includes('/api/user-settings') && init?.method === 'PUT') {
           putBodies.push(JSON.parse(String(init.body)));
-          return Promise.resolve({ ok: true, json: async () => ({}) });
+          return Promise.resolve(Response.json({}));
         }
         if (url.includes('/api/user-settings')) {
-          return Promise.resolve({
-            ok: true,
-            json: async () => ({ version: 1, client: {} }),
-          });
+          return Promise.resolve(Response.json({ version: 1, client: {} }));
         }
-        return Promise.resolve({ ok: false });
+        return Promise.resolve(new Response(null, { status: 404 }));
       });
 
       renderHook(() => useAppearanceSettings());
@@ -177,7 +171,9 @@ describe('useAppearanceSettings', () => {
     beforeEach(() => {
       setMatchMedia(false);
       resetClientSettingsForTests();
-      (global.fetch as any).mockReset().mockResolvedValue({ ok: false });
+      (global.fetch as any)
+        .mockReset()
+        .mockImplementation(async () => new Response(null, { status: 404 }));
     });
 
     it('shows a theme changed in another review without saving it again', async () => {

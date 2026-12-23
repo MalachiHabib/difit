@@ -1,51 +1,35 @@
-import { useCallback, useEffect, useState } from 'react';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useCallback } from 'react';
 
-import type { CommitState } from '../../review/commitRequest';
-import { useReviewUrl } from '../page/ReviewUrlContext';
-
-async function readState(path: string, init?: RequestInit): Promise<CommitState | null> {
-  try {
-    const response = await fetch(path, init);
-    return response.ok ? ((await response.json()) as CommitState) : null;
-  } catch {
-    return null;
-  }
-}
+import { commitService, type CommitStep } from '../api/commitService';
+import { useReviewAddress } from '../page/ReviewAddressContext';
 
 /**
  * Keeps where finishing the review is: the commit request and the branch in git. Reads them again
  * when `version` changes. While not `enabled`, it reads nothing.
  */
 export function useCommit(enabled: boolean, version: string) {
-  const [state, setState] = useState<CommitState | null>(null);
-  const [isBusy, setIsBusy] = useState(false);
-  const reviewUrl = useReviewUrl();
+  const review = useReviewAddress();
+  const client = useQueryClient();
+  const { data } = useQuery({
+    queryKey: ['commit', review, version],
+    queryFn: () => commitService.get(review),
+    enabled,
+    placeholderData: keepPreviousData,
+  });
 
-  useEffect(() => {
-    if (!enabled) return;
-    let cancelled = false;
-    void readState(reviewUrl('/api/commit')).then((next) => {
-      if (!cancelled && next) setState(next);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [enabled, version, reviewUrl]);
-
+  const { mutateAsync, isPending } = useMutation({
+    // If the step fails, shows where things stand instead.
+    mutationFn: ({ step, message }: { step: CommitStep; message?: string }) =>
+      commitService.take(review, step, message).catch(() => commitService.get(review)),
+    onSuccess: (state) => client.setQueryData(['commit', review, version], state),
+  });
   const act = useCallback(
-    async (step: 'request' | 'approve' | 'push', message?: string) => {
-      setIsBusy(true);
-      const next =
-        (await readState(reviewUrl(`/api/commit/${step}`), {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ message }),
-        })) ?? (await readState(reviewUrl('/api/commit')));
-      if (next) setState(next);
-      setIsBusy(false);
+    async (step: CommitStep, message?: string) => {
+      await mutateAsync({ step, message }).catch(() => {});
     },
-    [reviewUrl],
+    [mutateAsync],
   );
 
-  return { state: enabled ? state : null, isBusy, act };
+  return { state: (enabled && data) || null, isBusy: isPending, act };
 }

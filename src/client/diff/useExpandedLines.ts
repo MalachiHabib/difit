@@ -1,3 +1,4 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { useState, useCallback, useRef, useEffect } from 'react';
 
 import {
@@ -7,8 +8,9 @@ import {
   type ExpandedLinesState,
   type FileExpandedState,
 } from '../../types/diff';
-import { type ReviewUrl, useReviewUrl } from '../page/ReviewUrlContext';
-import { blobPath } from './blobPath';
+import { fileService, fileTextQuery } from '../api/fileService';
+import { useReviewAddress } from '../page/ReviewAddressContext';
+import { splitFileLines } from './fileView';
 
 const DEFAULT_EXPAND_COUNT = 20;
 
@@ -46,52 +48,13 @@ interface UseExpandedLinesResult {
   getHiddenLinesAfter: (file: DiffFile, chunk: DiffChunk, chunkIndex: number) => number;
 }
 
-async function fetchFileContent(
-  reviewUrl: ReviewUrl,
-  filePath: string,
-  commitish: string,
-): Promise<{ lines: string[]; totalLines: number }> {
-  const response = await fetch(reviewUrl(blobPath(filePath, commitish)));
-
-  if (!response.ok) {
-    throw new Error(`Failed to fetch file content: ${response.statusText}`);
-  }
-
-  const text = await response.text();
-  const lines = text.split('\n');
-  // Remove last empty line if file doesn't end with newline
-  if (lines.length > 0 && lines[lines.length - 1] === '') {
-    lines.pop();
-  }
-  return { lines, totalLines: lines.length };
-}
-
-async function fetchLineCount(
-  reviewUrl: ReviewUrl,
-  filePath: string,
-  oldRef?: string,
-  newRef?: string,
-  oldPath?: string,
-): Promise<{ oldLineCount?: number; newLineCount?: number }> {
-  const encodedPath = encodeURIComponent(filePath);
-  const params = new URLSearchParams();
-  if (oldRef) params.set('oldRef', oldRef);
-  if (newRef) params.set('newRef', newRef);
-  if (oldPath && oldPath !== filePath) params.set('oldPath', oldPath);
-
-  const response = await fetch(reviewUrl(`/api/line-count/${encodedPath}?${params}`));
-  if (!response.ok) {
-    throw new Error(`Failed to fetch line count: ${response.statusText}`);
-  }
-  return response.json() as Promise<{ oldLineCount?: number; newLineCount?: number }>;
-}
-
 export function useExpandedLines({
   baseCommitish,
   targetCommitish,
   diffIdentity,
 }: UseExpandedLinesOptions): UseExpandedLinesResult {
-  const reviewUrl = useReviewUrl();
+  const review = useReviewAddress();
+  const queryClient = useQueryClient();
   const isStdinDiff = baseCommitish === 'stdin' || targetCommitish === 'stdin';
   const [expandedState, setExpandedState] = useState<ExpandedLinesState>({});
   const [isLoading, setIsLoading] = useState(false);
@@ -113,6 +76,12 @@ export function useExpandedLines({
     setLastUpdatedFilePath(null);
     setLastUpdatedAt(0);
   }, [baseCommitish, targetCommitish, diffIdentity]);
+
+  const readLines = useCallback(
+    async (path: string, ref: string) =>
+      splitFileLines(await queryClient.fetchQuery(fileTextQuery(review, path, ref, diffIdentity))),
+    [queryClient, review, diffIdentity],
+  );
 
   const ensureFileContent = useCallback(
     async (file: DiffFile): Promise<FileExpandedState | null> => {
@@ -147,14 +116,13 @@ export function useExpandedLines({
         if (file.status !== 'added' && baseCommitish) {
           const oldPath = file.oldPath || file.path;
           try {
-            const { lines, totalLines } = await fetchFileContent(reviewUrl, oldPath, baseCommitish);
+            const lines = await readLines(oldPath, baseCommitish);
             if (revisionGenerationRef.current !== revisionGeneration) {
               return null;
             }
             state.oldContent = lines;
-            state.oldTotalLines = totalLines;
-          } catch (error) {
-            console.error('Failed to fetch old file content:', error);
+            state.oldTotalLines = lines.length;
+          } catch {
             state.oldContent = [];
             state.oldTotalLines = 0;
           }
@@ -163,18 +131,13 @@ export function useExpandedLines({
         // Fetch new content for modified/added/renamed files
         if (file.status !== 'deleted' && targetCommitish) {
           try {
-            const { lines, totalLines } = await fetchFileContent(
-              reviewUrl,
-              file.path,
-              targetCommitish,
-            );
+            const lines = await readLines(file.path, targetCommitish);
             if (revisionGenerationRef.current !== revisionGeneration) {
               return null;
             }
             state.newContent = lines;
-            state.newTotalLines = totalLines;
-          } catch (error) {
-            console.error('Failed to fetch new file content:', error);
+            state.newTotalLines = lines.length;
+          } catch {
             state.newContent = [];
             state.newTotalLines = 0;
           }
@@ -191,7 +154,7 @@ export function useExpandedLines({
         pendingFetchesRef.current.delete(pendingFetchKey);
       }
     },
-    [baseCommitish, targetCommitish, isStdinDiff, reviewUrl],
+    [baseCommitish, targetCommitish, isStdinDiff, readLines],
   );
 
   const markFileUpdated = useCallback((filePath: string) => {
@@ -367,13 +330,13 @@ export function useExpandedLines({
       if (!oldRef && !newRef) return;
 
       try {
-        const { oldLineCount, newLineCount } = await fetchLineCount(
-          reviewUrl,
-          file.path,
-          oldRef,
-          newRef,
-          file.oldPath,
-        );
+        const { oldLineCount, newLineCount } = await queryClient.fetchQuery({
+          queryKey: ['line-count', review, file.path, oldRef, newRef, file.oldPath, diffIdentity],
+          queryFn: () =>
+            fileService.lineCount(review, file.path, { oldRef, newRef, oldPath: file.oldPath }),
+          staleTime: 0,
+          gcTime: 0,
+        });
         if (revisionGenerationRef.current !== revisionGeneration) {
           return;
         }
@@ -394,11 +357,19 @@ export function useExpandedLines({
           };
         });
         markFileUpdated(file.path);
-      } catch (error) {
-        console.error('Failed to prefetch line count:', error);
+      } catch {
+        // The query cache has logged it. The file still shows, without these counts.
       }
     },
-    [baseCommitish, targetCommitish, isStdinDiff, markFileUpdated, reviewUrl],
+    [
+      baseCommitish,
+      targetCommitish,
+      isStdinDiff,
+      markFileUpdated,
+      queryClient,
+      review,
+      diffIdentity,
+    ],
   );
 
   const getExpandedCount = useCallback(

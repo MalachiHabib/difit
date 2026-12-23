@@ -1,7 +1,8 @@
 import type { CommentThread } from '../types';
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { render } from '../api/testing';
 import type { DiffFile } from '../../types/diff';
 import { WordHighlightProvider } from '../syntax/WordHighlightContext';
 
@@ -94,7 +95,7 @@ describe('MobileReview', () => {
         disconnect() {}
       },
     );
-    vi.mocked(global.fetch).mockResolvedValue({ ok: false } as Response);
+    vi.mocked(global.fetch).mockImplementation(async () => new Response(null, { status: 404 }));
   });
 
   it('shows every file in one scroll, to mark viewed or fold away', () => {
@@ -233,13 +234,12 @@ describe('MobileReview', () => {
   });
 
   it('offers to commit a change you had nothing to say about', async () => {
-    vi.mocked(global.fetch).mockResolvedValue({
-      ok: true,
-      json: async () => ({
+    vi.mocked(global.fetch).mockResolvedValue(
+      Response.json({
         request: null,
         repo: { branch: 'main', isDirty: true, canPush: false, isPushed: false },
       }),
-    } as Response);
+    );
     show();
     fireEvent.click(await screen.findByRole('button', { name: 'Commit' }));
     // The whole change stays behind it, hidden by CSS, with the button that led here.
@@ -247,10 +247,12 @@ describe('MobileReview', () => {
   });
 
   it("offers no commit on someone else's branch", async () => {
-    const json = vi.fn(async () => ({ request: null, repo: null }));
-    vi.mocked(global.fetch).mockResolvedValue({ ok: true, json } as unknown as Response);
+    const answer = Response.json({ request: null, repo: null });
+    const read = vi.spyOn(answer, 'text');
+    vi.mocked(global.fetch).mockResolvedValue(answer);
     show();
-    await waitFor(() => expect(json).toHaveBeenCalled());
+    await waitFor(() => expect(read).toHaveBeenCalled());
+    await act(async () => {});
     expect(screen.queryByRole('button', { name: 'Commit' })).not.toBeInTheDocument();
   });
 

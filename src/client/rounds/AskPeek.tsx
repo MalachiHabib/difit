@@ -1,7 +1,8 @@
 import { MessageSquarePlus, X } from 'lucide-react';
-import { useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { useContext, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
-import type { DiffChunk, DiffFile, DiffLine } from '../../types/diff';
+import type { DiffChunk, DiffLine } from '../../types/diff';
 import { LookContext } from '../looks/LookContext';
 import { lineNow, wholeFileRows } from './askReview';
 
@@ -9,8 +10,9 @@ import { CommentBodyRenderer } from '../comments/CommentBodyRenderer';
 import { CommentForm } from '../comments/CommentForm';
 import { EnhancedPrismSyntaxHighlighter } from '../syntax/EnhancedPrismSyntaxHighlighter';
 import type { AppearanceSettings } from '../settings/appearanceSettings';
-import { useReviewUrl } from '../page/ReviewUrlContext';
-import { blobPath } from '../diff/blobPath';
+import { fileTextQuery } from '../api/fileService';
+import { useReviewAddress } from '../page/ReviewAddressContext';
+import { roundDiffQuery } from './useRounds';
 
 const CODE =
   'min-w-0 flex-1 whitespace-pre-wrap break-all pr-3 [&_code]:!bg-transparent [&_pre]:m-0 [&_pre]:!bg-transparent [&_pre]:p-0';
@@ -24,8 +26,8 @@ type Props = {
   title: ReactNode;
   /** The saved copy of the code to show: a snapshot, or 'working' for now. */
   at: string;
-  /** Where the round's own diff comes from, to mark what it changed. */
-  roundDiffUrl: string;
+  /** The round, to mark what it changed. */
+  n: number;
   /** The ask's lines: new-side lines, or old-side lines when `gone`. */
   mark?: { start: number; end: number };
   gone?: boolean;
@@ -43,40 +45,26 @@ type RoundFile = {
   now: (line: number) => number | undefined;
 };
 
-const readText = async (url: string): Promise<string | null> => {
-  const response = await fetch(url);
-  return response.ok ? response.text() : null;
-};
-
 /** The file as it was at `at`, with the round's chunks for it. Null while it loads. */
-function useRoundFile(file: string, at: string, roundDiffUrl: string) {
-  const [data, setData] = useState<RoundFile | null>(null);
-  const [failed, setFailed] = useState(false);
-  const reviewUrl = useReviewUrl();
-  useEffect(() => {
-    let cancelled = false;
-    const load = async () => {
-      const [then, latest, diff] = await Promise.all([
-        readText(reviewUrl(blobPath(file, at))),
-        at === 'working' ? null : readText(reviewUrl(blobPath(file, 'working'))),
-        fetch(roundDiffUrl).then((r) =>
-          r.ok ? (r.json() as Promise<{ files?: DiffFile[] }>) : { files: [] },
-        ),
-      ]);
-      const own = diff.files?.find((f) => f.path === file);
-      // A file the round deleted has no text left, only its removed lines.
-      if (then === null && !own) throw new Error('no such file');
-      const text = then ?? '';
-      const now = at === 'working' ? (line: number) => line : lineNow(text, latest ?? '');
-      if (!cancelled) setData({ text, chunks: own?.chunks ?? [], now });
-    };
-    load().catch(() => {
-      if (!cancelled) setFailed(true);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [file, at, roundDiffUrl, reviewUrl]);
+function useRoundFile(file: string, at: string, n: number) {
+  const review = useReviewAddress();
+  const isNow = at === 'working';
+  const then = useQuery(fileTextQuery(review, file, at));
+  const latest = useQuery({ ...fileTextQuery(review, file, 'working'), enabled: !isNow });
+  const diff = useQuery(roundDiffQuery(review, n));
+  const isLoading = then.isPending || diff.isPending || (!isNow && latest.isPending);
+
+  const own = diff.data?.files?.find((f) => f.path === file);
+  // A file the round deleted has no text left, only its removed lines.
+  const failed = !isLoading && then.data === undefined && !own;
+  const text = then.data ?? '';
+  const latestText = latest.data ?? '';
+  const now = useMemo(
+    () => (isNow ? (line: number) => line : lineNow(text, latestText)),
+    [isNow, text, latestText],
+  );
+  const data: RoundFile | null =
+    isLoading || failed ? null : { text, chunks: own?.chunks ?? [], now };
   return { data, failed };
 }
 
@@ -87,7 +75,7 @@ function useRoundFile(file: string, at: string, roundDiffUrl: string) {
  */
 export function AskPeek(props: Props) {
   const { file, mark, gone, onComment, drafts } = props;
-  const { data, failed } = useRoundFile(file, props.at, props.roundDiffUrl);
+  const { data, failed } = useRoundFile(file, props.at, props.n);
   const rows = data ? wholeFileRows(data.text, data.chunks) : [];
   const [composing, setComposing] = useState<number | null>(null);
   const body = useRef<HTMLDivElement>(null);

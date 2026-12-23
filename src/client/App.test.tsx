@@ -1,4 +1,4 @@
-import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
+import { screen, fireEvent, waitFor, act } from '@testing-library/react';
 import { HotkeysProvider } from 'react-hotkeys-hook';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import '@testing-library/jest-dom';
@@ -7,6 +7,7 @@ import { mockFetch } from '../../vitest.setup';
 import type { Comment } from '../review/model';
 import type { DiffResponse } from '../types/diff';
 
+import { render } from './api/testing';
 import App from './App';
 import { useViewedFiles } from './diff/useViewedFiles';
 

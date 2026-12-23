@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import type { DiffResponse } from '../../types/diff';
-import { fetchClientSettings, saveClientSettings } from '../settings/userSettings';
+import { saveClientSettings, useClientSettings } from '../settings/userSettings';
 import {
   DEFAULT_NOISE_SETTINGS,
   filterNoise,
@@ -30,11 +30,10 @@ export function useNoiseFilter(rawDiff: DiffResponse | null, version: unknown): 
   const [settings, setSettings] = useState<NoiseSettings>(DEFAULT_NOISE_SETTINGS);
   const repositoryId = rawDiff?.sharedRepositoryId ?? rawDiff?.repositoryId ?? '';
 
+  const client = useClientSettings(version);
   useEffect(() => {
-    void fetchClientSettings().then((client) => {
-      if (client) setSettings(parseNoiseSettings(client.noise));
-    });
-  }, [version]);
+    if (client) setSettings(parseNoiseSettings(client.noise));
+  }, [client]);
 
   const update = useCallback((next: (current: NoiseSettings) => NoiseSettings) => {
     setSettings((current) => {

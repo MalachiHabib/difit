@@ -1,8 +1,9 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 import type { DiffFile } from '../../types/diff';
 
+import { render } from '../api/testing';
 import { ImageDiffViewer } from './ImageDiffViewer';
 import type { DiffViewerBodyProps } from './types';
 
@@ -28,6 +29,7 @@ describe('ImageDiffViewer', () => {
     vi.clearAllMocks();
     // Mock fetch to return a blob with size
     (global.fetch as any).mockResolvedValue({
+      ok: true,
       blob: () => Promise.resolve({ size: 1024 }),
     });
   });

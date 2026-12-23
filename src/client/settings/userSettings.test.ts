@@ -1,10 +1,9 @@
+import { waitFor } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
-import {
-  fetchClientSettings,
-  saveClientSettings,
-  resetClientSettingsForTests,
-} from './userSettings';
+import { renderHook } from '../api/testing';
+
+import { useClientSettings, saveClientSettings, resetClientSettingsForTests } from './userSettings';
 
 describe('userSettings service', () => {
   let mockFetch: ReturnType<typeof vi.fn<typeof fetch>>;
@@ -13,14 +12,14 @@ describe('userSettings service', () => {
     resetClientSettingsForTests();
     mockFetch = vi.fn<typeof fetch>();
     global.fetch = mockFetch as any;
-    vi.useFakeTimers();
+    vi.useFakeTimers({ shouldAdvanceTime: true });
   });
 
   afterEach(() => {
     vi.useRealTimers();
   });
 
-  describe('fetchClientSettings', () => {
+  describe('useClientSettings', () => {
     it('returns the client settings object from the server', async () => {
       mockFetch.mockResolvedValue(
         new Response(JSON.stringify({ version: 1, client: { diffViewMode: 'split' } }), {
@@ -29,10 +28,9 @@ describe('userSettings service', () => {
         }),
       );
 
-      await expect(fetchClientSettings()).resolves.toEqual({
-        diffViewMode: 'split',
-      });
-      expect(mockFetch).toHaveBeenCalledWith('/api/user-settings');
+      const { result } = renderHook(() => useClientSettings());
+      await waitFor(() => expect(result.current).toEqual({ diffViewMode: 'split' }));
+      expect(mockFetch.mock.calls[0]?.[0]).toBe('/api/user-settings');
     });
 
     it('caches the result so concurrent callers share one request', async () => {
@@ -42,18 +40,23 @@ describe('userSettings service', () => {
         }),
       );
 
-      await Promise.all([fetchClientSettings(), fetchClientSettings()]);
+      const { result } = renderHook(() => [useClientSettings(), useClientSettings()]);
+      await waitFor(() => expect(result.current).toEqual([{}, {}]));
       expect(mockFetch).toHaveBeenCalledTimes(1);
     });
 
-    it('returns null when the server responds with an error', async () => {
+    it('gives nothing when the server responds with an error', async () => {
       mockFetch.mockResolvedValue(new Response('nope', { status: 404 }));
-      await expect(fetchClientSettings()).resolves.toBeNull();
+      const { result } = renderHook(() => useClientSettings());
+      await vi.advanceTimersByTimeAsync(50);
+      expect(mockFetch).toHaveBeenCalledTimes(1);
+      expect(result.current).toBeUndefined();
     });
 
     it('returns null when the response is not a settings payload', async () => {
       mockFetch.mockResolvedValue(new Response(JSON.stringify({ files: [] }), { status: 200 }));
-      await expect(fetchClientSettings()).resolves.toBeNull();
+      const { result } = renderHook(() => useClientSettings());
+      await waitFor(() => expect(result.current).toBeNull());
     });
   });
 
@@ -71,7 +74,6 @@ describe('userSettings service', () => {
       expect(mockFetch).toHaveBeenCalledTimes(1);
       expect(mockFetch).toHaveBeenCalledWith('/api/user-settings', {
         method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           client: { sidebarWidth: 320, sidebarOpen: false },
         }),

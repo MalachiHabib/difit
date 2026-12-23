@@ -1,3 +1,4 @@
+import { QueryClientProvider } from '@tanstack/react-query';
 import { PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import { type MouseEvent, useCallback, useEffect, useState } from 'react';
 import { HotkeysProvider } from 'react-hotkeys-hook';
@@ -5,7 +6,8 @@ import { HotkeysProvider } from 'react-hotkeys-hook';
 import type { ReviewSummary } from '../../types/reviews';
 import App from '../App';
 import { Logo } from './Logo';
-import { ReviewUrlContext } from './ReviewUrlContext';
+import { ReviewAddressContext } from './ReviewAddressContext';
+import { createQueryClient } from '../api/queryClient';
 import { PageStateProvider, usePolledPageState } from './usePageState';
 import { useSharedAppearance } from '../settings/useSharedAppearance';
 import { useViewport } from '../shared/useViewport';
@@ -99,7 +101,9 @@ function SavedAppearance() {
 }
 
 function ReviewPane({ id }: { id: string }) {
-  const reviewUrl = useCallback((path: string) => `${reviewPath(id)}${path}`, [id]);
+  // A cache of its own, so a review never shows what another one, or its last run, loaded.
+  const [queryClient] = useState(createQueryClient);
+  const address = reviewPath(id);
   useEffect(
     () => () => {
       document.title = 'reins';
@@ -107,13 +111,15 @@ function ReviewPane({ id }: { id: string }) {
     [],
   );
   return (
-    <ReviewUrlContext.Provider value={reviewUrl}>
-      <HotkeysProvider initiallyActiveScopes={['navigation']}>
-        <div className="min-w-0 flex-1">
-          <App />
-        </div>
-      </HotkeysProvider>
-    </ReviewUrlContext.Provider>
+    <QueryClientProvider client={queryClient}>
+      <ReviewAddressContext.Provider value={address}>
+        <HotkeysProvider initiallyActiveScopes={['navigation']}>
+          <div className="min-w-0 flex-1">
+            <App />
+          </div>
+        </HotkeysProvider>
+      </ReviewAddressContext.Provider>
+    </QueryClientProvider>
   );
 }
 

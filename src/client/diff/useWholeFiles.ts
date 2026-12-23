@@ -1,9 +1,10 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import type { DiffFile } from '../../types/diff';
 import { type WholeFile, wholeFileFromText } from './fileView';
-import { useReviewUrl } from '../page/ReviewUrlContext';
-import { blobPath } from './blobPath';
+import { fileTextQuery } from '../api/fileService';
+import { useReviewAddress } from '../page/ReviewAddressContext';
 
 interface UseWholeFilesOptions {
   targetCommitish?: string;
@@ -16,14 +17,6 @@ interface UseWholeFilesResult {
   wholeFiles: ReadonlyMap<string, WholeFile>;
   /** Reads the file from the target revision, once per diff load. */
   loadWholeFile: (file: DiffFile) => void;
-}
-
-async function fetchTargetText(url: string): Promise<string> {
-  const response = await fetch(url);
-  if (!response.ok) {
-    throw new Error(`Failed to read the file: ${response.statusText}`);
-  }
-  return response.text();
 }
 
 /**
@@ -40,7 +33,8 @@ export function useWholeFiles({
   // Which path was read for which diff load, so each is read once per load.
   const requestedRef = useRef(new Map<string, string | number | undefined>());
   const revisionRef = useRef(0);
-  const reviewUrl = useReviewUrl();
+  const review = useReviewAddress();
+  const queryClient = useQueryClient();
 
   useEffect(() => {
     revisionRef.current += 1;
@@ -60,12 +54,16 @@ export function useWholeFiles({
         current.has(file.path) ? current : new Map(current).set(file.path, { status: 'loading' }),
       );
 
-      void fetchTargetText(reviewUrl(blobPath(file.path, targetCommitish)))
+      void queryClient
+        .fetchQuery(fileTextQuery(review, file.path, targetCommitish, diffIdentity))
         .then(wholeFileFromText)
         .catch(
           (error: unknown): WholeFile => ({
             status: 'unavailable',
-            reason: error instanceof Error ? error.message : 'The file could not be read.',
+            reason:
+              error instanceof Error
+                ? `Failed to read the file: ${error.message}`
+                : 'The file could not be read.',
           }),
         )
         .then((wholeFile) => {
@@ -73,7 +71,7 @@ export function useWholeFiles({
           setWholeFiles((current) => new Map(current).set(file.path, wholeFile));
         });
     },
-    [targetCommitish, diffIdentity, reviewUrl],
+    [targetCommitish, diffIdentity, queryClient, review],
   );
 
   return { wholeFiles, loadWholeFile };

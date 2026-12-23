@@ -1,10 +1,11 @@
+import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 
 import { DEFAULT_DIFF_VIEW_MODE } from '../diff/diffMode';
 
 import type { DiffViewerBodyProps } from './types';
-import { useReviewUrl } from '../page/ReviewUrlContext';
-import { blobPath } from '../diff/blobPath';
+import { fileService } from '../api/fileService';
+import { useReviewAddress } from '../page/ReviewAddressContext';
 
 type ImageInfo = { width: number; height: number; size: number };
 
@@ -44,18 +45,17 @@ function ImagePanel({
   /** Makes the frame as wide as its column rather than its image. */
   fillsColumn?: boolean;
 }) {
-  const [info, setInfo] = useState<ImageInfo | null>(null);
+  const [dimensions, setDimensions] = useState<{ width: number; height: number } | null>(null);
   const [hasFailed, setHasFailed] = useState(false);
 
-  const readInfo = async (image: HTMLImageElement) => {
-    try {
-      const { naturalWidth: width, naturalHeight: height } = image;
-      const blob = await (await fetch(image.src)).blob();
-      setInfo({ width, height, size: blob.size });
-    } catch (error) {
-      console.error('Failed to get image info:', error);
-    }
-  };
+  const { data: size } = useQuery({
+    queryKey: ['image-size', src],
+    queryFn: async () => (await fileService.blob(src)).size,
+    enabled: dimensions !== null,
+    staleTime: 0,
+    gcTime: 0,
+  });
+  const info: ImageInfo | null = dimensions && size !== undefined ? { ...dimensions, size } : null;
 
   return (
     <div className="text-center">
@@ -70,7 +70,9 @@ function ImagePanel({
           alt={alt}
           className="max-w-full max-h-96 border border-github-border rounded mx-auto"
           style={{ ...checkerboardStyle, ...(hasFailed && { display: 'none' }) }}
-          onLoad={(event) => void readInfo(event.currentTarget)}
+          onLoad={({ currentTarget: { naturalWidth: width, naturalHeight: height } }) =>
+            setDimensions({ width, height })
+          }
           onError={() => setHasFailed(true)}
         />
         {hasFailed && (
@@ -92,12 +94,11 @@ export function ImageDiffViewer({
   baseCommitish,
   targetCommitish,
 }: DiffViewerBodyProps) {
-  const reviewUrl = useReviewUrl();
-  const imageBlobUrl = (path: string, ref: string) => reviewUrl(blobPath(path, ref));
+  const review = useReviewAddress();
   const isSplit = (diffMode ?? DEFAULT_DIFF_VIEW_MODE) === 'split';
   const oldPath = file.oldPath || file.path;
-  const oldSrc = imageBlobUrl(oldPath, baseCommitish || 'HEAD~1');
-  const newSrc = imageBlobUrl(file.path, targetCommitish || 'HEAD');
+  const oldSrc = fileService.url(review, oldPath, baseCommitish || 'HEAD~1');
+  const newSrc = fileService.url(review, file.path, targetCommitish || 'HEAD');
 
   if (file.status === 'deleted') {
     return (

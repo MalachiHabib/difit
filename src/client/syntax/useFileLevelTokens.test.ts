@@ -1,8 +1,9 @@
-import { renderHook, waitFor } from '@testing-library/react';
+import { waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { DiffFile } from '../../types/diff';
 
+import { renderHook } from '../api/testing';
 import { useFileLevelTokens } from './useFileLevelTokens';
 
 const VUE_FILE_V1 = `<template>
@@ -65,9 +66,9 @@ function mockBlobFetch(payload: Record<string, string>) {
     const ref = url.searchParams.get('ref') ?? '';
     const body = payload[ref];
     if (body == null) {
-      return Promise.resolve({ ok: false, text: async () => '' } as Response);
+      return Promise.resolve(new Response(null, { status: 404 }));
     }
-    return Promise.resolve({ ok: true, text: async () => body } as Response);
+    return Promise.resolve(new Response(body));
   });
 }
 

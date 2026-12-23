@@ -1,13 +1,16 @@
 import type { RoundContent, ThreadHistory } from './rounds';
 import type { Message } from '../../review/model';
+import { useQuery } from '@tanstack/react-query';
 import { ArrowRight } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
-import type { DiffChunk, DiffFile, FileChange } from '../../types/diff';
+import type { DiffChunk, FileChange } from '../../types/diff';
 import { changeAt, focusChunks, sourcesOf, type Addressed, type ChangeSource } from './askReview';
 import { isAgentStarted } from '../comments/threadTurn';
 
+import { useReviewAddress } from '../page/ReviewAddressContext';
 import { AskCode } from './AskCode';
+import { roundDiffQuery } from './useRounds';
 import { CommentBodyRenderer } from '../comments/CommentBodyRenderer';
 import { FloatingWindow } from '../shared/FloatingWindow';
 import type { AppearanceSettings } from '../settings/appearanceSettings';
@@ -26,8 +29,6 @@ type Props = {
   n: number;
   contents: RoundContent[];
   histories: Record<string, ThreadHistory>;
-  /** Where the latest round's own diff comes from. */
-  roundDiffUrl: string;
   syntaxTheme?: AppearanceSettings['syntaxTheme'];
   /** Opens an ask, or another item, in a round. */
   onOpen: (n: number, item: string) => void;
@@ -150,21 +151,10 @@ ${hovered.join(',\n')} { box-shadow: inset 4px 0 #a371f7; background-image: line
 }
 
 /** The round's chunks for one file. Null while they load. */
-function useRoundChunks(roundDiffUrl: string, path: string) {
-  const [chunks, setChunks] = useState<DiffChunk[] | null>(null);
-  useEffect(() => {
-    let cancelled = false;
-    void fetch(roundDiffUrl)
-      .then((r) => (r.ok ? (r.json() as Promise<{ files?: DiffFile[] }>) : { files: [] }))
-      .catch(() => ({ files: [] }))
-      .then(({ files }: { files?: DiffFile[] }) => {
-        if (!cancelled) setChunks(files?.find((file) => file.path === path)?.chunks ?? []);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [roundDiffUrl, path]);
-  return chunks;
+function useRoundChunks(n: number, path: string): DiffChunk[] | null {
+  const { data, isPending } = useQuery(roundDiffQuery(useReviewAddress(), n));
+  if (isPending) return null;
+  return data?.files?.find((file) => file.path === path)?.chunks ?? [];
 }
 
 const GAP = 8;
@@ -193,7 +183,6 @@ function ChangeWindow({
   n,
   contents,
   histories,
-  roundDiffUrl,
   syntaxTheme,
   onOpen,
   onPlaced,
@@ -201,7 +190,7 @@ function ChangeWindow({
 }: Props & { spot: Spot; onPlaced: () => void; onClose: () => void }) {
   const [place] = useState(() => placeBy(spot.anchor));
   const isLatest = isMarked(files, spot.path, spot.line);
-  const chunks = useRoundChunks(roundDiffUrl, spot.path);
+  const chunks = useRoundChunks(n, spot.path);
   const isLoading = isLatest && chunks === null;
 
   const changes: Change[] = [];

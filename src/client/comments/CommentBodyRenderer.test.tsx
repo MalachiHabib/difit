@@ -1,8 +1,8 @@
-import { render } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 import { WordHighlightProvider } from '../syntax/WordHighlightContext';
 
+import { render } from '../api/testing';
 import { CommentBodyRenderer } from './CommentBodyRenderer';
 
 describe('CommentBodyRenderer', () => {

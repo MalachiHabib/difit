@@ -1,6 +1,7 @@
-import { act, renderHook, waitFor } from '@testing-library/react';
+import { act, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { renderHook } from '../api/testing';
 import type { CodeView } from '../../types/diff';
 import { resetClientSettingsForTests } from '../settings/userSettings';
 

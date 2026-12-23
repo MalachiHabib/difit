@@ -43,7 +43,6 @@ import { useLazyDiffRendering } from './diff/useLazyDiffRendering';
 import { useViewedFiles } from './diff/useViewedFiles';
 import { useViewport } from './shared/useViewport';
 import { findCommentPosition } from './comments/commentPosition';
-import { useReviewUrl } from './page/ReviewUrlContext';
 import { closeEmptyCommentForms, flashThread } from './comments/commentDom';
 import { wholeFileUnavailableReason } from './diff/fileView';
 import { isPlanWidget, PlanModal, planThreadPath, type PlanFocus } from './widgets/PlanModal';
@@ -103,7 +102,6 @@ function App() {
     return getDiffSelectionKey(resolvedSelection);
   }, [resolvedSelection]);
 
-  const reviewUrl = useReviewUrl();
   const { settings, updateSettings } = useSharedAppearance();
   const { isMobile } = useViewport();
 
@@ -517,7 +515,6 @@ function App() {
                 n={latestRound.n}
                 contents={split.contents}
                 histories={threadHistories}
-                roundDiffUrl={reviewUrl(`/api/rounds/${latestRound.n}/diff`)}
                 syntaxTheme={settings.syntaxTheme}
                 onOpen={openInRound}
               />
@@ -630,7 +627,6 @@ function App() {
                         alsoChanged={alsoChanged}
                         syntaxTheme={settings.syntaxTheme}
                         reviewKey={commentsContextKey ?? 'review'}
-                        roundDiffUrl={(n) => reviewUrl(`/api/rounds/${n}/diff`)}
                         onReply={replyToThread}
                         onRemoveMessage={handleRemoveMessage}
                         renderThread={threadCard}

@@ -1,40 +1,39 @@
 import type { RoundContent, ThreadHistory } from './rounds';
 import { WHOLE_REVIEW } from '../../review/comments';
-import { useEffect, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { useMemo } from 'react';
 
-import type { DiffChunk } from '../../types/diff';
-import { useReviewUrl } from '../page/ReviewUrlContext';
+import { fileTextQuery } from '../api/fileService';
+import { useReviewAddress } from '../page/ReviewAddressContext';
 import { askPlace, contextChunk, focusChunks, type Ask } from './askReview';
-import { blobPath } from '../diff/blobPath';
 
 /** The code for an ask: the round's change near it, or its lines as they stood. */
 export function useAskChunks(ask: Ask, content: RoundContent, history: ThreadHistory | undefined) {
-  const reviewUrl = useReviewUrl();
+  const review = useReviewAddress();
   const n = content.round.n;
   const file = ask.part.thread.file;
   const place = askPlace(file, history, n);
   const segment = history?.segments.find((s) => s.round === n);
-  const [standing, setStanding] = useState<DiffChunk[] | null>(null);
   const needsText =
     ask.outcome === 'unchanged' || (ask.outcome === 'silent' && file !== WHOLE_REVIEW);
   const ref = content.next?.snapshot ?? 'working';
   const start = place.range?.start;
   const end = place.range?.end;
-  useEffect(() => {
-    if (!needsText || start === undefined || end === undefined) return;
-    let cancelled = false;
-    void fetch(reviewUrl(blobPath(file, ref)))
-      .then((response) => (response.ok ? response.text() : null))
-      .then((text) => {
-        if (!cancelled && text !== null) setStanding([contextChunk(text, { start, end })]);
-      })
-      .catch(() => {});
-    return () => {
-      cancelled = true;
-    };
-  }, [needsText, file, ref, start, end, reviewUrl]);
+  const { data: text } = useQuery({
+    ...fileTextQuery(review, file, ref),
+    enabled: needsText && start !== undefined,
+    // The same file stays on screen while another copy of it loads.
+    placeholderData: (previous, query) => (query?.queryKey[2] === file ? previous : undefined),
+  });
+  const standing = useMemo(
+    () =>
+      !needsText || text === undefined || start === undefined || end === undefined
+        ? null
+        : [contextChunk(text, { start, end })],
+    [needsText, text, start, end],
+  );
   if (segment?.chunks && segment.chunks.length > 0) {
     return { chunks: focusChunks(segment.chunks, segment.patch), place };
   }
-  return { chunks: needsText ? standing : null, place };
+  return { chunks: standing, place };
 }

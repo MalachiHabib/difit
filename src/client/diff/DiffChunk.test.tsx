@@ -1,8 +1,9 @@
 import type { CommentThread } from '../types';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
 import type { ComponentProps, ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
+import { render } from '../api/testing';
 import type { DiffChunk as DiffChunkData } from '../../types/diff';
 import { DEFAULT_DIFF_VIEW_MODE } from './diffMode';
 import { WordHighlightProvider } from '../syntax/WordHighlightContext';

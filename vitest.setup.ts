@@ -24,11 +24,7 @@ Object.defineProperty(window, 'getComputedStyle', {
 // Global test utilities
 export const mockFetch = (response: any) => {
   (global.fetch as any).mockImplementation(() => {
-    return Promise.resolve({
-      ok: true,
-      json: async () => response,
-      blob: async () => ({ size: 1024 }),
-    });
+    return Promise.resolve(Response.json(response));
   });
 };
 

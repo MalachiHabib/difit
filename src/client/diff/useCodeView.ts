@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 import type { CodeView } from '../../types/diff';
 import { isCodeView } from '../../utils/codeView';
-import { fetchClientSettings, saveClientSettings } from '../settings/userSettings';
+import { saveClientSettings, useFirstClientSettings } from '../settings/userSettings';
 
 const CODE_VIEW_STORAGE_KEY = 'reins.codeView';
 
@@ -42,21 +42,15 @@ export function useCodeView(launchView: CodeView | undefined): UseCodeViewResult
     setViewState(launchView);
   }, [launchView]);
 
-  useEffect(() => {
-    let cancelled = false;
-    void fetchClientSettings().then((client) => {
-      if (cancelled || !client || launchAppliedRef.current) return;
-      if (isCodeView(client.codeView)) {
-        setViewState(client.codeView);
-      } else {
-        const local = getStoredCodeView();
-        if (local) saveClientSettings({ codeView: local });
-      }
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+  useFirstClientSettings((client) => {
+    if (launchAppliedRef.current) return;
+    if (isCodeView(client.codeView)) {
+      setViewState(client.codeView);
+    } else {
+      const local = getStoredCodeView();
+      if (local) saveClientSettings({ codeView: local });
+    }
+  });
 
   const setView = useCallback((next: CodeView) => {
     setViewState(next);

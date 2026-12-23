@@ -6,7 +6,8 @@ import type { Look, LookSpot } from '../../review/model';
 import type { AgentState } from '../../review/agentStatus';
 import { isWaiting } from '../../review/looks';
 import { LookContext, type OpenLook } from './LookContext';
-import { useLookView, type LookView } from './useLookView';
+import type { LookView } from '../api/lookService';
+import { useLookView } from './useLookView';
 
 import { AskCode } from '../rounds/AskCode';
 import { codeChunk } from '../comments/CodeSnippet';

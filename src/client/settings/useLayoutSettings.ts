@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 import type { DiffViewMode } from '../../types/diff';
 import { DEFAULT_DIFF_VIEW_MODE, normalizeDiffViewMode } from '../diff/diffMode';
-import { fetchClientSettings, saveClientSettings } from './userSettings';
+import { saveClientSettings, useFirstClientSettings } from './userSettings';
 
 const DIFF_VIEW_MODE_STORAGE_KEY = 'reins.diffViewMode';
 const SIDEBAR_WIDTH_STORAGE_KEY = 'reins.sidebarWidth';
@@ -75,44 +75,32 @@ export function useLayoutSettings() {
   // Hydrate UI settings from the server-persisted config so they survive
   // across ports (localStorage is origin-scoped and resets on a new port).
   // Settings the server doesn't know yet are seeded from localStorage.
-  useEffect(() => {
-    let cancelled = false;
+  useFirstClientSettings((client) => {
+    const seed: Record<string, unknown> = {};
 
-    void fetchClientSettings().then((client) => {
-      if (cancelled || !client) {
-        return;
+    const remoteDiffViewMode = parseDiffViewMode(client.diffViewMode);
+    if (remoteDiffViewMode) {
+      setDiffMode(remoteDiffViewMode);
+    } else {
+      const localDiffViewMode = getStoredDiffViewMode();
+      if (localDiffViewMode) {
+        seed.diffViewMode = localDiffViewMode;
       }
+    }
 
-      const seed: Record<string, unknown> = {};
-
-      const remoteDiffViewMode = parseDiffViewMode(client.diffViewMode);
-      if (remoteDiffViewMode) {
-        setDiffMode(remoteDiffViewMode);
-      } else {
-        const localDiffViewMode = getStoredDiffViewMode();
-        if (localDiffViewMode) {
-          seed.diffViewMode = localDiffViewMode;
-        }
+    if (typeof client.sidebarWidth === 'number' && Number.isFinite(client.sidebarWidth)) {
+      setSidebarWidth(clampSidebarWidth(client.sidebarWidth));
+    } else {
+      const localSidebarWidth = getStoredSidebarWidth();
+      if (localSidebarWidth !== null) {
+        seed.sidebarWidth = localSidebarWidth;
       }
+    }
 
-      if (typeof client.sidebarWidth === 'number' && Number.isFinite(client.sidebarWidth)) {
-        setSidebarWidth(clampSidebarWidth(client.sidebarWidth));
-      } else {
-        const localSidebarWidth = getStoredSidebarWidth();
-        if (localSidebarWidth !== null) {
-          seed.sidebarWidth = localSidebarWidth;
-        }
-      }
-
-      if (Object.keys(seed).length > 0) {
-        saveClientSettings(seed);
-      }
-    });
-
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+    if (Object.keys(seed).length > 0) {
+      saveClientSettings(seed);
+    }
+  });
 
   const skipInitialSidebarWidthSaveRef = useRef(true);
   useEffect(() => {

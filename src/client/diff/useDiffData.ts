@@ -1,63 +1,47 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import type { DiffResponse } from '../../types/diff';
-import { useReviewUrl } from '../page/ReviewUrlContext';
+import { diffService } from '../api/diffService';
+import { useReviewAddress } from '../page/ReviewAddressContext';
+
+type LoadedDiff = { diff: DiffResponse; load: number };
+
+let loads = 0;
 
 /** Loads the review's diff. The version goes up on every load, so what's worked out from an older diff can be told apart. */
 export function useDiffData(codeVersion: number | undefined) {
-  const reviewUrl = useReviewUrl();
-  const [rawDiffData, setDiffData] = useState<DiffResponse | null>(null);
-  const [diffDataVersion, setDiffDataVersion] = useState(0);
+  const review = useReviewAddress();
+  const cache = useQueryClient();
   const [ignoreWhitespace, setIgnoreWhitespace] = useState(true);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const diffRequestIdRef = useRef(0);
-  const activeDiffAbortControllerRef = useRef<AbortController | null>(null);
+  const queryKey = useMemo(() => ['diff', ignoreWhitespace], [ignoreWhitespace]);
+  const { data, error, isPending, refetch } = useQuery({
+    queryKey,
+    queryFn: async ({ signal }): Promise<LoadedDiff> => {
+      const diff = await diffService.get(review, ignoreWhitespace, signal);
+      loads += 1;
+      return { diff, load: loads };
+    },
+    placeholderData: keepPreviousData,
+    // Every load is a new diff, so there's nothing to gain from comparing it with the last one.
+    structuralSharing: false,
+  });
+  const rawDiffData = data?.diff ?? null;
 
-  const fetchDiffData = useCallback(async () => {
-    const requestId = diffRequestIdRef.current + 1;
-    diffRequestIdRef.current = requestId;
-    activeDiffAbortControllerRef.current?.abort();
-    const controller = new AbortController();
-    activeDiffAbortControllerRef.current = controller;
-    try {
-      const params = new URLSearchParams({
-        ignoreWhitespace: String(ignoreWhitespace),
-      });
-      const response = await fetch(reviewUrl(`/api/diff?${params}`), {
-        signal: controller.signal,
-      });
-      if (!response.ok) throw new Error('Failed to fetch diff data');
-      const data = (await response.json()) as DiffResponse;
-      if (diffRequestIdRef.current !== requestId) {
-        return;
-      }
-      setDiffData(data);
-      setError(null);
-      setDiffDataVersion((prev) => prev + 1);
-      if (data.title) document.title = data.title;
-      else if (data.branch) document.title = `${data.branch} · reins`;
-    } catch (err) {
-      if ((err as { name?: string } | null)?.name === 'AbortError') {
-        return;
-      }
-      if (diffRequestIdRef.current !== requestId) {
-        return;
-      }
-      setError(err instanceof Error ? err.message : 'Unknown error');
-    } finally {
-      if (activeDiffAbortControllerRef.current === controller) {
-        activeDiffAbortControllerRef.current = null;
-      }
-      if (diffRequestIdRef.current === requestId) {
-        setLoading(false);
-      }
-    }
-  }, [ignoreWhitespace, reviewUrl]);
+  /** Changes the diff on the page without loading it, for what's worked out about it later. */
+  const setDiffData = useCallback(
+    (update: (previous: DiffResponse | null) => DiffResponse | null) =>
+      cache.setQueryData<LoadedDiff>(queryKey, (loaded) => {
+        const diff = update(loaded?.diff ?? null);
+        return loaded && diff ? { ...loaded, diff } : loaded;
+      }),
+    [cache, queryKey],
+  );
 
+  const name = rawDiffData?.title || (rawDiffData?.branch && `${rawDiffData.branch} · reins`);
   useEffect(() => {
-    void fetchDiffData();
-  }, [fetchDiffData]);
+    if (name) document.title = name;
+  }, [name]);
 
   // The page always shows the code as it is now. Only a comment being written holds it back.
   const isOutOfDate =
@@ -67,28 +51,23 @@ export function useDiffData(codeVersion: number | undefined) {
   useEffect(() => {
     if (!isOutOfDate) return;
     const load = () => {
-      const isLoading = activeDiffAbortControllerRef.current !== null;
-      if (!isLoading && !document.querySelector('form[data-empty="false"]')) void fetchDiffData();
+      if (!document.querySelector('form[data-empty="false"]')) {
+        void refetch({ cancelRefetch: false });
+      }
     };
     load();
     const timer = setInterval(load, 1000);
     return () => clearInterval(timer);
-  }, [isOutOfDate, fetchDiffData]);
-
-  useEffect(() => {
-    return () => {
-      activeDiffAbortControllerRef.current?.abort();
-    };
-  }, []);
+  }, [isOutOfDate, refetch]);
 
   return {
     rawDiffData,
     setDiffData,
-    diffDataVersion,
-    fetchDiffData,
+    diffDataVersion: data?.load ?? 0,
+    fetchDiffData: refetch,
     ignoreWhitespace,
     setIgnoreWhitespace,
-    loading,
-    error,
+    loading: isPending,
+    error: error?.message ?? null,
   };
 }

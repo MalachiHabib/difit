@@ -1,8 +1,8 @@
-import { renderHook } from '@testing-library/react';
 import { describe, it, expect, afterEach } from 'vitest';
 
 import { getFileElementId } from '../shared/domUtils';
 
+import { renderHook } from '../api/testing';
 import { useLazyDiffRendering } from './useLazyDiffRendering';
 
 function renderLazyDiffRendering(container: HTMLElement | null) {

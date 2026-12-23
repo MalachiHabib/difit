@@ -1,7 +1,8 @@
 import type { RoundContent } from './rounds';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { render } from '../api/testing';
 import { WordHighlightProvider } from '../syntax/WordHighlightContext';
 import type { Addressed } from './askReview';
 
@@ -63,7 +64,6 @@ const show = (explained: boolean, addressed: Addressed[] = [], changed = files) 
         n={1}
         contents={contents}
         histories={explained ? histories : {}}
-        roundDiffUrl="/api/rounds/1/diff"
         onOpen={onOpen}
       />
       <div data-file-path="a.ts">
