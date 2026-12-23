@@ -1255,39 +1255,6 @@ function App() {
     window.setTimeout(() => handleSelectConversation(thread), 50);
   };
 
-  const handleOpenInEditor = useCallback(
-    async (filePath: string, lineNumber: number) => {
-      try {
-        const response = await fetch('/api/open-in-editor', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            filePath,
-            line: lineNumber,
-            editor: settings.editor,
-          }),
-        });
-
-        if (!response.ok) {
-          const payload: unknown = await response.json().catch(() => null);
-          let message = response.statusText;
-          if (
-            payload &&
-            typeof payload === 'object' &&
-            'error' in payload &&
-            typeof (payload as { error?: unknown }).error === 'string'
-          ) {
-            message = (payload as { error: string }).error;
-          }
-          console.error('Failed to open file in editor:', message);
-        }
-      } catch (error) {
-        console.error('Failed to open file in editor:', error);
-      }
-    },
-    [settings.editor],
-  );
-
   const handleGlobalClick = (e: React.MouseEvent) => {
     // Clear cursor position
     setCursorPosition(null);
@@ -1295,11 +1262,10 @@ function App() {
     // Check if clicking on a comment button
     const target = e.target as HTMLElement;
     const isCommentButton = target.closest('[data-comment-button="true"]');
-    const isOpenInEditorButton = target.closest('[data-open-in-editor-button="true"]');
     const isShiftRangeClick = e.shiftKey && target.closest('[data-diff-line-row="true"]');
 
     // Close empty comment forms (unless clicking on a comment button)
-    if (!isCommentButton && !isOpenInEditorButton && !isShiftRangeClick) {
+    if (!isCommentButton && !isShiftRangeClick) {
       closeEmptyCommentForms(e);
     }
   };
@@ -1438,12 +1404,6 @@ function App() {
     setAskFocus(item);
     setViewRound(n);
   };
-
-  const canOpenInEditor =
-    diffData.openInEditorAvailable !== false &&
-    settings.editor.id !== 'none' &&
-    settings.editor.command.trim() !== '' &&
-    settings.editor.argsTemplate.trim() !== '';
 
   return (
     <WordHighlightProvider>
@@ -1678,7 +1638,6 @@ function App() {
                           onReplyToThread={handleReplyToThread}
                           onRemoveMessage={removeMessage}
                           onUpdateMessage={updateMessage}
-                          onOpenInEditor={canOpenInEditor ? handleOpenInEditor : undefined}
                           syntaxTheme={settings.syntaxTheme}
                           baseCommitish={diffData.baseCommitish}
                           targetCommitish={diffData.targetCommitish}

@@ -42,7 +42,6 @@ interface DiffViewerProps {
   onReplyToThread: (threadId: string, body: string) => Promise<void>;
   onRemoveMessage: (threadId: string, messageId: string) => void;
   onUpdateMessage: (threadId: string, messageId: string, newBody: string) => void;
-  onOpenInEditor?: (filePath: string, lineNumber: number) => void;
   syntaxTheme?: AppearanceSettings['syntaxTheme'];
   baseCommitish?: string;
   targetCommitish?: string;
@@ -199,7 +198,6 @@ export const DiffViewer = memo(function DiffViewer({
   onReplyToThread,
   onRemoveMessage,
   onUpdateMessage,
-  onOpenInEditor,
   syntaxTheme,
   baseCommitish,
   targetCommitish,
@@ -387,7 +385,6 @@ export const DiffViewer = memo(function DiffViewer({
     onReplyToThread,
     onRemoveMessage,
     onUpdateMessage,
-    onOpenInEditor,
     onLineClick,
     commentTrigger,
     onCommentTriggerHandled,

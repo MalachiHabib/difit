@@ -36,7 +36,6 @@ import { loadWidgetFiles } from '../server/widgetFiles.js';
 import { createWidgetCommand } from './widget.js';
 import { createHubCommand } from './hub.js';
 import { createNoiseCommand } from './noise.js';
-import { createSkillsCommand } from './skills.js';
 import {
   BACKGROUND_CHILD_ENV,
   emitBackgroundHandshake,
@@ -125,7 +124,6 @@ program
   .addCommand(createWidgetCommand())
   .addCommand(createHubCommand())
   .addCommand(createNoiseCommand())
-  .addCommand(createSkillsCommand())
   .argument(
     '[commit-ish]',
     'Git commit, tag, branch, HEAD~n reference, or "working"/"staged"/"."',

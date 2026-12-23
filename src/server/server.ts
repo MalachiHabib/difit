@@ -1,4 +1,4 @@
-import { execFileSync, spawn } from 'child_process';
+import { execFileSync } from 'child_process';
 import { createHash } from 'crypto';
 import { type Server } from 'http';
 import { basename, join, dirname, isAbsolute, resolve, sep } from 'path';
@@ -22,13 +22,6 @@ import {
   normalizeCommentImports,
   serializeCommentImports,
 } from '../utils/commentImports.js';
-import {
-  buildEditorSpawnSpec,
-  CUSTOM_EDITOR_ID,
-  NONE_EDITOR_ID,
-  resolveEditorOption,
-  EDITOR_OPTIONS,
-} from '../utils/editorOptions.js';
 import { formatHeldSpots, formatQuestion, isOpenLook, isWaiting } from '../utils/looks.js';
 import { createId } from '../utils/createId.js';
 import { AGENT_HEADER, type ReviewSubmissions } from '../utils/agentStatus.js';
@@ -448,28 +441,6 @@ export async function startServer(
     return { ok: true, path: normalizedFilepath };
   }
 
-  interface EditorRequest {
-    readonly id: string | undefined;
-    readonly command: string | undefined;
-    readonly argsTemplate: string | undefined;
-  }
-
-  function parseEditorRequest(value: unknown): EditorRequest {
-    if (!value || typeof value !== 'object') {
-      return { id: undefined, command: undefined, argsTemplate: undefined };
-    }
-    const candidate = value as {
-      id?: unknown;
-      command?: unknown;
-      argsTemplate?: unknown;
-    };
-    return {
-      id: typeof candidate.id === 'string' ? candidate.id : undefined,
-      command: typeof candidate.command === 'string' ? candidate.command : undefined,
-      argsTemplate: typeof candidate.argsTemplate === 'string' ? candidate.argsTemplate : undefined,
-    };
-  }
-
   const commentSessions = new Map<string, CommentSessionState>();
   {
     // A relaunch picks up the review where it left off, unless --clean asks for a fresh one.
@@ -693,7 +664,6 @@ export async function startServer(
     res.json({
       ...responseDiffData,
       ignoreWhitespace,
-      openInEditorAvailable: !options.stdinDiff,
       baseCommitish,
       targetCommitish,
       requestedBaseCommitish,
@@ -1440,113 +1410,6 @@ export async function startServer(
       console.error('Error saving noise settings:', error);
       res.status(500).json({ error: 'Failed to save noise settings' });
     }
-  });
-
-  app.post('/api/open-in-editor', async (req, res) => {
-    if (options.stdinDiff) {
-      res.status(400).json({ error: 'Open in editor is not available for stdin diff' });
-      return;
-    }
-
-    const { filePath, line, editor } = (req.body ?? {}) as {
-      filePath?: unknown;
-      line?: unknown;
-      editor?: unknown;
-    };
-
-    if (typeof filePath !== 'string') {
-      res.status(400).json({ error: 'Invalid request payload' });
-      return;
-    }
-
-    const filepathResult = parseRepositoryRelativePath(filePath);
-    if (!filepathResult.ok) {
-      res.status(400).json({ error: filepathResult.error });
-      return;
-    }
-    const resolvedPath = resolve(repositoryPath, filepathResult.path);
-
-    const editorRequest = parseEditorRequest(editor);
-    const editorId =
-      editorRequest.id ?? process.env.REINS_EDITOR ?? process.env.EDITOR ?? undefined;
-
-    if (editorId?.toLowerCase() === NONE_EDITOR_ID) {
-      res.status(400).json({ error: 'Open in editor is disabled' });
-      return;
-    }
-
-    // The browser always sends command + argsTemplate in the body, so we use
-    // those directly. We only fall back to the preset table when neither is
-    // provided (for example, when REINS_EDITOR is set and there's no body).
-    let command: string;
-    let argsTemplate: string;
-    if (editorRequest.command !== undefined || editorRequest.argsTemplate !== undefined) {
-      command = (editorRequest.command ?? '').trim();
-      argsTemplate = (editorRequest.argsTemplate ?? '').trim();
-    } else if (editorId && !EDITOR_OPTIONS.some((option) => option.id === editorId.toLowerCase())) {
-      // `$EDITOR` holds a command, like `nvim` or `code -w`, rather than a preset id.
-      const [first = '', ...rest] = editorId.trim().split(/\s+/);
-      command = first;
-      argsTemplate = [...rest, '%file'].join(' ');
-    } else {
-      const preset = resolveEditorOption(editorId);
-      command = preset.command;
-      argsTemplate = preset.argsTemplate;
-    }
-
-    if (!command || !argsTemplate) {
-      const isCustom = editorId?.toLowerCase() === CUSTOM_EDITOR_ID;
-      res.status(400).json({
-        error: isCustom
-          ? 'Custom editor is not configured. Set a command and arguments in Settings > System.'
-          : 'Open in editor is not configured',
-      });
-      return;
-    }
-
-    const lineNumber = (() => {
-      const parsed = Number.parseInt(String(line ?? ''), 10);
-      return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
-    })();
-
-    const spawnSpec = buildEditorSpawnSpec({
-      command,
-      argsTemplate,
-      filePath: resolvedPath,
-      lineNumber,
-    });
-
-    if (!spawnSpec) {
-      res.status(500).json({ error: 'Invalid editor configuration' });
-      return;
-    }
-
-    const launched = await new Promise<boolean>((resolvePromise) => {
-      const child = spawn(spawnSpec.command, [...spawnSpec.args], {
-        stdio: 'ignore',
-        detached: true,
-      });
-      child.once('error', (error) => {
-        const code = (error as NodeJS.ErrnoException).code;
-        if (code && code !== 'ENOENT') {
-          console.error('Failed to launch editor CLI:', error);
-        }
-        resolvePromise(false);
-      });
-      child.once('spawn', () => {
-        child.unref();
-        resolvePromise(true);
-      });
-    });
-
-    if (!launched) {
-      res.status(500).json({
-        error: `Failed to launch editor: command "${spawnSpec.command}" is not available on PATH`,
-      });
-      return;
-    }
-
-    res.json({ success: true });
   });
 
   // Function to output comments when server shuts down

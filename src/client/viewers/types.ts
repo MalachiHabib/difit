@@ -40,7 +40,6 @@ export type DiffViewerBodyProps = {
   onReplyToThread: (threadId: string, body: string) => Promise<void>;
   onRemoveMessage: (threadId: string, messageId: string) => void;
   onUpdateMessage: (threadId: string, messageId: string, newBody: string) => void;
-  onOpenInEditor?: (filePath: string, lineNumber: number) => void;
   onLineClick?: (
     fileIndex: number,
     chunkIndex: number,

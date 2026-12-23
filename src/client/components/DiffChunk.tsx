@@ -56,7 +56,6 @@ interface DiffChunkProps {
   } | null;
   onCommentTriggerHandled?: () => void;
   filename?: string;
-  onOpenInEditor?: (filePath: string, lineNumber: number) => void;
   /** The chunk is a whole file: plain source in one column, whatever the diff layout. */
   isWholeFile?: boolean;
 }
@@ -79,7 +78,6 @@ export const DiffChunk = memo(function DiffChunk({
   commentTrigger,
   onCommentTriggerHandled,
   filename,
-  onOpenInEditor,
   isWholeFile = false,
 }: DiffChunkProps) {
   const [startLine, setStartLine] = useState<number | null>(null);
@@ -412,7 +410,6 @@ export const DiffChunk = memo(function DiffChunk({
         onReplyToThread={onReplyToThread}
         onRemoveMessage={onRemoveMessage}
         onUpdateMessage={onUpdateMessage}
-        onOpenInEditor={onOpenInEditor}
         syntaxTheme={syntaxTheme}
         cursor={cursor}
         fileIndex={fileIndex}
@@ -494,19 +491,6 @@ export const DiffChunk = memo(function DiffChunk({
                       selection,
                     });
                   }}
-                  onOpenInEditor={
-                    onOpenInEditor &&
-                    filename &&
-                    line.type !== 'delete' &&
-                    (line.newLineNumber || line.oldLineNumber)
-                      ? () => {
-                          const lineNumber = line.newLineNumber || line.oldLineNumber;
-                          if (!lineNumber) return;
-                          if (!filename) return;
-                          onOpenInEditor(filename, lineNumber);
-                        }
-                      : undefined
-                  }
                   syntaxTheme={syntaxTheme}
                   filename={filename}
                   diffSegments={wordLevelDiffMap.get(index)}
