@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 import type { DiffFile } from '../../types/diff';
 import { type WholeFile, wholeFileFromText } from '../utils/fileView';
+import { useReviewUrl } from '../contexts/ReviewUrlContext';
 
 interface UseWholeFilesOptions {
   targetCommitish?: string;
@@ -16,10 +17,8 @@ interface UseWholeFilesResult {
   loadWholeFile: (file: DiffFile) => void;
 }
 
-async function fetchTargetText(path: string, ref: string): Promise<string> {
-  const response = await fetch(
-    `/api/blob/${encodeURIComponent(path)}?ref=${encodeURIComponent(ref)}`,
-  );
+async function fetchTargetText(url: string): Promise<string> {
+  const response = await fetch(url);
   if (!response.ok) {
     throw new Error(`Failed to read the file: ${response.statusText}`);
   }
@@ -40,6 +39,7 @@ export function useWholeFiles({
   // Which path was read for which diff load, so each is read once per load.
   const requestedRef = useRef(new Map<string, string | number | undefined>());
   const revisionRef = useRef(0);
+  const reviewUrl = useReviewUrl();
 
   useEffect(() => {
     revisionRef.current += 1;
@@ -59,7 +59,11 @@ export function useWholeFiles({
         current.has(file.path) ? current : new Map(current).set(file.path, { status: 'loading' }),
       );
 
-      void fetchTargetText(file.path, targetCommitish)
+      void fetchTargetText(
+        reviewUrl(
+          `/api/blob/${encodeURIComponent(file.path)}?ref=${encodeURIComponent(targetCommitish)}`,
+        ),
+      )
         .then(wholeFileFromText)
         .catch(
           (error: unknown): WholeFile => ({
@@ -72,7 +76,7 @@ export function useWholeFiles({
           setWholeFiles((current) => new Map(current).set(file.path, wholeFile));
         });
     },
-    [targetCommitish, diffIdentity],
+    [targetCommitish, diffIdentity, reviewUrl],
   );
 
   return { wholeFiles, loadWholeFile };

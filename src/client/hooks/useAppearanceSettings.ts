@@ -1,7 +1,11 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 
 import type { AppearanceSettings } from '../components/SettingsModal';
-import { fetchClientSettings, saveClientSettings } from '../services/userSettings';
+import {
+  fetchClientSettings,
+  hasUnsavedClientSetting,
+  saveClientSettings,
+} from '../services/userSettings';
 import { normalizeAutoViewedPatterns } from '../utils/autoViewedPatterns';
 import {
   APPEARANCE_STORAGE_KEY,
@@ -41,9 +45,19 @@ const normalizeStoredSettings = (raw: unknown): AppearanceSettings | null => {
   };
 };
 
+const cacheSettings = (settings: AppearanceSettings) => {
+  try {
+    localStorage.setItem(APPEARANCE_STORAGE_KEY, JSON.stringify(settings));
+  } catch (error) {
+    console.warn('Failed to save appearance settings to localStorage:', error);
+  }
+};
+
 interface UseAppearanceSettingsReturn {
   settings: AppearanceSettings;
   updateSettings: (newSettings: AppearanceSettings) => void;
+  /** Shows settings changed in another review. A change made here and not yet saved wins. */
+  applyRemoteSettings: (appearance: unknown) => void;
 }
 
 export function useAppearanceSettings(): UseAppearanceSettingsReturn {
@@ -80,11 +94,7 @@ export function useAppearanceSettings(): UseAppearanceSettingsReturn {
       const remote = normalizeStoredSettings(client[APPEARANCE_SETTINGS_KEY]);
       if (remote) {
         setSettings(remote);
-        try {
-          localStorage.setItem(APPEARANCE_STORAGE_KEY, JSON.stringify(remote));
-        } catch {
-          // localStorage is only a cache here; ignore write failures.
-        }
+        cacheSettings(remote);
         return;
       }
 
@@ -112,11 +122,7 @@ export function useAppearanceSettings(): UseAppearanceSettingsReturn {
   );
 
   const saveSettings = useCallback((newSettings: AppearanceSettings) => {
-    try {
-      localStorage.setItem(APPEARANCE_STORAGE_KEY, JSON.stringify(newSettings));
-    } catch (error) {
-      console.warn('Failed to save appearance settings to localStorage:', error);
-    }
+    cacheSettings(newSettings);
     saveClientSettings({ [APPEARANCE_SETTINGS_KEY]: newSettings });
   }, []);
 
@@ -156,8 +162,10 @@ export function useAppearanceSettings(): UseAppearanceSettingsReturn {
 
       const nextSettings = getSettingsForResolvedTheme(settings, resolvedTheme);
       if (nextSettings !== settings) {
+        // Kept to this page: on auto, a dark phone and a light laptop would otherwise keep
+        // overwriting each other's saved syntax theme.
         setSettings(nextSettings);
-        saveSettings(nextSettings);
+        cacheSettings(nextSettings);
       }
     };
 
@@ -177,7 +185,7 @@ export function useAppearanceSettings(): UseAppearanceSettingsReturn {
       applyResolvedAppearance(settings.theme);
       return undefined;
     }
-  }, [settings, applyTheme, getSettingsForResolvedTheme, saveSettings]);
+  }, [settings, applyTheme, getSettingsForResolvedTheme]);
 
   const updateSettings = useCallback(
     (newSettings: AppearanceSettings) => {
@@ -187,5 +195,15 @@ export function useAppearanceSettings(): UseAppearanceSettingsReturn {
     [saveSettings],
   );
 
-  return useMemo(() => ({ settings, updateSettings }), [settings, updateSettings]);
+  const applyRemoteSettings = useCallback((appearance: unknown) => {
+    const remote = normalizeStoredSettings(appearance);
+    if (!remote || hasUnsavedClientSetting(APPEARANCE_SETTINGS_KEY)) return;
+    setSettings(remote);
+    cacheSettings(remote);
+  }, []);
+
+  return useMemo(
+    () => ({ settings, updateSettings, applyRemoteSettings }),
+    [settings, updateSettings, applyRemoteSettings],
+  );
 }

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 
 import type { CommitState } from '../../utils/commitRequest';
+import { useReviewUrl } from '../contexts/ReviewUrlContext';
 
 async function readState(path: string, init?: RequestInit): Promise<CommitState | null> {
   try {
@@ -18,29 +19,33 @@ async function readState(path: string, init?: RequestInit): Promise<CommitState 
 export function useCommit(enabled: boolean, version: string) {
   const [state, setState] = useState<CommitState | null>(null);
   const [isBusy, setIsBusy] = useState(false);
+  const reviewUrl = useReviewUrl();
 
   useEffect(() => {
     if (!enabled) return;
     let cancelled = false;
-    void readState('/api/commit').then((next) => {
+    void readState(reviewUrl('/api/commit')).then((next) => {
       if (!cancelled && next) setState(next);
     });
     return () => {
       cancelled = true;
     };
-  }, [enabled, version]);
+  }, [enabled, version, reviewUrl]);
 
-  const act = useCallback(async (step: 'request' | 'approve' | 'push', message?: string) => {
-    setIsBusy(true);
-    const next =
-      (await readState(`/api/commit/${step}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ message }),
-      })) ?? (await readState('/api/commit'));
-    if (next) setState(next);
-    setIsBusy(false);
-  }, []);
+  const act = useCallback(
+    async (step: 'request' | 'approve' | 'push', message?: string) => {
+      setIsBusy(true);
+      const next =
+        (await readState(reviewUrl(`/api/commit/${step}`), {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ message }),
+        })) ?? (await readState(reviewUrl('/api/commit')));
+      if (next) setState(next);
+      setIsBusy(false);
+    },
+    [reviewUrl],
+  );
 
   return { state: enabled ? state : null, isBusy, act };
 }

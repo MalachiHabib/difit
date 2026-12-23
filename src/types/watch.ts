@@ -1,3 +1,5 @@
+import type { ReviewSummary } from './reviews.js';
+
 export enum DiffMode {
   DEFAULT = 'default', // HEAD^ vs HEAD
   WORKING = 'working', // staged vs working
@@ -55,6 +57,21 @@ interface LooksChangedWatchEvent {
   timestamp: string;
 }
 
+/** The reviewer changed the theme, font or another appearance setting, in any tab. */
+interface AppearanceChangedEvent {
+  type: 'appearanceChanged';
+  appearance: unknown;
+}
+
+/** The open reviews, sent when a page connects and each time one of them changes. */
+interface ReviewsChangedEvent {
+  type: 'reviewsChanged';
+  reviews: ReviewSummary[];
+}
+
+/** Events about the whole server rather than one review. */
+export type ServerEvent = AppearanceChangedEvent | ReviewsChangedEvent;
+
 export type WatchEvent =
   | ConnectedWatchEvent
   | ReloadWatchEvent
@@ -63,13 +80,3 @@ export type WatchEvent =
   | NoiseChangedWatchEvent
   | CommitChangedWatchEvent
   | LooksChangedWatchEvent;
-
-export interface ClientWatchState {
-  isWatchEnabled: boolean;
-  diffMode: DiffMode;
-  shouldReload: boolean;
-  isReloading: boolean;
-  lastChangeTime: Date | null;
-  lastChangeType: WatchChangeType | null;
-  connectionStatus: 'connected' | 'disconnected' | 'reconnecting';
-}

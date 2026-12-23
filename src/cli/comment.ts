@@ -3,6 +3,7 @@ import { Command, Option } from 'commander';
 import { detectAgentName } from '../utils/agentStatus.js';
 import { parseCommentImportValue } from '../utils/commentImports.js';
 
+import { failCommand, reviewOption, reviewUrl } from './reviewClient.js';
 import { detectStdinSource, fetchFromAgent, readStdin } from './utils.js';
 
 interface CommentImportResponse {
@@ -26,20 +27,11 @@ function threadLocation(thread: AckThread): string {
 }
 
 /** Tells the agent how to answer a design question, at the moment it has one. */
-const howToAnswer = (port: number) =>
+const howToAnswer = (review: string) =>
   [
-    `Answer with: reins look answer --port ${port} <id> "<markdown>" (or on stdin).`,
+    `Answer with: reins look answer --review ${review} <id> "<markdown>" (or on stdin).`,
     "Show it rather than describe it: a ```mermaid diagram, or a line that is only `path:from-to`, which reins draws as that code. Don't change any code; the reviewer sends a comment when they want it built.",
   ].join('\n');
-
-function handleCommandError(error: unknown, port: number): never {
-  if (error instanceof TypeError && error.message.includes('fetch failed')) {
-    console.error(`Error: Cannot connect to reins server on port ${port}. Is the server running?`);
-  } else {
-    console.error(`Error: ${error instanceof Error ? error.message : 'Unknown error'}`);
-  }
-  process.exit(1);
-}
 
 async function parseCommentAddInput(json?: string): Promise<string> {
   if (typeof json === 'string') {
@@ -60,20 +52,20 @@ async function parseCommentAddInput(json?: string): Promise<string> {
 
 export function createCommentCommand(): Command {
   const comment = new Command('comment').description(
-    'Add, retrieve, or resolve comments on a running reins server',
+    'Add, retrieve, or resolve comments on an open review',
   );
 
   comment
     .command('add')
-    .description('Add comments to a running reins server')
+    .description('Add comments to an open review')
     .argument('[json]', 'comment import JSON (object or array)')
-    .requiredOption('--port <port>', 'port of the running reins server', parseInt)
-    .action(async (json: string | undefined, opts: { port: number }) => {
+    .addOption(reviewOption())
+    .action(async (json: string | undefined, opts: { review: string }) => {
       try {
         const input = await parseCommentAddInput(json);
         const imports = parseCommentImportValue(input);
 
-        const response = await fetchFromAgent(`http://localhost:${opts.port}/api/comment-imports`, {
+        const response = await fetchFromAgent(reviewUrl(opts.review, '/api/comment-imports'), {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(imports),
@@ -97,7 +89,7 @@ export function createCommentCommand(): Command {
           }),
         );
       } catch (error) {
-        handleCommandError(error, opts.port);
+        failCommand(error);
       }
     });
 
@@ -105,11 +97,11 @@ export function createCommentCommand(): Command {
     .command('ack')
     .description('Mark comment threads as seen without replying, by thread ID or file:Lline')
     .argument('<threads...>', 'thread IDs or locations like src/app.ts:L42')
-    .requiredOption('--port <port>', 'port of the running reins server', parseInt)
+    .addOption(reviewOption())
     .option('--author <name>', 'who acknowledges, shown as "Seen by <name>"', 'Agent')
-    .action(async (targets: string[], opts: { port: number; author: string }) => {
+    .action(async (targets: string[], opts: { review: string; author: string }) => {
       try {
-        const response = await fetchFromAgent(`http://localhost:${opts.port}/api/comments-json`);
+        const response = await fetchFromAgent(reviewUrl(opts.review, '/api/comments-json'));
         if (!response.ok) throw new Error('Failed to retrieve comments');
         const { threads = [] } = (await response.json()) as { threads?: AckThread[] };
 
@@ -136,7 +128,7 @@ export function createCommentCommand(): Command {
               ]
             : [],
         );
-        const added = await fetchFromAgent(`http://localhost:${opts.port}/api/comment-imports`, {
+        const added = await fetchFromAgent(reviewUrl(opts.review, '/api/comment-imports'), {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(imports),
@@ -146,21 +138,21 @@ export function createCommentCommand(): Command {
           JSON.stringify({ success: true, acknowledged: imports.map((i) => i.threadId) }),
         );
       } catch (error) {
-        handleCommandError(error, opts.port);
+        failCommand(error);
       }
     });
 
   comment
     .command('get')
-    .description('Retrieve comments from a running reins server')
-    .requiredOption('--port <port>', 'port of the running reins server', parseInt)
+    .description('Retrieve comments from an open review')
+    .addOption(reviewOption())
     .addOption(
       new Option('--format <format>', 'output format').choices(['text', 'json']).default('text'),
     )
-    .action(async (opts: { port: number; format: string }) => {
+    .action(async (opts: { review: string; format: string }) => {
       try {
         const endpoint = opts.format === 'json' ? '/api/comments-json' : '/api/comments-output';
-        const response = await fetchFromAgent(`http://localhost:${opts.port}${endpoint}`);
+        const response = await fetchFromAgent(reviewUrl(opts.review, endpoint));
 
         if (!response.ok) {
           console.error('Error: Failed to retrieve comments');
@@ -177,7 +169,7 @@ export function createCommentCommand(): Command {
           }
         }
       } catch (error) {
-        handleCommandError(error, opts.port);
+        failCommand(error);
       }
     });
 
@@ -186,22 +178,22 @@ export function createCommentCommand(): Command {
     .description(
       'Wait until the reviewer presses "Send to agent", then print their comments. A chat message starting "Hide from the diff:" asks you to run `reins noise hide`.',
     )
-    .requiredOption('--port <port>', 'port of the running reins server', parseInt)
+    .addOption(reviewOption())
     .option('--after <send>', 'wait for a send after this send number', parseInt)
     .option('--interval <ms>', 'how often to check, in milliseconds', parseInt, 1500)
     .option(
       '--agent <name>',
       'name to show as the agent, like "claude" or "codex" (default: $AI_AGENT)',
     )
-    .action(async (opts: { port: number; after?: number; interval: number; agent?: string }) => {
-      const base = `http://localhost:${opts.port}`;
+    .action(async (opts: { review: string; after?: number; interval: number; agent?: string }) => {
+      const base = reviewUrl(opts.review);
       const agentName = opts.agent?.trim() || detectAgentName();
       const submissionsUrl = `${base}/api/review-submissions?agent=1${
         agentName ? `&name=${encodeURIComponent(agentName)}` : ''
       }`;
       const readState = async () => {
         const response = await fetch(submissionsUrl);
-        if (!response.ok) throw new Error('This reins server has no "Send to agent" support');
+        if (!response.ok) throw new Error(`Review ${opts.review} is not open`);
         const state = (await response.json()) as { count: number; questions?: number };
         return { sends: state.count, questions: state.questions ?? 0 };
       };
@@ -222,7 +214,7 @@ export function createCommentCommand(): Command {
           });
         }
       } catch (error) {
-        handleCommandError(error, opts.port);
+        failCommand(error);
       }
 
       for (;;) {
@@ -231,7 +223,7 @@ export function createCommentCommand(): Command {
         try {
           state = await readState();
         } catch {
-          console.log(`reins on port ${opts.port} has stopped; the review is over.`);
+          console.log(`Review ${opts.review} is closed.`);
           process.exitCode = 2;
           return;
         }
@@ -239,7 +231,7 @@ export function createCommentCommand(): Command {
         if (questions > 0) {
           const taken = await fetch(`${base}/api/looks/take`, { method: 'POST' });
           const { text } = (await taken.json()) as { text: string };
-          console.log(`${text}\n\n${howToAnswer(opts.port)}`);
+          console.log(`${text}\n\n${howToAnswer(opts.review)}`);
         }
         if (sends > after) {
           const text = await (await fetch(`${base}/api/comments-output`)).text();
@@ -255,10 +247,10 @@ export function createCommentCommand(): Command {
   comment
     .command('resolve')
     .alias('remove')
-    .description('Resolve (remove) comment threads on a running reins server')
+    .description('Resolve (remove) comment threads on an open review')
     .argument('<threadIds...>', 'thread IDs to resolve')
-    .requiredOption('--port <port>', 'port of the running reins server', parseInt)
-    .action(async (threadIds: string[], opts: { port: number }) => {
+    .addOption(reviewOption())
+    .action(async (threadIds: string[], opts: { review: string }) => {
       try {
         const results = await Promise.all(
           threadIds.map(
@@ -270,7 +262,7 @@ export function createCommentCommand(): Command {
               error?: string;
             }> => {
               const response = await fetchFromAgent(
-                `http://localhost:${opts.port}/api/comments/${encodeURIComponent(threadId)}`,
+                reviewUrl(opts.review, `/api/comments/${encodeURIComponent(threadId)}`),
                 { method: 'DELETE' },
               );
 
@@ -315,7 +307,7 @@ export function createCommentCommand(): Command {
           process.exit(1);
         }
       } catch (error) {
-        handleCommandError(error, opts.port);
+        failCommand(error);
       }
     });
 

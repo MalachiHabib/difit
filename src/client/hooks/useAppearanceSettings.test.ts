@@ -154,4 +154,36 @@ describe('useAppearanceSettings', () => {
       expect(putBodies[0].client.appearance).toMatchObject({ theme: 'light' });
     });
   });
+
+  describe('applyRemoteSettings', () => {
+    beforeEach(() => {
+      setMatchMedia(false);
+      resetClientSettingsForTests();
+      (global.fetch as any).mockReset().mockResolvedValue({ ok: false });
+    });
+
+    it('shows a theme changed in another review without saving it again', async () => {
+      const { result } = renderHook(() => useAppearanceSettings());
+
+      act(() => result.current.applyRemoteSettings({ theme: 'dark', syntaxTheme: 'github' }));
+
+      expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
+      expect(result.current.settings.syntaxTheme).toBe('vsDark');
+      // Longer than the delay before a save.
+      await new Promise((resolve) => setTimeout(resolve, 400));
+      expect(global.fetch).not.toHaveBeenCalledWith(
+        '/api/user-settings',
+        expect.objectContaining({ method: 'PUT' }),
+      );
+    });
+
+    it('keeps a change made here that is not saved yet', () => {
+      const { result } = renderHook(() => useAppearanceSettings());
+
+      act(() => result.current.updateSettings({ ...result.current.settings, fontSize: 18 }));
+      act(() => result.current.applyRemoteSettings({ theme: 'light', fontSize: 12 }));
+
+      expect(result.current.settings.fontSize).toBe(18);
+    });
+  });
 });

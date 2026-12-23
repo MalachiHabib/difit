@@ -12,7 +12,7 @@ process.env.VITEST_SERVER_TEST = 'true';
 import type { Look } from '../types/look.js';
 import { createDiffSelection } from '../utils/diffSelection.js';
 
-import { startServer } from './server.js';
+import { serveReview } from './testReview.js';
 
 const { fetch } = await import('undici');
 
@@ -27,12 +27,9 @@ describe('looking closer', () => {
   const git = (...args: string[]) => execFileSync('git', args, { cwd: repo, env, stdio: 'pipe' });
 
   const launch = async () => {
-    const started = await startServer({
+    const started = await serveReview({
       selection: createDiffSelection('HEAD', '.'),
       repoPath: repo,
-      preferredPort: 9330,
-      openBrowser: false,
-      keepAlive: true,
     });
     server = started.server;
     base = `http://localhost:${started.port}`;

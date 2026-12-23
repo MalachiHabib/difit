@@ -70,7 +70,8 @@ import { fetchClientSettings, saveClientSettings } from './services/userSettings
 import { hasMultipleCommentAuthors } from './utils/commentAuthors';
 import { getNewMessageIds, isUnsent } from './utils/commentFreshness';
 import { findCommentPosition } from './utils/navigation/positionHelpers';
-import { resolveEventSourceUrl } from './utils/eventSourceUrl';
+import { useReviewUrl } from './contexts/ReviewUrlContext';
+import { useLiveEvents } from './hooks/useLiveEvents';
 import {
   EMPTY_MERGED_CHUNKS_STATE,
   buildMergedChunksState,
@@ -190,7 +191,11 @@ function App() {
     return getDiffSelectionKey(resolvedSelection);
   }, [resolvedSelection]);
 
-  const { settings, updateSettings } = useAppearanceSettings();
+  const reviewUrl = useReviewUrl();
+  const { settings, updateSettings, applyRemoteSettings } = useAppearanceSettings();
+  useLiveEvents((event) => {
+    if (event.type === 'appearanceChanged') applyRemoteSettings(event.appearance);
+  });
   const { isMobile } = useViewport();
 
   // New diff-aware comment system
@@ -236,12 +241,10 @@ function App() {
   }, [resolvedSelection]);
   const getCommentApiUrl = useCallback(
     (path: string) => {
-      if (!commentSessionQueryString) {
-        return path;
-      }
-      return `${path}?${commentSessionQueryString}`;
+      const url = reviewUrl(path);
+      return commentSessionQueryString ? `${url}?${commentSessionQueryString}` : url;
     },
-    [commentSessionQueryString],
+    [commentSessionQueryString, reviewUrl],
   );
   // Each send is a round; what the agent changed after the latest one is marked in the diff.
   const { rounds, latestChanges } = useRounds(
@@ -743,13 +746,13 @@ function App() {
   }, [commentsContextKey, fetchServerThreads, replaceThreads]);
 
   // File watch for reload functionality - initialize with callback
-  const { shouldReload, reload } = useFileWatch(
-    handleWatchReload,
-    handleCommentsChanged,
-    noise.reload,
-    () => setCommitChanges((count) => count + 1),
-    () => setLookChanges((count) => count + 1),
-  );
+  const { shouldReload, reload } = useFileWatch({
+    onReload: handleWatchReload,
+    onCommentsChanged: handleCommentsChanged,
+    onNoiseChanged: noise.reload,
+    onCommitChanged: () => setCommitChanges((count) => count + 1),
+    onLooksChanged: () => setLookChanges((count) => count + 1),
+  });
 
   // The page always shows the branch as it is now. Only a comment being written holds it back.
   const reloadRef = useRef(reload);
@@ -757,7 +760,7 @@ function App() {
   useEffect(() => {
     if (!shouldReload) return;
     const tryReload = () => {
-      if (!document.querySelector('form[data-empty="false"]')) reloadRef.current();
+      if (!document.querySelector('form[data-empty="false"]')) void reloadRef.current();
     };
     const timer = setInterval(tryReload, 1000);
     tryReload();
@@ -799,7 +802,7 @@ function App() {
         }
       },
       onRefresh: () => {
-        reload();
+        void reload();
       },
     });
 
@@ -881,7 +884,7 @@ function App() {
       const params = new URLSearchParams({
         ignoreWhitespace: String(ignoreWhitespace),
       });
-      const response = await fetch(`/api/diff?${params}`, {
+      const response = await fetch(reviewUrl(`/api/diff?${params}`), {
         signal: controller.signal,
       });
       if (!response.ok) throw new Error('Failed to fetch diff data');
@@ -911,7 +914,7 @@ function App() {
         setLoading(false);
       }
     }
-  }, [ignoreWhitespace]);
+  }, [ignoreWhitespace, reviewUrl]);
   fetchDiffDataRef.current = fetchDiffData;
 
   useEffect(() => {
@@ -1105,43 +1108,22 @@ function App() {
     };
   }, [getCommentApiUrl, hasBootstrappedComments, syncThreadsToServer, threads]);
 
-  // Establish SSE connection for tab close detection
-  useEffect(() => {
-    // Inside the hub's frame, closing the hub shouldn't stop the review.
-    if (window.self !== window.top) return;
-    const eventSource = new EventSource(resolveEventSourceUrl('/api/heartbeat'));
-
-    eventSource.onopen = () => {
-      console.log('Connected to server heartbeat');
-    };
-
-    eventSource.onerror = () => {
-      console.log('Server connection lost');
-      eventSource.close();
-    };
-
-    // Cleanup on unmount
-    return () => {
-      eventSource.close();
-    };
-  }, []);
-
   // Polls whether the agent is still working on the latest "Send to agent".
   useEffect(() => {
     const poll = async () => {
       try {
-        const response = await fetch('/api/review-submissions');
+        const response = await fetch(reviewUrl('/api/review-submissions'));
         if (!response.ok) return;
         const data = (await response.json()) as ReviewSubmissions;
         setSubmissions(data);
       } catch {
-        // The server is gone; the heartbeat already reports that.
+        // The server is gone. The page reconnects when it's back.
       }
     };
     void poll();
     const interval = setInterval(() => void poll(), 2000);
     return () => clearInterval(interval);
-  }, []);
+  }, [reviewUrl]);
 
   const handleAddComment = useCallback(
     (
@@ -1172,7 +1154,7 @@ function App() {
   const handleSendToAgent = async () => {
     try {
       await syncThreadsToServer(threadsRef.current);
-      const response = await fetch('/api/review-submissions', { method: 'POST' });
+      const response = await fetch(reviewUrl('/api/review-submissions'), { method: 'POST' });
       if (!response.ok) throw new Error(`${response.status} ${response.statusText}`);
       const data = (await response.json().catch(() => null)) as Partial<ReviewSubmissions> | null;
       if (typeof data?.count === 'number') setSubmissions(data as ReviewSubmissions);

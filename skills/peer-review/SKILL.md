@@ -7,14 +7,14 @@ description: Review someone else's branch in reins (a local GitHub-style diff vi
 
 Someone else wrote the branch. You read it; the user decides what to raise with the author.
 **Never change the branch:** no edits, commits or pushes, and never post anywhere for the user.
-Launch, hub link and the wait loop work as in `steer-review`. Read the `reins` skill first: it has
+Launch, link and the wait loop work as in `steer-review`. Read the `reins` skill first: it has
 the features, when each one helps, and how to draw diagrams.
 
 **Everything goes in reins, never the chat.** Assume the user can't see the chat. Findings,
 answers, summaries and follow-up passes are reins comments: a line thread for each point
 (`"category": "problem"`), a reply on the thread it answers, and a general thread
 (`"filePath": "general"`, line 1) for a whole-branch summary, which shows above the files.
-Point at diagram views by name in backticks. In the chat, give only the hub link and a line saying
+Point at diagram views by name in backticks. In the chat, give only the review's link and a line saying
 what you posted. Start `reins comment wait` (in the background) right after launch and after
 every round, so the user is never left waiting.
 
@@ -42,7 +42,6 @@ every round, so the user is never left waiting.
    merged in from the base don't show as the author's:
 
    ```
-   reins hub --ensure
    reins <remote>/<branch> <base> --merge-base --background --title "<branch> · peer review" \
      --description "<one sentence>" --comment "$(cat <comments.json>)"
    ```
@@ -53,5 +52,5 @@ every round, so the user is never left waiting.
    thread. Reply only to answer a question.
 6. **Finish** when the user is done or the wait exits with code 2: post the agreed suggestions
    as a general thread, one line each with `file:line`, for them to raise on the PR. Once they've
-   seen it, stop reins and delete the review
+   seen it, close the review (`reins stop --review <id>`) and delete the review
    files in the system temp folder under `peer-review/<branch>/`.

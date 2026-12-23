@@ -57,7 +57,7 @@ export function formatCommitRequest(request: CommitRequest | null): string {
 
   const lines = [
     'The reviewer asked you to commit. Propose a commit message with',
-    '`reins commit propose --port <port> --message <message>`, then wait for approval.',
+    '`reins commit propose --review <id> --message <message>`, then wait for approval.',
   ];
   if (request.message) lines.push('', 'Your last proposal:', request.message);
   if (request.notes) lines.push('', 'The reviewer says:', request.notes);

@@ -14,6 +14,7 @@ import { extractMarkdownText, isElementWithCodeProps, isSafeUrl } from '../utils
 import { PreviewModeTabs, type PreviewMode } from './PreviewModeTabs';
 import { TextDiffViewer } from './TextDiffViewer';
 import type { DiffViewerBodyProps } from './types';
+import { useReviewUrl } from '../contexts/ReviewUrlContext';
 
 type PreviewBlockType = 'add' | 'delete' | 'change' | 'context';
 
@@ -650,6 +651,7 @@ const MarkdownFullPreview = ({
 export function MarkdownDiffViewer(props: DiffViewerBodyProps) {
   const { file, baseCommitish, targetCommitish, mergedChunks, syntaxTheme } = props;
   const [mode, setMode] = useState<PreviewMode>('diff');
+  const reviewUrl = useReviewUrl();
   const [contents, setContents] = useState<PreviewContents>({ base: null, target: null });
   const [isPreviewLoading, setIsPreviewLoading] = useState(false);
   const [previewError, setPreviewError] = useState<string | null>(null);
@@ -716,7 +718,7 @@ export function MarkdownDiffViewer(props: DiffViewerBodyProps) {
       if (!source) return null;
       const encodedPath = encodeURIComponent(source.path);
       const response = await fetch(
-        `/api/blob/${encodedPath}?ref=${encodeURIComponent(source.ref)}`,
+        reviewUrl(`/api/blob/${encodedPath}?ref=${encodeURIComponent(source.ref)}`),
       );
       if (!response.ok) {
         throw new Error(`Failed to fetch preview: ${response.statusText}`);
@@ -798,6 +800,7 @@ export function MarkdownDiffViewer(props: DiffViewerBodyProps) {
     loadedSourcesKey,
     previewSources,
     previewSourcesKey,
+    reviewUrl,
   ]);
 
   const fullPreviewContent = useMemo(

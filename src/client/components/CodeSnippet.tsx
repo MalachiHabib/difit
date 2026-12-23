@@ -10,6 +10,7 @@ import { CodeLines } from '../mobile/ui';
 
 import { AskCode } from './AskCode';
 import type { AppearanceSettings } from './SettingsModal';
+import { useReviewUrl } from '../contexts/ReviewUrlContext';
 
 /** Makes unchanged code into a chunk the code view draws, counting lines from `start`. */
 export function codeChunk(lines: string[], start: number): DiffChunk {
@@ -36,10 +37,11 @@ export function CodeSnippet({
   syntaxTheme,
 }: LookSpot & { syntaxTheme?: AppearanceSettings['syntaxTheme'] }) {
   const openLook = useContext(LookContext);
+  const reviewUrl = useReviewUrl();
   const [lines, setLines] = useState<string[] | null>(null);
   useEffect(() => {
     let cancelled = false;
-    void fetch(`/api/blob/${encodeURIComponent(file)}?ref=working`)
+    void fetch(reviewUrl(`/api/blob/${encodeURIComponent(file)}?ref=working`))
       .then((response) => (response.ok ? response.text() : ''))
       .catch(() => '')
       .then((text) => {
@@ -48,7 +50,7 @@ export function CodeSnippet({
     return () => {
       cancelled = true;
     };
-  }, [file, start, end]);
+  }, [file, start, end, reviewUrl]);
   const { isMobile } = useViewport();
   const chunk = lines && lines.length > 0 && codeChunk(lines, start);
   const place = `${file}:${start}${end > start ? `-${end}` : ''}`;

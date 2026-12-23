@@ -47,9 +47,12 @@ const MODE_WATCH_CONFIGS: Record<DiffMode, ModeWatchConfig> = {
   },
 };
 
+/** A page that listens for live events. */
+export type EventClient = Pick<Response, 'write'>;
+
 export class FileWatcherService {
   private subscriptions: Array<{ unsubscribe: () => Promise<void> }> = [];
-  private clients: Response[] = [];
+  private clients: EventClient[] = [];
   private debounceTimer: NodeJS.Timeout | null = null;
   private config: FileWatcherConfig | null = null;
   private git: SimpleGit | null = null;
@@ -244,7 +247,7 @@ export class FileWatcherService {
     this.clients = [];
   }
 
-  addClient(res: Response): void {
+  addClient(res: EventClient): void {
     this.clients.push(res);
 
     // Send initial connection event
@@ -257,7 +260,7 @@ export class FileWatcherService {
     });
   }
 
-  removeClient(res: Response): void {
+  removeClient(res: EventClient): void {
     const index = this.clients.indexOf(res);
     if (index > -1) {
       this.clients.splice(index, 1);
@@ -290,7 +293,7 @@ export class FileWatcherService {
     this.broadcast(event);
   }
 
-  private sendToClient(client: Response, event: unknown): void {
+  private sendToClient(client: EventClient, event: unknown): void {
     try {
       client.write(`data: ${JSON.stringify(event)}\n\n`);
     } catch (error) {

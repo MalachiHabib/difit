@@ -4,20 +4,14 @@ import { Command } from 'commander';
 import { simpleGit, type SimpleGit } from 'simple-git';
 
 import pkg from '../../package.json' with { type: 'json' };
-import { basename } from 'node:path';
+import { resolve } from 'node:path';
 
-import { branchLabel, startServer } from '../server/server.js';
-import { registerSession } from '../server/sessionRegistry.js';
-import {
-  type CodeView,
-  type CommentImport,
-  type DiffSelection,
-  type ReviewWidget,
-} from '../types/diff.js';
+import open from 'open';
+
+import type { CodeView, CommentImport, ReviewWidget } from '../types/diff.js';
+import type { ReviewOptions } from '../types/reviews.js';
 import { parseCodeView } from '../utils/codeView.js';
-import { createDiffSelection } from '../utils/diffSelection.js';
 import { parseWidgetOptions } from '../utils/widgets.js';
-import { DiffMode } from '../types/watch.js';
 
 import {
   shouldReadStdin,
@@ -36,66 +30,11 @@ import { loadWidgetFiles } from '../server/widgetFiles.js';
 import { createWidgetCommand } from './widget.js';
 import { createHubCommand } from './hub.js';
 import { createNoiseCommand } from './noise.js';
-import {
-  BACKGROUND_CHILD_ENV,
-  emitBackgroundHandshake,
-  ignoreStdioErrorsForBackgroundDaemon,
-  startBackgroundProcess,
-} from './background.js';
-
-type SpecialArg = 'working' | 'staged' | '.';
-
-function isSpecialArg(arg: string): arg is SpecialArg {
-  return arg === 'working' || arg === 'staged' || arg === '.';
-}
-
-function resolveDiffSelection(
-  commitish: string,
-  compareWith?: string,
-  mergeBase?: boolean,
-): DiffSelection {
-  let baseCommitish: string;
-
-  if (compareWith) {
-    baseCommitish = compareWith;
-  } else if (commitish === 'working') {
-    baseCommitish = 'staged';
-  } else if (isSpecialArg(commitish)) {
-    baseCommitish = 'HEAD';
-  } else {
-    baseCommitish = commitish + '^';
-  }
-
-  return createDiffSelection(baseCommitish, commitish, mergeBase ? 'merge-base' : undefined);
-}
-
-function determineDiffMode(selection: DiffSelection, compareWith?: string): DiffMode {
-  const { targetCommitish } = selection;
-
-  // If comparing specific commits/branches (not involving HEAD), no watching needed
-  // Exception: allow watching when targetCommitish is '.' even with compareWith
-  if (compareWith && targetCommitish !== 'HEAD' && targetCommitish !== '.') {
-    return DiffMode.SPECIFIC;
-  }
-
-  if (targetCommitish === 'working') {
-    return DiffMode.WORKING;
-  }
-
-  if (targetCommitish === 'staged') {
-    return DiffMode.STAGED;
-  }
-
-  if (targetCommitish === '.') {
-    return DiffMode.DOT;
-  }
-  // Default mode: HEAD^ vs HEAD or HEAD vs other commits (watch for HEAD changes)
-  return DiffMode.DEFAULT;
-}
+import { attachTerminal, closeReview, openReview, reviewUrl } from './reviewClient.js';
+import { determineDiffMode, isSpecialArg, resolveDiffSelection } from './selection.js';
+import { createStopCommand } from './stop.js';
 
 interface CliOptions {
-  port?: number;
-  host?: string;
   open: boolean;
   comment: string[];
   widget: string[];
@@ -124,6 +63,7 @@ program
   .addCommand(createWidgetCommand())
   .addCommand(createHubCommand())
   .addCommand(createNoiseCommand())
+  .addCommand(createStopCommand())
   .argument(
     '[commit-ish]',
     'Git commit, tag, branch, HEAD~n reference, or "working"/"staged"/"."',
@@ -133,8 +73,6 @@ program
     '[compare-with]',
     'Optional: Compare with this commit/branch (shows diff between commit-ish and compare-with)',
   )
-  .option('--port <port>', 'preferred port (auto-assigned if occupied)', parseInt)
-  .option('--host <host>', 'host address to bind', '')
   .option('--no-open', 'do not automatically open browser')
   .option(
     '--comment <json>',
@@ -156,8 +94,8 @@ program
   )
   .option('--clean', 'start with a clean slate by clearing all existing comments')
   .option('--include-untracked', 'automatically include untracked files in diff')
-  .option('--keep-alive', 'keep server running even after browser disconnects')
-  .option('--background', 'keep the server running in the background and output JSON info')
+  .option('--keep-alive', 'keep the review open after you close its page')
+  .option('--background', 'open the review, print its id and link as JSON, and return')
   .option('--context <lines>', 'number of context lines shown around each change', parseInt)
   .option(
     '--merge-base',
@@ -171,10 +109,7 @@ program
   .option('--description <text>', 'a short summary of the change, shown in the banner at the top')
   .action(async (commitish: string, compareWith: string | undefined, options: CliOptions) => {
     try {
-      const isBackgroundChild = process.env[BACKGROUND_CHILD_ENV] === '1';
-      const backgroundMode = options.background || isBackgroundChild;
       let stdinDiff: string | undefined;
-      let stdinReviewLabel = 'diff from stdin';
       let commentImports: CommentImport[] = [];
       let widgets: ReviewWidget[] = [];
 
@@ -198,11 +133,6 @@ program
         }
       }
 
-      if (options.background && !isBackgroundChild) {
-        await startBackgroundProcess();
-        return;
-      }
-
       try {
         commentImports = parseCommentOptions(options.comment);
       } catch (error) {
@@ -221,11 +151,6 @@ program
           `Error: ${error instanceof Error ? error.message : 'Invalid --widget value'}`,
         );
         process.exit(1);
-      }
-
-      if (backgroundMode) {
-        options.keepAlive = true;
-        options.open = false;
       }
 
       // Check if we should read from stdin
@@ -255,55 +180,27 @@ program
         }
       }
 
+      const shared: ReviewOptions = {
+        clearComments: options.clean,
+        title: options.title,
+        description: options.description,
+        commentImports,
+        widgets,
+        widgetFiles: options.widgetFile.map((file) => resolve(file)),
+        endsWithPage: !options.keepAlive && !options.background,
+      };
+
       if (stdinDiff) {
-        // Start server with stdin diff
-        const { url, port, hue } = await startServer({
-          stdinDiff,
-          preferredPort: options.port,
-          host: options.host,
-          openBrowser: options.open,
-          clearComments: options.clean,
-          keepAlive: options.keepAlive,
-          title: options.title,
-          description: options.description,
-          ...(commentImports.length > 0 ? { commentImports } : {}),
-          ...(widgets.length > 0 ? { widgets } : {}),
-          ...(options.widgetFile.length > 0 ? { widgetFiles: options.widgetFile } : {}),
-        });
-        registerSession({
-          pid: process.pid,
-          port,
-          url,
-          title: options.title,
-          description: options.description,
-          hue,
-          startedAt: new Date().toISOString(),
-        });
-
-        if (backgroundMode) {
-          emitBackgroundHandshake({ port, url, pid: process.pid });
-          if (isBackgroundChild) {
-            ignoreStdioErrorsForBackgroundDaemon();
-          }
-          return;
-        }
-
-        console.log(`\n🚀 reins server started on ${url}`);
-        console.log(`📋 Reviewing: ${stdinReviewLabel}`);
-        if (options.keepAlive) {
-          console.log('🔒 Keep-alive mode: server will stay running after browser disconnects');
-        }
-        console.log('\nPress Ctrl+C to stop the server');
+        await launch({ ...shared, stdinDiff }, 'diff from stdin', options);
         return;
       }
 
       // Detect git root
-      let repoPath: string | undefined;
+      let repoPath = process.cwd();
       try {
         repoPath = getGitRoot();
       } catch {
-        // If not in a git repository, fall back to process.cwd()
-        repoPath = undefined;
+        // Not in a git repository, so the review fails with git's own reason.
       }
 
       const selection = resolveDiffSelection(commitish, compareWith, options.mergeBase);
@@ -317,9 +214,8 @@ program
 
       if (selection.targetCommitish === 'working' || selection.targetCommitish === '.') {
         const git = simpleGit(repoPath);
-        if (isBackgroundChild && !options.includeUntracked) {
-          // Skip interactive prompts in detached background mode.
-        } else {
+        // Nobody is there to answer a prompt in the background.
+        if (!options.background || options.includeUntracked) {
           await handleUntrackedFiles(git, options.includeUntracked);
         }
       }
@@ -330,83 +226,18 @@ program
         process.exit(1);
       }
 
-      const { url, port, isEmpty, hue } = await startServer({
-        selection,
-        preferredPort: options.port,
-        host: options.host,
-        openBrowser: options.open,
-        clearComments: options.clean,
-        keepAlive: options.keepAlive,
-        contextLines: options.context,
-        diffMode: determineDiffMode(selection, compareWith),
-        repoPath,
-        view,
-        title: options.title,
-        description: options.description,
-        ...(commentImports.length > 0 ? { commentImports } : {}),
-        ...(widgets.length > 0 ? { widgets } : {}),
-        ...(options.widgetFile.length > 0 ? { widgetFiles: options.widgetFile } : {}),
-      });
-      registerSession({
-        pid: process.pid,
-        port,
-        url,
-        repoName: basename(repoPath ?? process.cwd()),
-        branch: branchLabel(repoPath ?? process.cwd(), selection.targetCommitish),
-        title: options.title,
-        description: options.description,
-        hue,
-        startedAt: new Date().toISOString(),
-      });
-
-      if (backgroundMode) {
-        emitBackgroundHandshake({ port, url, pid: process.pid });
-        if (isBackgroundChild) {
-          ignoreStdioErrorsForBackgroundDaemon();
-        }
-        return;
-      }
-
-      console.log(`\n🚀 reins server started on ${url}`);
-      console.log(`📋 Reviewing: ${selection.targetCommitish}`);
-
-      if (options.keepAlive) {
-        console.log('🔒 Keep-alive mode: server will stay running after browser disconnects');
-      }
-
-      if (options.clean) {
-        console.log('🧹 Starting with a clean slate - all existing comments will be cleared');
-      }
-
-      if (isEmpty) {
-        console.log(
-          '\n! \x1b[33mNo differences found. Browser will not open automatically.\x1b[0m',
-        );
-        console.log(`   Server is running at ${url} if you want to check manually.\n`);
-      } else if (options.open) {
-        console.log('🌐 Opening browser...\n');
-      } else {
-        console.log('💡 Leave out --no-open to open the browser\n');
-      }
-
-      process.on('SIGINT', async () => {
-        console.log('\n👋 Shutting down reins server...');
-
-        // Try to fetch comments before shutting down
-        try {
-          const response = await fetch(`http://localhost:${port}/api/comments-output`);
-          if (response.ok) {
-            const data = await response.text();
-            if (data.trim()) {
-              console.log(data);
-            }
-          }
-        } catch {
-          // Silently ignore fetch errors during shutdown
-        }
-
-        process.exit(0);
-      });
+      await launch(
+        {
+          ...shared,
+          selection,
+          contextLines: options.context,
+          diffMode: determineDiffMode(selection, compareWith),
+          repoPath,
+          view,
+        },
+        selection.targetCommitish,
+        options,
+      );
     } catch (error) {
       console.error('Error:', error instanceof Error ? error.message : 'Unknown error');
       process.exit(1);
@@ -414,6 +245,34 @@ program
   });
 
 void program.parseAsync();
+
+/** Opens the review, then stays until it ends, unless it runs in the background. */
+async function launch(review: ReviewOptions, label: string, options: CliOptions): Promise<void> {
+  const { id, isEmpty } = await openReview(review);
+  const url = reviewUrl(id);
+
+  if (options.background) {
+    console.log(JSON.stringify({ review: id, url }));
+    return;
+  }
+
+  console.log(`\n🚀 Review open on ${url}`);
+  console.log(`📋 Reviewing: ${label}`);
+  if (options.keepAlive) console.log('🔒 It stays open after you close its page');
+  if (options.clean) console.log('🧹 Starting with a clean slate: its saved comments are cleared');
+
+  if (isEmpty) {
+    console.log('\n! \x1b[33mNo differences found, so the browser stays closed.\x1b[0m');
+  } else if (options.open) {
+    await open(url).catch(() => console.warn('Failed to open the browser'));
+  }
+  console.log('\nPress Ctrl+C to close the review');
+
+  // Closing it here still prints the comments.
+  process.once('SIGINT', () => void closeReview(id).catch(() => process.exit(1)));
+  const comments = await attachTerminal(id);
+  if (comments.trim()) console.log(comments);
+}
 
 async function handleUntrackedFiles(git: SimpleGit, addAutomatically?: boolean): Promise<void> {
   const files = await findUntrackedFiles(git);

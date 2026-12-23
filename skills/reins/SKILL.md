@@ -16,8 +16,9 @@ Pick what helps this change. Nothing here is required.
   label it, `--view file` opens every file whole rather than as a diff (comments on any line come
   back like diff comments). Use File view when the whole file matters more
   than the change. Run as many reviews as you like.
-- **One hub:** `reins hub --ensure` starts the hub if it isn't running and prints its URL. It lists
-  every running review. A launch prints `hubUrl`, the hub link to that review.
+- **One hub:** one page over every open review. A launch starts it if it isn't running, and prints the
+  review's id and its link. Every other command takes that id as `--review <id>`. The same diff in the
+  same worktree keeps its id, so launching again replaces the review and its link still works.
 - **Talk on lines:** `reins comment wait` blocks until the user presses **Send**.
   `comment add`, `ack`, `get` and `remove` answer, mark done and tidy threads.
 - **Talk about the whole change:** a thread with `"filePath": "general"` shows at the top of
@@ -33,8 +34,8 @@ Pick what helps this change. Nothing here is required.
   into a comment with **Build this**.
 - **Hide noise:** `reins noise hide '<glob>'` hides files from this repo's diffs, in every worktree.
   Use it when the user asks, or offer it for generated files that bury the change.
-- **Widgets:** `reins widget check <files>` checks them; `reins widget attach --port <p> <files>` adds
-  them to a running review, such as a Markdown summary page. Edits to an attached file show live.
+- **Widgets:** `reins widget check <files>` checks them; `reins widget attach --review <id> <files>`
+  adds them to an open review, such as a Markdown summary page. Edits to an attached file show live.
 - **Diagrams:** a widget that shows how parts fit together (below). Use one when a change crosses
   modules, when order matters, or when the user asks to see something. Skip it for a change that
   reads fine as a diff.
@@ -46,21 +47,23 @@ Pick what helps this change. Nothing here is required.
 reins                      # review HEAD in the browser
 reins . main               # review the working tree against main
 reins . main --view file   # the same, every file shown whole
-reins hub                  # one window over every running review (port: $REINS_HUB_PORT or 4960)
+reins hub                  # one page over every open review (port: $REINS_HUB_PORT or 4960)
 ```
 
-| Command                                         | What it does                                         |
-| ----------------------------------------------- | ---------------------------------------------------- |
-| `reins . <base> --background`                   | Open a review, print `{ port, url, pid, hubUrl }`    |
-| `reins . <base> --view file`                    | Open it with every file shown whole, not as a diff   |
-| `reins hub --ensure`                            | Start the hub if it isn't running, print its URL     |
-| `reins comment wait --port <p>`                 | Wait for **Send**, print the comments                |
-| `reins comment add / ack / get / remove`        | Answer, mark done, read and tidy threads             |
-| `reins commit propose --port <p> --message <m>` | Propose a commit message for approval                |
-| `reins look answer --port <p> <id> '<md>'`      | Answer a question asked while looking closer at code |
-| `reins noise hide --port <p> '<glob>'`          | Hide files from this repo's diffs, in every worktree |
-| `reins widget check <files>`                    | Check a diagram, Markdown or plan page widget        |
-| `reins widget attach --port <p> <files>`        | Add widget files to a running review                 |
+| Command                                                | What it does                                                |
+| ------------------------------------------------------ | ----------------------------------------------------------- |
+| `reins . <base> --background`                          | Open a review, print `{ review, url }`                      |
+| `reins . <base> --view file`                           | Open it with every file shown whole, not as a diff          |
+| `reins stop --review <id>`                             | Close a review. Its comments stay saved                     |
+| `reins hub --ensure`                                   | Start the hub if it isn't running, print its URL            |
+| `reins hub --stop`                                     | Close every review, the user's others too, and stop the hub |
+| `reins comment wait --review <id>`                     | Wait for **Send**, print the comments                       |
+| `reins comment add / ack / get / remove`               | Answer, mark done, read and tidy threads                    |
+| `reins commit propose --review <id> --message <m>`     | Propose a commit message for approval                       |
+| `reins look answer --review <id> <question-id> '<md>'` | Answer a question asked while looking closer at code        |
+| `reins noise hide --review <id> '<glob>'`              | Hide files from this repo's diffs, in every worktree        |
+| `reins widget check <files>`                           | Check a diagram, Markdown or plan page widget               |
+| `reins widget attach --review <id> <files>`            | Add widget files to an open review                          |
 
 Run `reins <command> --help` for every option.
 

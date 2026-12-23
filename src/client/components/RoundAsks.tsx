@@ -62,6 +62,7 @@ import { commitHeading, CommitSteps } from './CommitSteps';
 import { DeleteButton } from './DeleteButton';
 import { plural, viewIdsOf } from './RoundParts';
 import type { AppearanceSettings } from './SettingsModal';
+import { useReviewUrl } from '../contexts/ReviewUrlContext';
 
 const InlineDiagram = lazy(() => import('../widgets/InlineDiagram'));
 
@@ -642,6 +643,7 @@ function Said({
 
 /** The code for an ask: the round's change near it, or its lines as they stood. */
 export function useAskChunks(ask: Ask, content: RoundContent, history: ThreadHistory | undefined) {
+  const reviewUrl = useReviewUrl();
   const n = content.round.n;
   const file = ask.part.thread.file;
   const place = askPlace(file, history, n);
@@ -655,7 +657,7 @@ export function useAskChunks(ask: Ask, content: RoundContent, history: ThreadHis
   useEffect(() => {
     if (!needsText || start === undefined || end === undefined) return;
     let cancelled = false;
-    void fetch(`/api/blob/${encodeURIComponent(file)}?ref=${encodeURIComponent(ref)}`)
+    void fetch(reviewUrl(`/api/blob/${encodeURIComponent(file)}?ref=${encodeURIComponent(ref)}`))
       .then((response) => (response.ok ? response.text() : null))
       .then((text) => {
         if (!cancelled && text !== null) setStanding([contextChunk(text, { start, end })]);
@@ -664,7 +666,7 @@ export function useAskChunks(ask: Ask, content: RoundContent, history: ThreadHis
     return () => {
       cancelled = true;
     };
-  }, [needsText, file, ref, start, end]);
+  }, [needsText, file, ref, start, end, reviewUrl]);
   if (segment?.chunks && segment.chunks.length > 0) {
     return { chunks: focusChunks(segment.chunks, segment.patch), place };
   }

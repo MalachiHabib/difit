@@ -37,26 +37,27 @@ diff adds against them (`git diff <base> | grep -E '^\+\s*(/\*\*|\*|//|#)'`).
 
 ## Launch
 
-1. Stop your previous review by its pid, never `pkill -f reins`.
+1. Close only your own previous review, with `reins stop --review <id>`. Launching the same diff again
+   replaces it by itself. Never use `reins hub --stop` or `pkill -f reins`: other reviews share the hub.
 2. Launch from the worktree that has the branch checked out, with `.` as the target, so edits
    show up live. A slice in a chain is compared to the branch below it, not the default branch.
    Run `git add -N` on new files first.
 
    ```
-   reins hub --ensure
    reins . <base> --background --title "<branch>" --description "<one sentence>" \
      --comment "$(cat <comments.json>)"
    ```
 
    Attach a diagram only when there is something to draw: `--widget-file <file>` at launch, or
-   `reins widget attach --port <port> <file>` later. Widget files reload in place. Comments and
+   `reins widget attach --review <id> <file>` later. Widget files reload in place. Comments and
    rounds survive a relaunch.
 
-3. Give the user only the `hubUrl` from the launch output and the pid.
+3. Give the user only the `url` from the launch output. The `review` in it is the id for every
+   command below.
 
 ## Loop
 
-1. Run `reins comment wait --port <port>` in the background. It exits when the user sends and
+1. Run `reins comment wait --review <id>` in the background. It exits when the user sends and
    prints their comments.
 2. Handle each comment by its lane:
    - **Instruction** ("make this package private"): do it, ack it. No reply.
@@ -71,11 +72,11 @@ diff adds against them (`git diff <base> | grep -E '^\+\s*(/\*\*|\*|//|#)'`).
    Work on the branch the file belongs to and rebase the branches above it. The user's answer
    stands even when it isn't one of your options.
 
-3. Ack each done comment with `reins comment ack --port <port> <path>:L<line> ...`. Reply
+3. Ack each done comment with `reins comment ack --review <id> <path>:L<line> ...`. Reply
    (`reins comment add`, `"type":"reply"`) only when you did something different, need a
    decision, or were asked a question. A general (chat) comment always gets a reply.
 4. A chat message starting `Hide from the diff:` means run
-   `reins noise hide --port <port> '<glob>' ...`, then ack it.
+   `reins noise hide --review <id> '<glob>' ...`, then ack it.
 5. Don't write summaries: reins shows what changed, from the code. Wait again with `--after <n>` (the
    send number from the last output line); that tells the user the round is ready.
 
@@ -91,7 +92,7 @@ the base moves; then add `--clean` and re-add the open threads (the user's with
 The user can look closer at one spot and ask about it. That isn't a send: `reins comment wait`
 prints `Design question <id>` with the place, and how to answer.
 
-- Answer with `reins look answer --port <port> <id> "<markdown>"`, then wait again with the same
+- Answer with `reins look answer --review <id> <question-id> "<markdown>"`, then wait again with the same
   `--after <n>`. Answer first, before other work: the user is waiting on that screen.
 - Show it, don't describe it. A line that is only `` `src/a.ts:10-24` `` draws that code, so never
   paste existing code. Use a ` ```mermaid ` diagram for how parts interact, and a short code block for
@@ -107,7 +108,7 @@ The user finishes from **Wrap up**, at the end of the last round. Each step wake
 `reins comment wait`, and the output ends with what to do. Wait again after each one, with
 `--after <n>`: that is how reins knows you're done.
 
-1. `Commit`, asked: test, then `reins commit propose --port <port> --message "<msg>"`.
+1. `Commit`, asked: test, then `reins commit propose --review <id> --message "<msg>"`.
 2. `Commit`, approved: fold the edits into the right commits, the way the repo's conventions say,
    with exactly the approved message. Don't push.
 3. `Push`: the user said yes, so push the branch. Never push without this or their word in chat.
@@ -115,10 +116,10 @@ The user finishes from **Wrap up**, at the end of the last round. Each step wake
 If a commit or a push fails, say why in a general comment before you wait again; reins offers the
 step again. If they approve in chat instead, do the same there, and ask before pushing.
 
-Stop reins and delete the review directory once the user says they're finished.
+Close the review (`reins stop --review <id>`) and delete the review directory once the user says they're finished.
 
 ## Review directory
 
 Keep review files in the system temp folder (`$TMPDIR`, `/tmp` or `%TEMP%`) under
-`steer-review/<branch>/`, never in the repo, with a status line (branch, base, pid, port, last
+`steer-review/<branch>/`, never in the repo, with a status line (branch, base, review id, last
 send number). Read it when resuming.

@@ -1,74 +1,99 @@
-import { spawn } from 'child_process';
+import { spawn } from 'node:child_process';
+import { homedir } from 'node:os';
 
 import { Command } from 'commander';
 import open from 'open';
 
 import { startHub } from '../server/hub.js';
 
-/** The hub's port: `REINS_HUB_PORT`, else 4960. One hub shows every review. */
+/** The server's port: `REINS_HUB_PORT`, else 4960. One server holds every review. */
 export function hubPort(env: NodeJS.ProcessEnv = process.env): number {
   const port = Number.parseInt(env.REINS_HUB_PORT ?? '', 10);
   return Number.isInteger(port) && port > 0 ? port : 4960;
 }
 
-/** Gets the hub link that opens on the given review. */
-export function hubReviewUrl(reviewUrl: string, port = hubPort()): string {
-  return `http://127.0.0.1:${port}/#${encodeURIComponent(reviewUrl)}`;
-}
+export const hubUrl = (): string => `http://127.0.0.1:${hubPort()}`;
 
-async function isHubUp(url: string): Promise<boolean> {
+async function answers(url: string): Promise<boolean> {
   try {
-    return (await fetch(`${url}/api/sessions`)).ok;
+    return (await fetch(url)).ok;
   } catch {
     return false;
   }
 }
 
-/** Starts the hub in the background unless it is already up, and waits until it answers. */
-async function ensureHub(url: string, port: number, host: string): Promise<void> {
+const isHubUp = (url: string) => answers(`${url}/api/reviews`);
+
+/** Starts the server in the background unless it is already up, and waits until it answers. */
+export async function ensureHub(
+  url = hubUrl(),
+  port = hubPort(),
+  host = '127.0.0.1',
+): Promise<void> {
   if (await isHubUp(url)) return;
   const scriptPath = process.argv[1];
   if (!scriptPath) throw new Error('Unable to find the reins entrypoint');
+  if (await answers(url)) {
+    throw new Error(
+      `Something else is using port ${port}, maybe an older reins hub. Stop it, or set REINS_HUB_PORT.`,
+    );
+  }
   spawn(
     process.execPath,
     [scriptPath, 'hub', '--no-open', '--port', String(port), '--host', host],
-    {
-      detached: true,
-      windowsHide: true,
-      stdio: 'ignore',
-    },
+    // It outlives the worktree it was started from, so it can't sit in that folder.
+    { detached: true, windowsHide: true, stdio: 'ignore', cwd: homedir() },
   ).unref();
-  for (let attempt = 0; attempt < 50; attempt++) {
-    await new Promise((resolve) => setTimeout(resolve, 100));
+  for (let attempt = 0; attempt < 100; attempt++) {
+    await new Promise((resolve) => setTimeout(resolve, 50));
     if (await isHubUp(url)) return;
   }
-  throw new Error(`reins hub did not start on ${url}`);
+  throw new Error(`reins did not start on ${url}`);
 }
 
 export function createHubCommand(): Command {
   return new Command('hub')
-    .description('Open one window that shows every running review')
-    .option('--port <port>', 'port for the hub (default: $REINS_HUB_PORT or 4960)', (value) =>
+    .description('Open the page that shows every open review')
+    .option('--port <port>', 'port for the server (default: $REINS_HUB_PORT or 4960)', (value) =>
       Number.parseInt(value, 10),
     )
     .option('--host <host>', 'host address to bind', '127.0.0.1')
     .option('--no-open', 'do not open the browser')
-    .option('--ensure', 'start the hub in the background if it is not running, then print its URL')
-    .action(async (options: { port?: number; host: string; open: boolean; ensure?: boolean }) => {
-      const port = options.port ?? hubPort();
-      const url = `http://${options.host === '0.0.0.0' ? '127.0.0.1' : options.host}:${port}`;
-      if (options.ensure) {
-        await ensureHub(url, port, options.host);
-        console.log(url);
-        return;
-      }
-      try {
-        await startHub(port, options.host);
-        console.log(`reins hub running on ${url}`);
-      } catch (error) {
-        if ((error as NodeJS.ErrnoException).code !== 'EADDRINUSE') throw error;
-        console.log(`reins hub is already running on ${url}`);
-      }
-      if (options.open) await open(url);
-    });
+    .option('--ensure', 'start the server in the background if it is not running, print its URL')
+    .option('--stop', 'close every review and stop the server')
+    .action(
+      async (options: {
+        port?: number;
+        host: string;
+        open: boolean;
+        ensure?: boolean;
+        stop?: boolean;
+      }) => {
+        const port = options.port ?? hubPort();
+        const url = `http://${options.host === '0.0.0.0' ? '127.0.0.1' : options.host}:${port}`;
+        if (options.stop) {
+          const wasUp = await isHubUp(url);
+          if (wasUp) await fetch(`${url}/api/server`, { method: 'DELETE' });
+          console.log(wasUp ? 'Stopped reins.' : 'reins is not running.');
+          return;
+        }
+        if (options.ensure) {
+          await ensureHub(url, port, options.host);
+          console.log(url);
+          return;
+        }
+        if (options.host !== '127.0.0.1' && options.host !== 'localhost') {
+          console.warn(`⚠️  Anyone who can reach ${options.host}:${port} can read your reviews.`);
+        }
+        try {
+          const server = await startHub(port, options.host);
+          server.on('close', () => process.exit(0));
+          console.log(`reins is running on ${url}`);
+        } catch (error) {
+          if ((error as NodeJS.ErrnoException).code !== 'EADDRINUSE') throw error;
+          console.log(`reins is already running on ${url}`);
+        }
+        if (options.open) await open(url);
+      },
+    );
 }
