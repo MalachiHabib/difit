@@ -11,11 +11,14 @@ pushing) lives in your repo's own agent instructions, not in reins.
 
 ```sh
 pnpm install && pnpm build
-npm link            # puts `reins` on your PATH
-reins skills install  # links the agent skills into $CLAUDE_CONFIG_DIR/skills or ~/.claude/skills
+npm link   # puts `reins` on your PATH
 ```
 
-Use `reins skills install --dir <folder>` for another agent's skills folder.
+Then give your agent the skills that teach it to run a review:
+
+```sh
+npx skills add MalachiHabib/reins
+```
 
 ## Build
 
