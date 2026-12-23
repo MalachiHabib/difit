@@ -4,9 +4,9 @@ import { useEffect } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { PageState, ReviewSummary } from '../../types/reviews';
-import { useReviewUrl } from '../contexts/ReviewUrlContext';
-import { useViewport } from '../hooks/useViewport';
-import { resetClientSettingsForTests } from '../services/userSettings';
+import { useReviewUrl } from './ReviewUrlContext';
+import { useViewport } from '../shared/useViewport';
+import { resetClientSettingsForTests } from '../settings/userSettings';
 
 import { Page } from './Page';
 
@@ -24,7 +24,7 @@ vi.mock('../App', () => ({
     );
   },
 }));
-vi.mock('../hooks/useViewport', () => ({ useViewport: vi.fn() }));
+vi.mock('../shared/useViewport', () => ({ useViewport: vi.fn() }));
 
 const review = (id: string, startedAt = '2026-12-15T01:00:00.000Z'): ReviewSummary => ({
   id,

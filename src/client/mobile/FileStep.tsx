@@ -1,11 +1,11 @@
 import type { CommentThread } from '../types';
 import type { DiffChunk, DiffLine } from '../../types/diff';
 import { isReviewer } from '../../utils/reviewProtocol';
-import { CommentBodyRenderer } from '../components/comments/CommentBodyRenderer';
-import { DeleteButton } from '../components/DeleteButton';
+import { CommentBodyRenderer } from '../comments/CommentBodyRenderer';
+import { DeleteButton } from '../shared/DeleteButton';
 
 import { placeOf } from './CommentSheet';
-import { CodeLines } from '../components/CodeLines';
+import { CodeLines } from '../syntax/CodeLines';
 import { Block, type SyntaxTheme } from './ui';
 
 /** Changes in one file, with the comments on them under their lines. */

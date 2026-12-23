@@ -1,4 +1,4 @@
-import { diagramsAfter, splitRounds, type RoundContent } from '../utils/rounds';
+import { diagramsAfter, splitRounds, type RoundContent } from '../rounds/rounds';
 import { WHOLE_REVIEW } from '../../review/comments';
 import type { CommentThread } from '../types';
 import { ListChecks, Send, X } from 'lucide-react';
@@ -6,13 +6,13 @@ import { useEffect, useRef, useState } from 'react';
 
 import type { DiffChunk, DiffLine } from '../../types/diff';
 import { isWaiting } from '../../review/looks';
-import { commitHeading, CommitSteps } from '../components/rounds/CommitSteps';
-import { RoundSteps } from '../components/rounds/RoundSteps';
-import { LookContext } from '../contexts/LookContext';
-import { useAskMarks } from '../hooks/useAskMarks';
-import { useCommit } from '../hooks/useCommit';
-import { asksOf, focusChunks, followUpOn, type Ask } from '../utils/askReview';
-import { agentNotes } from '../utils/threadTurn';
+import { commitHeading, CommitSteps } from '../rounds/CommitSteps';
+import { RoundSteps } from '../rounds/RoundSteps';
+import { LookContext } from '../looks/LookContext';
+import { useAskMarks } from '../rounds/useAskMarks';
+import { useCommit } from '../rounds/useCommit';
+import { asksOf, focusChunks, followUpOn, type Ask } from '../rounds/askReview';
+import { agentNotes } from '../comments/threadTurn';
 
 import { AgentThread } from './AgentThread';
 import { AskStep } from './AskStep';

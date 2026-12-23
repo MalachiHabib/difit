@@ -2,9 +2,9 @@ import { LikeC4ModelProvider, ReactLikeC4, type OnInitialized } from '@likec4/di
 import { Maximize2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
-import { PageScroll, ZoomButtons } from '../components/DiagramZoom';
-import { useViewport } from '../hooks/useViewport';
-import { openDiagram } from '../utils/diagramEvents';
+import { PageScroll, ZoomButtons } from './DiagramZoom';
+import { useViewport } from '../shared/useViewport';
+import { openDiagram } from './diagramEvents';
 
 import { useLikeC4Model, useResolvedTheme } from './likec4';
 

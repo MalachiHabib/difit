@@ -1,11 +1,10 @@
-import type { Round } from '../../review/model';
-import type { AlsoChangedFile, ThreadHistory } from '../utils/rounds';
+import type { Round, Look } from '../../review/model';
+import type { AlsoChangedFile, ThreadHistory } from '../rounds/rounds';
 import type { CommentThread } from '../types';
 import type { RefObject } from 'react';
 
-import type { Look } from '../../review/model';
-import type { WholeChangeProps } from '../components/diff/DesktopWholeChange';
-import type { LookPaneProps } from '../components/LookPane';
+import type { WholeChangeProps } from '../diff/DesktopWholeChange';
+import type { LookPaneProps } from '../looks/LookPane';
 
 import type { SyntaxTheme } from './ui';
 

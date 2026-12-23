@@ -3,8 +3,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import mermaid from 'mermaid';
 
 import type { DiffFile } from '../../types/diff';
-import { WordHighlightProvider } from '../contexts/WordHighlightContext';
-import type { MergedChunk } from '../hooks/useExpandedLines';
+import { WordHighlightProvider } from '../syntax/WordHighlightContext';
+import type { MergedChunk } from '../diff/useExpandedLines';
 
 import { MarkdownDiffViewer } from './MarkdownDiffViewer';
 import type { DiffViewerBodyProps } from './types';

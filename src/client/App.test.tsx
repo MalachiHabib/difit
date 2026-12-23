@@ -8,15 +8,15 @@ import type { Comment } from '../review/model';
 import type { DiffResponse } from '../types/diff';
 
 import App from './App';
-import { useViewedFiles } from './hooks/useViewedFiles';
+import { useViewedFiles } from './diff/useViewedFiles';
 
 // Mock the useViewport hook
-vi.mock('./hooks/useViewport', () => ({
+vi.mock('./shared/useViewport', () => ({
   useViewport: vi.fn(() => ({ isMobile: false })),
 }));
 
 const mockSend = vi.fn(() => Promise.resolve());
-vi.mock('./hooks/useReview', () => ({
+vi.mock('./useReview', () => ({
   useReview: vi.fn(() => ({ comments: mockComments, rounds: [], looks: [], send: mockSend })),
 }));
 
@@ -25,7 +25,7 @@ const mockClearViewedFiles = vi.fn();
 const mockToggleFileViewed = vi.fn();
 let mockViewedFiles = new Set<string>();
 let mockHasLoadedInitialViewedFiles = true;
-vi.mock('./hooks/useViewedFiles', () => ({
+vi.mock('./diff/useViewedFiles', () => ({
   useViewedFiles: vi.fn(() => ({
     viewedFiles: mockViewedFiles,
     changedSinceViewedFiles: new Set<string>(),
@@ -36,7 +36,7 @@ vi.mock('./hooks/useViewedFiles', () => ({
 }));
 
 let codeVersion = 0;
-vi.mock('./hooks/usePageState', () => ({
+vi.mock('./page/usePageState', () => ({
   usePageState: () => ({
     state: { reviews: [], review: { code: codeVersion, talk: 0, agent: { count: 0 } } },
     refresh: vi.fn(),

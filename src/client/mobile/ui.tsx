@@ -1,7 +1,7 @@
 import { ArrowLeft } from 'lucide-react';
 import { useEffect, type ComponentProps, type ReactNode, type RefObject } from 'react';
 
-import type { AppearanceSettings } from '../utils/appearanceSettings';
+import type { AppearanceSettings } from '../settings/appearanceSettings';
 
 export type SyntaxTheme = AppearanceSettings['syntaxTheme'];
 

@@ -3,16 +3,16 @@ import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 
 import type { DiffFile } from '../../types/diff';
-import { FrontmatterTable } from '../components/FrontmatterTable';
+import { FrontmatterTable } from '../markdown/FrontmatterTable';
 import {
   MarkdownCodeBlock,
   readCodeBlock,
   sharedMarkdownElements,
-} from '../components/markdownElements';
-import { MermaidDiagram } from '../components/MermaidDiagram';
-import { useMarkdownSources } from '../hooks/useMarkdownSources';
-import { extractFrontmatter, getFrontmatterLines } from '../utils/frontmatter';
-import { computeFrontmatterDiff } from '../utils/frontmatterDiff';
+} from '../markdown/markdownElements';
+import { MermaidDiagram } from '../widgets/MermaidDiagram';
+import { useMarkdownSources } from '../markdown/useMarkdownSources';
+import { extractFrontmatter, getFrontmatterLines } from '../markdown/frontmatter';
+import { computeFrontmatterDiff } from '../markdown/frontmatterDiff';
 import {
   buildPreviewBlocks,
   buildRenderBlocks,
@@ -20,8 +20,8 @@ import {
   stripFrontmatterBlocks,
   type PreviewBlock,
   type PreviewBlockType,
-} from '../utils/markdownPreviewBlocks';
-import { isSafeUrl } from '../utils/markdownUtils';
+} from '../markdown/markdownPreviewBlocks';
+import { isSafeUrl } from '../markdown/markdownUtils';
 
 import { PreviewModeTabs, type PreviewMode } from './PreviewModeTabs';
 import { TextDiffViewer } from './TextDiffViewer';

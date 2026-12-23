@@ -2,8 +2,8 @@ import type { CommentThread } from '../types';
 import { Check, ChevronDown, ChevronRight, UnfoldVertical } from 'lucide-react';
 
 import type { DiffLine } from '../../types/diff';
-import type { WholeChangeProps } from '../components/diff/DesktopWholeChange';
-import { getFileElementId } from '../utils/domUtils';
+import type { WholeChangeProps } from '../diff/DesktopWholeChange';
+import { getFileElementId } from '../shared/domUtils';
 
 import { FileStep } from './FileStep';
 import type { SyntaxTheme } from './ui';

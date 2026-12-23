@@ -1,7 +1,7 @@
 import { fromSource } from '@likec4/language-services/browser';
 import { useEffect, useState } from 'react';
 
-import { getResolvedTheme, type ResolvedTheme } from '../utils/appearanceTheme';
+import { getResolvedTheme, type ResolvedTheme } from '../settings/appearanceTheme';
 
 type Layouted = Awaited<ReturnType<Awaited<ReturnType<typeof fromSource>>['layoutedModel']>>;
 

@@ -4,9 +4,9 @@ import { useEffect, useRef, useState, type SyntheticEvent } from 'react';
 import { createPortal } from 'react-dom';
 
 import type { ReviewWidget } from '../../types/diff';
-import { CommentForm } from '../components/comments/CommentForm';
-import { CommentThreadCard } from '../components/comments/CommentThreadCard';
-import { centered, FloatingWindow } from '../components/FloatingWindow';
+import { CommentForm } from '../comments/CommentForm';
+import { CommentThreadCard } from '../comments/CommentThreadCard';
+import { centered, FloatingWindow } from '../shared/FloatingWindow';
 
 import type { WidgetComments } from './ReviewOverview';
 

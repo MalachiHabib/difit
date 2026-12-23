@@ -3,7 +3,7 @@ import { useState } from 'react';
 
 import type { DiffLine } from '../../types/diff';
 
-import { CodeLines } from '../components/CodeLines';
+import { CodeLines } from '../syntax/CodeLines';
 import { BigButton, BigText, Sheet, type SyntaxTheme } from './ui';
 
 /** The line a comment was left on and the side it counts on, as the thread records them. */

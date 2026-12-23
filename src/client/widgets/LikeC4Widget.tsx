@@ -1,7 +1,7 @@
 import { LikeC4ModelProvider, ReactLikeC4 } from '@likec4/diagram';
 import { useState } from 'react';
 
-import { CommentForm } from '../components/comments/CommentForm';
+import { CommentForm } from '../comments/CommentForm';
 
 import { useLikeC4Model, useResolvedTheme } from './likec4';
 import { describeSubject, findSourceLine, type DiagramSubject } from './likec4SourceLine';

@@ -3,7 +3,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { DiffFile } from '../../types/diff';
-import { WordHighlightProvider } from '../contexts/WordHighlightContext';
+import { WordHighlightProvider } from '../syntax/WordHighlightContext';
 
 import { MobileReview } from './MobileReview';
 import type { MobileReviewProps } from './types';

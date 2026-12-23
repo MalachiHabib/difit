@@ -1,16 +1,16 @@
-import type { RoundContent, ThreadHistory } from '../utils/rounds';
+import type { RoundContent, ThreadHistory } from '../rounds/rounds';
 import type { Message } from '../../review/model';
 import { lazy, Suspense } from 'react';
 
 import type { DiffLine } from '../../types/diff';
-import { CommentBodyRenderer } from '../components/comments/CommentBodyRenderer';
-import { DeleteButton } from '../components/DeleteButton';
-import { useAskChunks } from '../hooks/useAskChunks';
-import { viewIdsOf } from '../components/rounds/RoundParts';
-import { viewsNamed, type Ask, type FollowUp } from '../utils/askReview';
-import { isAgentStarted } from '../utils/threadTurn';
+import { CommentBodyRenderer } from '../comments/CommentBodyRenderer';
+import { DeleteButton } from '../shared/DeleteButton';
+import { useAskChunks } from '../rounds/useAskChunks';
+import { viewIdsOf } from '../rounds/RoundParts';
+import { viewsNamed, type Ask, type FollowUp } from '../rounds/askReview';
+import { isAgentStarted } from '../comments/threadTurn';
 
-import { CodeLines } from '../components/CodeLines';
+import { CodeLines } from '../syntax/CodeLines';
 import { Block, type SyntaxTheme } from './ui';
 
 const InlineDiagram = lazy(() => import('../widgets/InlineDiagram'));

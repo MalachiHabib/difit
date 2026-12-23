@@ -2,9 +2,9 @@ import type { CommentThread } from '../types';
 import type { ComponentType } from 'react';
 
 import type { DiffFile, DiffSide, DiffViewMode, LineNumber } from '../../types/diff';
-import type { AppearanceSettings } from '../utils/appearanceSettings';
-import type { CursorPosition } from '../hooks/keyboardNavigation';
-import type { MergedChunk } from '../hooks/useExpandedLines';
+import type { AppearanceSettings } from '../settings/appearanceSettings';
+import type { CursorPosition } from '../keyboard/index';
+import type { MergedChunk } from '../diff/useExpandedLines';
 
 export type DiffViewerBodyProps = {
   file: DiffFile;

@@ -22,7 +22,8 @@ every review. Goal: work on several changes at once, understand the code, and st
   React. New behaviour goes here first.
 - The rest are thin adapters. `src/server` turns HTTP calls into calls on the core (`hub.ts` holds
   every review, `routes/` the API). `src/cli` turns commands into the same HTTP calls, as the
-  server holds the live review. `src/client` is the React page. `src/git` reads the repository.
+  server holds the live review. `src/client` is the React page, with a folder per
+  thing it shows (`comments/`, `rounds/`, `diff/`). `src/git` reads the repository.
 - `src/utils` and `src/types` are shared. Tests sit next to the code as `*.test.ts(x)`; test a rule
   on the core, not through HTTP.
 - `pnpm install`, then `pnpm dev`, `pnpm test`, `pnpm build`. Versions are pinned in `mise.toml`.

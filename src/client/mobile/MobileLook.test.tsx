@@ -3,7 +3,7 @@ import type { ComponentProps } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { Look } from '../../review/model';
-import { WordHighlightProvider } from '../contexts/WordHighlightContext';
+import { WordHighlightProvider } from '../syntax/WordHighlightContext';
 
 import { MobileLook } from './MobileLook';
 

@@ -1,7 +1,7 @@
 import { MousePointerClick } from 'lucide-react';
 import { useState } from 'react';
 
-import { MermaidDiagram } from '../components/MermaidDiagram';
+import { MermaidDiagram } from './MermaidDiagram';
 
 import { linkDiagramToFiles, type DiagramMark, type DiagramSummary } from './diagramMarks';
 import type { WidgetProps } from './registry';

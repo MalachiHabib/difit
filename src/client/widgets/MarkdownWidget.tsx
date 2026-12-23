@@ -1,4 +1,4 @@
-import { CommentBodyRenderer } from '../components/comments/CommentBodyRenderer';
+import { CommentBodyRenderer } from '../comments/CommentBodyRenderer';
 
 import type { WidgetProps } from './registry';
 

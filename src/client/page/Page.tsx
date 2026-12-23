@@ -4,11 +4,11 @@ import { HotkeysProvider } from 'react-hotkeys-hook';
 
 import type { ReviewSummary } from '../../types/reviews';
 import App from '../App';
-import { Logo } from '../components/Logo';
-import { ReviewUrlContext } from '../contexts/ReviewUrlContext';
-import { PageStateProvider, usePolledPageState } from '../hooks/usePageState';
-import { useSharedAppearance } from '../hooks/useSharedAppearance';
-import { useViewport } from '../hooks/useViewport';
+import { Logo } from './Logo';
+import { ReviewUrlContext } from './ReviewUrlContext';
+import { PageStateProvider, usePolledPageState } from './usePageState';
+import { useSharedAppearance } from '../settings/useSharedAppearance';
+import { useViewport } from '../shared/useViewport';
 
 import { ReviewCard } from './ReviewCard';
 

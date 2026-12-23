@@ -1,10 +1,10 @@
 import { useState } from 'react';
 
-import { DEFAULT_DIFF_VIEW_MODE } from '../utils/diffMode';
+import { DEFAULT_DIFF_VIEW_MODE } from '../diff/diffMode';
 
 import type { DiffViewerBodyProps } from './types';
-import { useReviewUrl } from '../contexts/ReviewUrlContext';
-import { blobPath } from '../utils/blobPath';
+import { useReviewUrl } from '../page/ReviewUrlContext';
+import { blobPath } from '../diff/blobPath';
 
 type ImageInfo = { width: number; height: number; size: number };
 
