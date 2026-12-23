@@ -1,4 +1,4 @@
-import type { CommentThread } from '../../types/diff';
+import type { CommentThread } from '../types';
 import { isReviewer } from '../../utils/reviewProtocol';
 import { CommentBodyRenderer } from '../components/comments/CommentBodyRenderer';
 import { DeleteButton } from '../components/DeleteButton';

@@ -1,10 +1,9 @@
+import type { RoundThread } from '../../utils/rounds';
+import { WHOLE_REVIEW } from '../../../review/comments';
+import type { CommentThread } from '../../types';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { ComponentProps } from 'react';
 import { describe, expect, it, vi } from 'vitest';
-
-import type { CommentThread } from '../../../types/diff';
-import { GENERAL_THREAD_PATH } from '../../../utils/commentFormatting';
-import type { RoundThread } from '../../hooks/useRounds';
 
 import { SendBar } from './SendBar';
 
@@ -15,15 +14,12 @@ const makeThread = (id: string, file: string, body: string): CommentThread => ({
   file,
   line: 12,
   side: 'new',
-  createdAt: '2026-01-01T09:00:00Z',
-  updatedAt: '2026-01-01T09:00:00Z',
   messages: [
     {
       id: `message-${id}`,
       body,
       author: 'User',
-      createdAt: '2026-01-01T09:00:00Z',
-      updatedAt: '2026-01-01T09:00:00Z',
+      at: '2026-01-01T09:00:00Z',
     },
   ],
 });
@@ -92,7 +88,7 @@ describe('SendBar', () => {
 
   it('summarizes drafts and lets you jump to or remove one', () => {
     const lineThread = makeThread('line-thread', 'src/app.ts', 'Fix this line');
-    const wholeThread = makeThread('whole-thread', GENERAL_THREAD_PATH, 'General note');
+    const wholeThread = makeThread('whole-thread', WHOLE_REVIEW, 'General note');
     const onJump = vi.fn();
     const onRemove = vi.fn();
 

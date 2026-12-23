@@ -1,36 +1,26 @@
 import { useCallback, useMemo, useState } from 'react';
 
-import type { DiffCommentThread, DiffFile } from '../../types/diff';
-import type { LookSpot } from '../../types/look';
-import { getAgentState, type ReviewSubmissions } from '../../utils/agentStatus';
-import { buildComment, isOpenLook } from '../../utils/looks';
+import type { DiffFile } from '../../types/diff';
+import type { LookSpot } from '../../review/model';
+import { getAgentState, type ReviewSubmissions } from '../../review/agentStatus';
+import { isOpenLook } from '../../review/looks';
 import type { LookPaneProps } from '../components/LookPane';
-import type { useComments } from './useComments';
-import { useLooks } from './useLooks';
+import type { useReview } from './useReview';
 
 interface UseLookPaneOptions {
-  getCommentApiUrl: (path: string) => string;
-  version: unknown;
-  threads: DiffCommentThread[];
-  addThread: ReturnType<typeof useComments>['addThread'];
+  review: ReturnType<typeof useReview>;
   /** Says so on the page if saving fails. */
   report: (action: Promise<unknown>) => void;
 }
 
 /** The spot the reviewer is looking closer at, and its conversation once there is one. */
-export function useLookPane({
-  getCommentApiUrl,
-  version,
-  threads,
-  addThread,
-  report,
-}: UseLookPaneOptions) {
+export function useLookPane({ review, report }: UseLookPaneOptions) {
+  const { comments, looks, ask, buildLook, dropLook } = review;
   const [lookAt, setLookAt] = useState<(LookSpot & { id?: string }) | null>(null);
-  const { looks, ask: askLook, settle, drop } = useLooks(getCommentApiUrl, version);
   const openLooks = useMemo(() => {
-    const threadIds = new Set(threads.map((thread) => thread.id));
-    return looks.filter((look) => isOpenLook(look, threadIds));
-  }, [looks, threads]);
+    const commentIds = new Set(comments.map(({ id }) => id));
+    return looks.filter((look) => isOpenLook(look, commentIds));
+  }, [looks, comments]);
   const openLook = useCallback(
     (spot: LookSpot, question?: string) => {
       // Looking again at the same code goes back to its conversation.
@@ -39,11 +29,10 @@ export function useLookPane({
       );
       setLookAt(known ?? spot);
       if (!question) return;
-      void askLook({ ...spot, id: known?.id, body: question }).then((look) => {
-        if (look) setLookAt((at) => (at ? look : at));
-      });
+      const asking = ask({ ...spot, id: known?.id, body: question });
+      report(asking.then((look) => setLookAt((at) => (at ? look : at))));
     },
-    [askLook, openLooks],
+    [ask, openLooks, report],
   );
   const activeLook = lookAt?.id ? openLooks.find((look) => look.id === lookAt.id) : undefined;
 
@@ -62,34 +51,21 @@ export function useLookPane({
       syntaxTheme: view.syntaxTheme,
       onAsk: async (body, viewing) => {
         const { file, start, end } = lookAt;
-        const look = await askLook({
-          file,
-          start,
-          end,
-          id: activeLook?.id,
-          body,
-          viewing,
-        });
-        if (look) setLookAt((now) => (now ? look : now));
-        return look !== null;
+        try {
+          const id = activeLook?.id;
+          const look = await ask({ file, start, end, id, body, viewing });
+          setLookAt((now) => (now ? look : now));
+          return true;
+        } catch {
+          return false;
+        }
       },
       onBuild: (answerId, note) => {
         if (!activeLook) return;
-        const { id, file, start, end } = activeLook;
-        const build = async () => {
-          const threadId = await addThread({
-            filePath: file,
-            body: buildComment(activeLook, answerId, note),
-            side: 'new',
-            line: start === end ? start : { start, end },
-          });
-          setLookAt(null);
-          await settle(id, threadId);
-        };
-        report(build());
+        report(buildLook(activeLook.id, answerId, note).then(() => setLookAt(null)));
       },
       onDrop: () => {
-        if (activeLook) void drop(activeLook.id);
+        if (activeLook) report(dropLook(activeLook.id));
         setLookAt(null);
       },
       onClose: () => setLookAt(null),

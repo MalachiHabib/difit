@@ -1,15 +1,16 @@
+import { diagramsAfter, splitRounds, type RoundContent } from '../utils/rounds';
+import { WHOLE_REVIEW } from '../../review/comments';
+import type { CommentThread } from '../types';
 import { ListChecks, Send, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 
-import type { CommentThread, DiffChunk, DiffLine } from '../../types/diff';
-import { GENERAL_THREAD_PATH } from '../../utils/commentFormatting';
-import { isWaiting } from '../../utils/looks';
+import type { DiffChunk, DiffLine } from '../../types/diff';
+import { isWaiting } from '../../review/looks';
 import { commitHeading, CommitSteps } from '../components/rounds/CommitSteps';
 import { RoundSteps } from '../components/rounds/RoundSteps';
 import { LookContext } from '../contexts/LookContext';
 import { useAskMarks } from '../hooks/useAskMarks';
 import { useCommit } from '../hooks/useCommit';
-import { diagramsAfter, splitRounds, type RoundContent } from '../hooks/useRounds';
 import { asksOf, focusChunks, followUpOn, type Ask } from '../utils/askReview';
 import { agentNotes } from '../utils/threadTurn';
 
@@ -72,7 +73,7 @@ export function MobileReview(props: MobileReviewProps) {
         kind: 'ask',
         key: `${n}:${id}`,
         title: 'You asked',
-        subtitle: file === GENERAL_THREAD_PATH ? 'About all of it' : nameOf(file),
+        subtitle: file === WHOLE_REVIEW ? 'About all of it' : nameOf(file),
         isDone: markOf(n, id) !== undefined || followUpOf(id, n) !== undefined,
         ask,
         content: from,
@@ -84,7 +85,7 @@ export function MobileReview(props: MobileReviewProps) {
       kind: 'agent',
       key: agentKey(thread.id),
       title: 'From the agent',
-      subtitle: thread.file === GENERAL_THREAD_PATH ? 'About all of it' : nameOf(thread.file),
+      subtitle: thread.file === WHOLE_REVIEW ? 'About all of it' : nameOf(thread.file),
       isDone: markOf(round ?? 0, agentKey(thread.id)) !== undefined,
       thread,
     }),
@@ -379,7 +380,7 @@ export function MobileReview(props: MobileReviewProps) {
                 <Block key={message.id} className="flex items-start gap-2">
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm text-github-text-muted">
-                      {thread.file === GENERAL_THREAD_PATH ? 'All of it' : nameOf(thread.file)}
+                      {thread.file === WHOLE_REVIEW ? 'All of it' : nameOf(thread.file)}
                     </p>
                     <p className="line-clamp-3">{message.body}</p>
                   </div>

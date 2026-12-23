@@ -1,8 +1,9 @@
+import type { CommentThread } from '../../types';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { ComponentProps, ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
-import type { CommentThread, DiffChunk as DiffChunkData } from '../../../types/diff';
+import type { DiffChunk as DiffChunkData } from '../../../types/diff';
 import { DEFAULT_DIFF_VIEW_MODE } from '../../utils/diffMode';
 import { WordHighlightProvider } from '../../contexts/WordHighlightContext';
 import { buildWholeFileChunk } from '../../utils/fileView';
@@ -282,15 +283,12 @@ describe('DiffChunk whole file', () => {
     file: 'docs/guide.md',
     line: 4,
     side: 'new',
-    createdAt: '2024-01-01T00:00:00Z',
-    updatedAt: '2024-01-01T00:00:00Z',
     messages: [
       {
         id: 'message-1',
         body: 'An existing comment on line four',
         author: 'User',
-        createdAt: '2024-01-01T00:00:00Z',
-        updatedAt: '2024-01-01T00:00:00Z',
+        at: '2024-01-01T00:00:00Z',
       },
     ],
   };

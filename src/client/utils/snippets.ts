@@ -1,4 +1,4 @@
-import type { LookSpot } from '../../types/look';
+import type { LookSpot } from '../../review/model';
 
 export type BodyPart = { type: 'text'; content: string } | ({ type: 'code' } & LookSpot);
 

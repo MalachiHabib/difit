@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 
-import type { CommitState } from '../../utils/commitRequest';
+import type { CommitState } from '../../review/commitRequest';
 import { useReviewUrl } from '../contexts/ReviewUrlContext';
 
 async function readState(path: string, init?: RequestInit): Promise<CommitState | null> {

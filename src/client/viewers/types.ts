@@ -1,6 +1,7 @@
+import type { CommentThread } from '../types';
 import type { ComponentType } from 'react';
 
-import type { CommentThread, DiffFile, DiffSide, DiffViewMode, LineNumber } from '../../types/diff';
+import type { DiffFile, DiffSide, DiffViewMode, LineNumber } from '../../types/diff';
 import type { AppearanceSettings } from '../utils/appearanceSettings';
 import type { CursorPosition } from '../hooks/keyboardNavigation';
 import type { MergedChunk } from '../hooks/useExpandedLines';

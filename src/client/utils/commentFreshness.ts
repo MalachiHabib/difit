@@ -1,26 +1,16 @@
-import type { DiffCommentMessage } from '../../types/diff';
+import type { Message } from '../../review/model';
 import { isReviewer } from '../../utils/reviewProtocol';
 
-/** Gets the IDs of agent messages added after the reviewer last sent comments. */
-export function getNewMessageIds(
-  messages: DiffCommentMessage[],
-  lastSubmittedAt?: string | null,
-): string[] {
-  if (!lastSubmittedAt) return [];
-  const since = Date.parse(lastSubmittedAt);
-  if (!Number.isFinite(since)) return [];
+/** Gets the IDs of messages the agent added since the reviewer last sent comments, in round `latest`. */
+export const getNewMessageIds = (messages: Message[], latest: number): string[] =>
+  latest === 0
+    ? []
+    : messages
+        .filter((message) => !isReviewer(message.author) && message.round === latest)
+        .map((message) => message.id);
 
-  return messages
-    .filter((message) => !isReviewer(message.author) && Date.parse(message.createdAt) > since)
-    .map((message) => message.id);
-}
-
-/** Whether a message is the reviewer's and was written or edited after the last send. If nothing was sent yet, a reviewer message counts as unsent. */
-export function isUnsent(
-  message: DiffCommentMessage | undefined,
-  lastSubmittedAt?: string | null,
-): boolean {
-  if (!message || !isReviewer(message.author)) return false;
-  if (!lastSubmittedAt) return true;
-  return Date.parse(message.updatedAt || message.createdAt) > Date.parse(lastSubmittedAt);
-}
+/** Whether a message is the reviewer's and still has to go out, being new or reworded. */
+export const isUnsent = (message: Message | undefined): boolean =>
+  message !== undefined &&
+  isReviewer(message.author) &&
+  (message.round === undefined || message.isEdited === true);

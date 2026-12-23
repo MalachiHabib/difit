@@ -1,14 +1,9 @@
+import { WHOLE_REVIEW } from '../review/comments';
+import type { CommentThread } from './types';
 import { Settings, FileText } from 'lucide-react';
 import { useState, useEffect, useCallback, useRef, useMemo, lazy, Suspense } from 'react';
 
-import {
-  type DiffSelection,
-  type DiffSide,
-  type LineNumber,
-  type CommentThread,
-  type FileChange,
-} from '../types/diff';
-import { GENERAL_THREAD_PATH } from '../utils/commentFormatting';
+import { type DiffSelection, type DiffSide, type LineNumber, type FileChange } from '../types/diff';
 import { createDiffSelection, getDiffSelectionKey } from '../utils/diffSelection';
 
 import { ChangedLines } from './components/rounds/ChangedLines';
@@ -20,7 +15,7 @@ import { DiagramViewsContext } from './components/comments/CommentBodyRenderer';
 import { LookPane } from './components/LookPane';
 import { LookContext } from './contexts/LookContext';
 import { MobileReview } from './mobile/MobileReview';
-import { useAlsoChanged, useRounds, useThreadHistories } from './hooks/useRounds';
+import { useAlsoChanged, useLatestChanges, useThreadHistories } from './hooks/useRounds';
 import { DesktopWholeChange, type WholeChangeProps } from './components/diff/DesktopWholeChange';
 import { CodeViewTabs } from './components/diff/CodeViewTabs';
 import { MainTabs } from './components/MainTabs';
@@ -42,7 +37,7 @@ import { useFileChunks, useRevealedThreads } from './hooks/useFileChunks';
 import { useLayoutSettings } from './hooks/useLayoutSettings';
 import { useLookPane } from './hooks/useLookPane';
 import { useReviewThreads } from './hooks/useReviewThreads';
-import { useComments } from './hooks/useComments';
+import { useReview } from './hooks/useReview';
 import { useKeyboardNavigation } from './hooks/useKeyboardNavigation';
 import { useLazyDiffRendering } from './hooks/useLazyDiffRendering';
 import { useViewedFiles } from './hooks/useViewedFiles';
@@ -119,30 +114,9 @@ function App() {
 
     return `${diffData?.repositoryId ?? 'default'}:${resolvedSelectionKey}`;
   }, [diffData?.repositoryId, resolvedSelectionKey]);
-  const commentSessionQueryString = useMemo(() => {
-    if (!resolvedSelection) {
-      return null;
-    }
-
-    const params = new URLSearchParams({
-      base: resolvedSelection.baseCommitish,
-      target: resolvedSelection.targetCommitish,
-    });
-    if (resolvedSelection.baseMode === 'merge-base') {
-      params.set('baseMode', resolvedSelection.baseMode);
-    }
-
-    return params.toString();
-  }, [resolvedSelection]);
-  const getCommentApiUrl = useCallback(
-    (path: string) => {
-      const url = reviewUrl(path);
-      return commentSessionQueryString ? `${url}?${commentSessionQueryString}` : url;
-    },
-    [commentSessionQueryString, reviewUrl],
-  );
-  const { threads, addThread, replyToThread, updateMessage, removeThread, removeMessage } =
-    useComments(getCommentApiUrl, commentsContextKey !== null, talk);
+  const review = useReview(talk);
+  const { comments, rounds, addThread, replyToThread, updateMessage, removeThread, removeMessage } =
+    review;
   // For what has no form to say it in. A form keeps what you typed and says so itself.
   const [hasFailedToSave, setHasFailedToSave] = useState(false);
   const report = useCallback((action: Promise<unknown>) => {
@@ -161,25 +135,14 @@ function App() {
     [removeMessage, report],
   );
   // Each send is a round; what the agent changed after the latest one is marked in the diff.
-  const { rounds, latestChanges } = useRounds(getCommentApiUrl, talk, diffDataVersion);
-  const { lookAt, setLookAt, openLooks, openLook, lookPaneProps } = useLookPane({
-    getCommentApiUrl,
-    version: talk,
-    threads,
-    addThread,
-    report,
-  });
+  const latestChanges = useLatestChanges(rounds, diffDataVersion);
+  const { lookAt, setLookAt, openLooks, openLook, lookPaneProps } = useLookPane({ review, report });
   // Each comment's history, from saved copies of the code: where its lines are now and what changed near them.
-  const threadHistories = useThreadHistories(
-    getCommentApiUrl,
-    diffDataVersion,
-    rounds.length,
-    threads.length,
-  );
+  const threadHistories = useThreadHistories(diffDataVersion, rounds.length, comments.length);
   // Which round the diff shows on its own, or null for the whole change.
   const [viewRound, setViewRound] = useRoundStep(rounds);
   const arrival = useArrival(rounds, viewRound);
-  const alsoChanged = useAlsoChanged(getCommentApiUrl, viewRound, diffDataVersion);
+  const alsoChanged = useAlsoChanged(viewRound, diffDataVersion);
   const roundFooter = useCallback(
     (thread: CommentThread) =>
       // Nothing can have happened to a comment that hasn't gone out.
@@ -274,10 +237,9 @@ function App() {
     cardThreads,
     cardsByFile,
   } = useReviewThreads({
-    threads,
+    comments,
     threadHistories,
     rounds,
-    lastSubmittedAt: submissions?.lastSubmittedAt,
     navigableFiles,
     filesByPath,
     widgetFilePaths,
@@ -383,8 +345,7 @@ function App() {
   );
 
   const sendToAgent = async () => {
-    const response = await fetch(reviewUrl('/api/review-submissions'), { method: 'POST' });
-    if (!response.ok) throw new Error(`${response.status} ${response.statusText}`);
+    await review.send();
     await refresh();
   };
   const handleSendToAgent = async () => {
@@ -395,7 +356,7 @@ function App() {
 
   // Asks the agent to hide what the reviewer described. It waits in the bar like any comment.
   const handleDescribeNoise = (description: string) =>
-    report(handleAddComment(GENERAL_THREAD_PATH, 1, `${NOISE_REQUEST_PREFIX} ${description}`));
+    report(handleAddComment(WHOLE_REVIEW, 1, `${NOISE_REQUEST_PREFIX} ${description}`));
 
   const handleNavigateToComment = (thread: CommentThread) => {
     if (!diffData) return;
@@ -505,7 +466,7 @@ function App() {
     <CommentThreadCard
       key={thread.id}
       thread={thread}
-      location={thread.file === GENERAL_THREAD_PATH ? 'Whole change' : undefined}
+      location={thread.file === WHOLE_REVIEW ? 'Whole change' : undefined}
       showAuthorBadges={showAuthorBadges}
       onRemoveThread={handleRemoveThread}
       onReplyToThread={replyToThread}
@@ -556,7 +517,7 @@ function App() {
                 n={latestRound.n}
                 contents={split.contents}
                 histories={threadHistories}
-                roundDiffUrl={getCommentApiUrl(`/api/rounds/${latestRound.n}/diff`)}
+                roundDiffUrl={reviewUrl(`/api/rounds/${latestRound.n}/diff`)}
                 syntaxTheme={settings.syntaxTheme}
                 onOpen={openInRound}
               />
@@ -583,7 +544,7 @@ function App() {
                 onLineComment={(filePath, line, body, content, side) =>
                   addThread({ filePath, body, side, line, codeSnapshot: { content } })
                 }
-                onWholeComment={(body) => handleAddComment(GENERAL_THREAD_PATH, 1, body)}
+                onWholeComment={(body) => handleAddComment(WHOLE_REVIEW, 1, body)}
                 onReply={replyToThread}
                 onRemoveMessage={handleRemoveMessage}
                 onSend={handleSendToAgent}
@@ -669,7 +630,7 @@ function App() {
                         alsoChanged={alsoChanged}
                         syntaxTheme={settings.syntaxTheme}
                         reviewKey={commentsContextKey ?? 'review'}
-                        roundDiffUrl={(n) => getCommentApiUrl(`/api/rounds/${n}/diff`)}
+                        roundDiffUrl={(n) => reviewUrl(`/api/rounds/${n}/diff`)}
                         onReply={replyToThread}
                         onRemoveMessage={handleRemoveMessage}
                         renderThread={threadCard}
@@ -798,7 +759,7 @@ function App() {
                 <SendBar
                   drafts={split.drafts}
                   onWholeComment={(body) =>
-                    handleAddComment(GENERAL_THREAD_PATH, 1, body, undefined, 'new')
+                    handleAddComment(WHOLE_REVIEW, 1, body, undefined, 'new')
                   }
                   onJump={handleJumpToDraft}
                   onRemove={handleRemoveMessage}

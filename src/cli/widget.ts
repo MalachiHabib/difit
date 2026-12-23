@@ -2,10 +2,10 @@ import { resolve } from 'node:path';
 
 import { Command } from 'commander';
 
-import { loadWidgetFiles } from '../server/widgetFiles.js';
+import { loadWidgetFiles } from '../review/widgetFiles.js';
 import type { ReviewWidget } from '../types/diff.js';
 
-import { failCommand, postToReview, reviewOption } from './reviewClient.js';
+import { failCommand, callReview, reviewOption } from './reviewClient.js';
 
 type MermaidParser = (source: string) => Promise<unknown>;
 
@@ -103,11 +103,11 @@ export function createWidgetCommand(): Command {
     .addOption(reviewOption())
     .action(async (files: string[], opts: { review: string }) => {
       try {
-        const { attached = [] } = await postToReview<{ attached?: string[] }>(
+        const { attached = [] } = await callReview<{ attached?: string[] }>(
           opts.review,
           '/api/widget-files',
+          'POST',
           { paths: files.map((file) => resolve(file)) },
-          'Failed to attach widget files',
         );
         console.log(JSON.stringify({ success: true, attached }));
       } catch (error) {

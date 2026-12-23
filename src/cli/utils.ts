@@ -4,10 +4,6 @@ import { createInterface } from 'node:readline/promises';
 
 import type { SimpleGit } from 'simple-git';
 
-import type { CommentImport } from '../types/diff.js';
-import { agentHeaders } from '../utils/agentStatus.js';
-import { parseCommentImportValue } from '../utils/commentImports.js';
-
 type StdinStat = Pick<Stats, 'isFIFO' | 'isFile' | 'isSocket'>;
 
 type StdinSource = 'pipe' | 'file' | 'socket' | 'tty';
@@ -60,8 +56,13 @@ export function getGitRoot(): string {
   }
 }
 
-export function parseCommentOptions(commentValues: string[]): CommentImport[] {
-  return commentValues.flatMap((value) => parseCommentImportValue(value));
+/** Reads comment JSON, for one comment or a list. The server checks what's in it. */
+export function parseCommentJson(value: string): unknown[] {
+  try {
+    return [JSON.parse(value) as unknown].flat();
+  } catch {
+    throw new Error('Invalid comment JSON');
+  }
 }
 
 export async function findUntrackedFiles(git: SimpleGit): Promise<string[]> {
@@ -94,19 +95,4 @@ export async function readStdin(): Promise<string> {
     chunks.push(chunk as Buffer);
   }
   return Buffer.concat(chunks).toString('utf8');
-}
-
-/**
- * Calls a reins server as an agent. When this process runs inside an agent, the call carries its
- * name so the review can tell the agent is at work.
- */
-export function fetchFromAgent(url: string, init: RequestInit = {}): Promise<Response> {
-  const agent = agentHeaders();
-  if (Object.keys(agent).length === 0) {
-    return Object.keys(init).length === 0 ? fetch(url) : fetch(url, init);
-  }
-  return fetch(url, {
-    ...init,
-    headers: { ...agent, ...(init.headers as Record<string, string>) },
-  });
 }

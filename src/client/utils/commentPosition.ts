@@ -1,4 +1,5 @@
-import type { CommentThread, DiffFile, DiffSide } from '../../types/diff';
+import type { CommentThread } from '../types';
+import type { DiffFile, DiffSide } from '../../types/diff';
 import type { CursorPosition } from '../hooks/keyboardNavigation/types';
 
 /**

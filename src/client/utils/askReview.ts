@@ -1,9 +1,9 @@
+import type { RoundContent, RoundThread, ThreadHistory, ThreadSegment } from './rounds';
+import { WHOLE_REVIEW } from '../../review/comments';
 import { diffLines } from 'diff';
 
 import type { DiffChunk, DiffLine } from '../../types/diff';
-import { GENERAL_THREAD_PATH } from '../../utils/commentFormatting';
 import { optionAnswer } from './threadState';
-import type { RoundContent, RoundThread, ThreadHistory, ThreadSegment } from '../hooks/useRounds';
 
 /**
  * What happened to an ask in a round, worked out from the code alone: its lines changed, stayed
@@ -23,7 +23,7 @@ export type Ask = {
 /** The reviewer's own mark on an ask. The agent never sets it. */
 export type AskMark = 'ok' | 'follow';
 
-const isGeneral = (part: RoundThread) => part.thread.file === GENERAL_THREAD_PATH;
+const isGeneral = (part: RoundThread) => part.thread.file === WHOLE_REVIEW;
 
 /** Works out an ask's outcome in round `n` from its history. */
 export function askOutcome(
@@ -68,7 +68,7 @@ export function askPlace(
   short = false,
 ): { text: string; range?: { start: number; end: number }; gone: boolean } {
   const name = short ? (file.split('/').at(-1) ?? file) : file;
-  if (file === GENERAL_THREAD_PATH) return { text: 'Whole change', gone: false };
+  if (file === WHOLE_REVIEW) return { text: 'Whole change', gone: false };
   if (!history) return { text: name, gone: false };
   const removedIn = history.removedIn;
   if (removedIn !== undefined && removedIn <= n) {

@@ -37,17 +37,6 @@ export type DiffViewMode = 'split' | 'unified';
 /** What a file shows: its changes, or the whole file as it is now. */
 export type CodeView = 'diff' | 'file';
 export type DiffSide = 'old' | 'new';
-export type DiffLineRange = number | { start: number; end: number };
-
-export interface DiffCommentPosition {
-  side: DiffSide;
-  line: DiffLineRange;
-}
-
-export interface DiffCommentCodeSnapshot {
-  content: string;
-  language?: string;
-}
 
 export type BaseMode = 'direct' | 'merge-base';
 
@@ -112,51 +101,6 @@ export interface LineSelection {
   lineNumber: number;
 }
 
-export interface DiffCommentMessage {
-  id: string;
-  body: string;
-  author?: string;
-  createdAt: string;
-  updatedAt: string;
-}
-
-// New data structures for enhanced comment and viewed state management
-export interface DiffCommentThread {
-  id: string;
-  filePath: string;
-  createdAt: string; // ISO 8601 format
-  updatedAt: string; // ISO 8601 format
-
-  position: DiffCommentPosition;
-
-  codeSnapshot?: DiffCommentCodeSnapshot;
-
-  messages: DiffCommentMessage[];
-}
-
-interface CommentImportBase {
-  id?: string;
-  filePath: string;
-  position: DiffCommentPosition;
-  body: string;
-  author?: string;
-  createdAt?: string;
-  updatedAt?: string;
-  codeSnapshot?: DiffCommentCodeSnapshot;
-}
-
-export interface ThreadCommentImport extends CommentImportBase {
-  type: 'thread';
-}
-
-export interface ReplyCommentImport extends CommentImportBase {
-  type: 'reply';
-  /** The thread to reply to, for when several threads share a position, such as general comments. */
-  threadId?: string;
-}
-
-export type CommentImport = ThreadCommentImport | ReplyCommentImport;
-
 export interface ViewedFileRecord {
   filePath: string;
   viewedAt: string; // ISO 8601 format
@@ -185,26 +129,6 @@ export interface DiffContextStorage {
   lastModifiedAt: string; // ISO 8601 format
 
   viewedFiles: ViewedFileRecord[];
-}
-
-export interface CommentThread {
-  id: string;
-  file: string;
-  line: LineNumber;
-  side?: DiffSide;
-  createdAt: string;
-  updatedAt: string;
-  codeContent?: string;
-  isOutdated?: boolean;
-  /** True when the agent added a message since the reviewer last sent comments. */
-  isNew?: boolean;
-  /** The IDs of messages the agent added since the reviewer last sent comments. */
-  newMessageIds?: string[];
-  /** True when the reviewer's last message hasn't been sent to the agent yet. */
-  isUnsent?: boolean;
-  /** Where the comment was, when a round has removed its lines. */
-  wasAt?: string;
-  messages: DiffCommentMessage[];
 }
 
 // Expanded lines types for showing more context in diffs

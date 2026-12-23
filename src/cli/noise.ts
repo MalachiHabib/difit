@@ -1,6 +1,6 @@
 import { Command } from 'commander';
 
-import { failCommand, postToReview, reviewOption } from './reviewClient.js';
+import { failCommand, callReview, reviewOption } from './reviewClient.js';
 
 export function createNoiseCommand(): Command {
   const noise = new Command('noise').description('Change what a running reins review hides');
@@ -12,11 +12,11 @@ export function createNoiseCommand(): Command {
     .addOption(reviewOption())
     .action(async (globs: string[], opts: { review: string }) => {
       try {
-        const { patterns = [] } = await postToReview<{ patterns?: string[] }>(
+        const { patterns = [] } = await callReview<{ patterns?: string[] }>(
           opts.review,
           '/api/noise/hidden-paths',
+          'POST',
           { patterns: globs },
-          'Failed to hide files',
         );
         console.log(JSON.stringify({ success: true, hidden: patterns }));
       } catch (error) {

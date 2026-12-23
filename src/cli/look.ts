@@ -1,6 +1,6 @@
 import { Command } from 'commander';
 
-import { failCommand, postToReview, reviewOption } from './reviewClient.js';
+import { failCommand, callReview, reviewOption } from './reviewClient.js';
 import { detectStdinSource, readStdin } from './utils.js';
 
 /** Creates the `look` command, which an agent uses to answer the reviewer's design questions. */
@@ -18,7 +18,7 @@ export function createLookCommand(): Command {
     .action(async (id: string, body: string | undefined, opts: { review: string }) => {
       try {
         const text = body ?? (detectStdinSource() === 'tty' ? '' : await readStdin());
-        await postToReview(opts.review, `/api/looks/${encodeURIComponent(id)}/answer`, {
+        await callReview(opts.review, `/api/looks/${encodeURIComponent(id)}/answer`, 'POST', {
           body: text,
         });
         console.log('Answered. Wait for the reviewer with `reins comment wait`.');

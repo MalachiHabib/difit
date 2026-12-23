@@ -1,7 +1,8 @@
+import type { CommentThread } from '../types';
 import { Code, Workflow } from 'lucide-react';
 import { Fragment, useRef, useState } from 'react';
 
-import type { CommentThread, DiffFile, DiffSide, LineNumber, ReviewWidget } from '../../types/diff';
+import type { DiffFile, DiffSide, LineNumber, ReviewWidget } from '../../types/diff';
 import { CommentButton } from '../components/comments/CommentButton';
 import { CommentForm } from '../components/comments/CommentForm';
 import { CommentThreadCard } from '../components/comments/CommentThreadCard';

@@ -1,10 +1,10 @@
+import type { CommentThread } from '../../types';
 import React, { useState, useEffect, useRef, useCallback, memo } from 'react';
 
 import {
   type DiffFile,
   type DiffViewMode,
   type DiffSide,
-  type CommentThread,
   type LineNumber,
 } from '../../../types/diff';
 import { FileLevelTokensProvider } from '../../contexts/FileLevelTokensContext';

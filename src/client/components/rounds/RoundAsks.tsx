@@ -1,18 +1,18 @@
-import { Check, MessageSquare, Shapes, Sparkles } from 'lucide-react';
-import { useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-
-import type { CommentThread } from '../../../types/diff';
-import { GENERAL_THREAD_PATH } from '../../../utils/commentFormatting';
-import { LookContext } from '../../contexts/LookContext';
-import { useAskMarks } from '../../hooks/useAskMarks';
+import type { Round } from '../../../review/model';
 import {
   diagramsAfter,
   diagramsAt,
   splitRounds,
   type AlsoChangedFile,
-  type Round,
   type ThreadHistory,
-} from '../../hooks/useRounds';
+} from '../../utils/rounds';
+import { WHOLE_REVIEW } from '../../../review/comments';
+import type { CommentThread } from '../../types';
+import { Check, MessageSquare, Shapes, Sparkles } from 'lucide-react';
+import { useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+
+import { LookContext } from '../../contexts/LookContext';
+import { useAskMarks } from '../../hooks/useAskMarks';
 import { askPlace, asksOf, followUpOn, nextOpen } from '../../utils/askReview';
 import { diagramChanges } from '../../utils/diagramEvents';
 
@@ -146,7 +146,7 @@ export function RoundAsks(props: Props) {
     setSelected(id);
     setReplyingTo(id);
   };
-  const canPeek = currentAsk !== undefined && currentAsk.part.thread.file !== GENERAL_THREAD_PATH;
+  const canPeek = currentAsk !== undefined && currentAsk.part.thread.file !== WHOLE_REVIEW;
 
   const keyState = { current, currentAsk, items, peek, canPeek };
   const keyRef = useRef(keyState);

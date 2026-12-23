@@ -1,7 +1,6 @@
+import type { Round } from '../../../review/model';
 import { ChevronLeft, ChevronRight, CornerDownLeft } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-
-import type { Round } from '../../hooks/useRounds';
 
 import { FloatingWindow } from '../FloatingWindow';
 

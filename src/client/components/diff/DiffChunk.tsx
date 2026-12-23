@@ -1,10 +1,10 @@
+import type { CommentThread } from '../../types';
 import React, { useState, useMemo, memo } from 'react';
 
 import {
   type DiffChunk as DiffChunkType,
   type DiffLine,
   type DiffSide,
-  type CommentThread,
   type LineNumber,
   type DiffViewMode,
   type LineSelection,

@@ -1,30 +1,10 @@
 import { Command, Option } from 'commander';
 
-import { detectAgentName } from '../utils/agentStatus.js';
-import { parseCommentImportValue } from '../utils/commentImports.js';
+import { detectAgentName, type ReviewSubmissions } from '../review/agentStatus.js';
+import type { ReviewContents } from '../review/model.js';
 
-import { failCommand, postToReview, reviewOption, reviewUrl } from './reviewClient.js';
-import { detectStdinSource, fetchFromAgent, readStdin } from './utils.js';
-
-interface CommentImportResponse {
-  success?: boolean;
-  importId?: string;
-  count?: number;
-  warnings?: string[];
-}
-
-type AckThread = {
-  id: string;
-  filePath: string;
-  position: { side: 'old' | 'new'; line: number | { start: number; end: number } };
-};
-
-/** Formats a thread's place as file and end line, like "src/app.ts:L42". */
-function threadLocation(thread: AckThread): string {
-  const line =
-    typeof thread.position.line === 'number' ? thread.position.line : thread.position.line.end;
-  return `${thread.filePath}:L${line}`;
-}
+import { callReview, failCommand, readReviewText, reviewOption } from './reviewClient.js';
+import { detectStdinSource, parseCommentJson, readStdin } from './utils.js';
 
 /** Tells the agent how to answer a design question, at the moment it has one. */
 const howToAnswer = (review: string) =>
@@ -33,22 +13,77 @@ const howToAnswer = (review: string) =>
     "Show it rather than describe it: a ```mermaid diagram, or a line that is only `path:from-to`, which reins draws as that code. Don't change any code; the reviewer sends a comment when they want it built.",
   ].join('\n');
 
-async function parseCommentAddInput(json?: string): Promise<string> {
-  if (typeof json === 'string') {
-    return json;
-  }
+/** Prints what a command did, for the agent to read. */
+const print = (result: unknown) => console.log(JSON.stringify(result));
 
+async function readCommentJson(): Promise<string> {
   if (detectStdinSource() === 'tty') {
     throw new Error('Provide comment JSON as an argument or via stdin');
   }
+  const json = await readStdin();
+  if (!json.trim()) throw new Error('No comment JSON received from stdin');
+  return json;
+}
 
-  const stdin = await readStdin();
-  if (!stdin.trim()) {
-    throw new Error('No comment JSON received from stdin');
+type WaitOptions = { review: string; after?: number; interval: number; agent?: string };
+
+/** Waits for the reviewer's next send or design question, and prints it. */
+async function wait({ review, interval, ...options }: WaitOptions): Promise<void> {
+  const name = options.agent?.trim() || detectAgentName() || '';
+  const readState = () =>
+    callReview<ReviewSubmissions>(review, `/api/sends?agent=${encodeURIComponent(name)}`);
+
+  const { count } = await readState();
+  const after = options.after ?? count;
+  // Waiting again means the agent has finished its turn, unless a send is already queued.
+  // With --after it has also dealt with that send, so the round is ready to review.
+  if (count <= after) {
+    await callReview(review, '/api/sends/done', 'POST', { after: options.after });
   }
 
-  return stdin;
+  for (;;) {
+    await new Promise((resolve) => setTimeout(resolve, interval));
+    let state: ReviewSubmissions;
+    try {
+      state = await readState();
+    } catch {
+      console.log(`Review ${review} is closed.`);
+      process.exitCode = 2;
+      return;
+    }
+    const isSent = state.count > after;
+    const hasQuestions = Boolean(state.questions);
+    if (hasQuestions) {
+      const { text } = await callReview<{ text: string }>(review, '/api/looks/take', 'POST');
+      console.log(`${text}\n\n${howToAnswer(review)}`);
+    }
+    if (isSent) {
+      const text = await readReviewText(review);
+      console.log(text.trim() ? text : 'No comments.');
+      console.log(`Send #${state.count}. Wait for the next one with --after ${state.count}.`);
+    } else if (hasQuestions) {
+      console.log(`Nothing was sent. Wait again with --after ${after}.`);
+    }
+    if (isSent || hasQuestions) return;
+  }
 }
+
+async function remove(review: string, ids: string[]): Promise<void> {
+  const resolved: string[] = [];
+  const errors: { threadId: string; error: string }[] = [];
+  for (const threadId of ids) {
+    try {
+      await callReview(review, `/api/comments/${encodeURIComponent(threadId)}`, 'DELETE');
+      resolved.push(threadId);
+    } catch (error) {
+      errors.push({ threadId, error: error instanceof Error ? error.message : 'Unknown error' });
+    }
+  }
+  print({ success: errors.length === 0, resolved, errors });
+  if (errors.length > 0) process.exit(1);
+}
+
+type ForReview = { review: string };
 
 export function createCommentCommand(): Command {
   const comment = new Command('comment').description(
@@ -58,27 +93,18 @@ export function createCommentCommand(): Command {
   comment
     .command('add')
     .description('Add comments to an open review')
-    .argument('[json]', 'comment import JSON (object or array)')
+    .argument('[json]', 'comment JSON (object or array)')
     .addOption(reviewOption())
-    .action(async (json: string | undefined, opts: { review: string }) => {
+    .action(async (json: string | undefined, { review }: ForReview) => {
       try {
-        const input = await parseCommentAddInput(json);
-        const imports = parseCommentImportValue(input);
-
-        const result = await postToReview<CommentImportResponse>(
-          opts.review,
-          '/api/comment-imports',
-          imports,
-          'Failed to add comments',
+        const comments = parseCommentJson(json ?? (await readCommentJson()));
+        const { ids, warnings } = await callReview<{ ids: string[]; warnings: string[] }>(
+          review,
+          '/api/comments',
+          'POST',
+          comments,
         );
-        console.log(
-          JSON.stringify({
-            success: result.success ?? true,
-            importId: result.importId,
-            count: result.count ?? imports.length,
-            warnings: result.warnings ?? [],
-          }),
-        );
+        print({ success: true, count: comments.length, ids, warnings });
       } catch (error) {
         failCommand(error);
       }
@@ -90,47 +116,12 @@ export function createCommentCommand(): Command {
     .argument('<threads...>', 'thread IDs or locations like src/app.ts:L42')
     .addOption(reviewOption())
     .option('--author <name>', 'who acknowledges, shown as "Seen by <name>"', 'Agent')
-    .action(async (targets: string[], opts: { review: string; author: string }) => {
-      try {
-        const response = await fetchFromAgent(reviewUrl(opts.review, '/api/comments-json'));
-        if (!response.ok) throw new Error('Failed to retrieve comments');
-        const { threads = [] } = (await response.json()) as { threads?: AckThread[] };
-
-        const matched = targets.map((target) => ({
-          target,
-          thread: threads.find(
-            (thread) => thread.id === target || threadLocation(thread) === target,
-          ),
-        }));
-        const missing = matched.filter(({ thread }) => !thread).map(({ target }) => target);
-        if (missing.length > 0) throw new Error(`No thread found for: ${missing.join(', ')}`);
-
-        const imports = matched.flatMap(({ thread }) =>
-          thread
-            ? [
-                {
-                  type: 'reply' as const,
-                  threadId: thread.id,
-                  filePath: thread.filePath,
-                  position: thread.position,
-                  author: opts.author,
-                  body: '✓',
-                },
-              ]
-            : [],
-        );
-        const added = await fetchFromAgent(reviewUrl(opts.review, '/api/comment-imports'), {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(imports),
-        });
-        if (!added.ok) throw new Error('Failed to acknowledge comments');
-        console.log(
-          JSON.stringify({ success: true, acknowledged: imports.map((i) => i.threadId) }),
-        );
-      } catch (error) {
-        failCommand(error);
-      }
+    .action(async (names: string[], { review, author }: ForReview & { author: string }) => {
+      const { ids } = await callReview<{ ids: string[] }>(review, '/api/comments/ack', 'POST', {
+        names,
+        author,
+      }).catch(failCommand);
+      print({ success: true, acknowledged: ids });
     });
 
   comment
@@ -140,28 +131,13 @@ export function createCommentCommand(): Command {
     .addOption(
       new Option('--format <format>', 'output format').choices(['text', 'json']).default('text'),
     )
-    .action(async (opts: { review: string; format: string }) => {
-      try {
-        const endpoint = opts.format === 'json' ? '/api/comments-json' : '/api/comments-output';
-        const response = await fetchFromAgent(reviewUrl(opts.review, endpoint));
-
-        if (!response.ok) {
-          console.error('Error: Failed to retrieve comments');
-          process.exit(1);
-        }
-
-        if (opts.format === 'json') {
-          const data: unknown = await response.json();
-          console.log(JSON.stringify(data));
-        } else {
-          const text = await response.text();
-          if (text.trim()) {
-            console.log(text);
-          }
-        }
-      } catch (error) {
-        failCommand(error);
+    .action(async ({ review, format }: ForReview & { format: string }) => {
+      if (format === 'json') {
+        print(await callReview<ReviewContents>(review, '/api/review').catch(failCommand));
+        return;
       }
+      const text = await readReviewText(review).catch(failCommand);
+      if (text.trim()) console.log(text);
     });
 
   comment
@@ -176,64 +152,7 @@ export function createCommentCommand(): Command {
       '--agent <name>',
       'name to show as the agent, like "claude" or "codex" (default: $AI_AGENT)',
     )
-    .action(async (opts: { review: string; after?: number; interval: number; agent?: string }) => {
-      const base = reviewUrl(opts.review);
-      const agentName = opts.agent?.trim() || detectAgentName();
-      const submissionsUrl = `${base}/api/review-submissions?agent=1${
-        agentName ? `&name=${encodeURIComponent(agentName)}` : ''
-      }`;
-      const readState = async () => {
-        const response = await fetch(submissionsUrl);
-        if (!response.ok) throw new Error(`Review ${opts.review} is not open`);
-        const state = (await response.json()) as { count: number; questions?: number };
-        return { sends: state.count, questions: state.questions ?? 0 };
-      };
-
-      let after = opts.after;
-      try {
-        const { sends } = await readState();
-        after ??= sends;
-        // Waiting again means the agent has finished its turn, unless a send is already queued.
-        // With --after it has also dealt with that send, so the round is ready to review.
-        if (sends <= after) {
-          await fetch(`${base}/api/review-submissions/idle`, {
-            method: 'POST',
-            ...(opts.after !== undefined && {
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ after: opts.after }),
-            }),
-          });
-        }
-      } catch (error) {
-        failCommand(error);
-      }
-
-      for (;;) {
-        await new Promise((resolve) => setTimeout(resolve, opts.interval));
-        let state: Awaited<ReturnType<typeof readState>>;
-        try {
-          state = await readState();
-        } catch {
-          console.log(`Review ${opts.review} is closed.`);
-          process.exitCode = 2;
-          return;
-        }
-        const { sends, questions } = state;
-        if (questions > 0) {
-          const taken = await fetch(`${base}/api/looks/take`, { method: 'POST' });
-          const { text } = (await taken.json()) as { text: string };
-          console.log(`${text}\n\n${howToAnswer(opts.review)}`);
-        }
-        if (sends > after) {
-          const text = await (await fetch(`${base}/api/comments-output`)).text();
-          console.log(text.trim() ? text : 'No comments.');
-          console.log(`Send #${sends}. Wait for the next one with --after ${sends}.`);
-        } else if (questions > 0) {
-          console.log(`Nothing was sent. Wait again with --after ${after}.`);
-        }
-        if (questions > 0 || sends > after) return;
-      }
-    });
+    .action((options: WaitOptions) => wait(options).catch(failCommand));
 
   comment
     .command('resolve')
@@ -241,66 +160,7 @@ export function createCommentCommand(): Command {
     .description('Resolve (remove) comment threads on an open review')
     .argument('<threadIds...>', 'thread IDs to resolve')
     .addOption(reviewOption())
-    .action(async (threadIds: string[], opts: { review: string }) => {
-      try {
-        const results = await Promise.all(
-          threadIds.map(
-            async (
-              threadId,
-            ): Promise<{
-              threadId: string;
-              status: 'resolved' | 'notFound' | 'error';
-              error?: string;
-            }> => {
-              const response = await fetchFromAgent(
-                reviewUrl(opts.review, `/api/comments/${encodeURIComponent(threadId)}`),
-                { method: 'DELETE' },
-              );
-
-              if (response.ok) {
-                return { threadId, status: 'resolved' };
-              }
-
-              if (response.status === 404) {
-                return { threadId, status: 'notFound' };
-              }
-
-              const errorBody = (await response.json().catch(() => ({}))) as {
-                error?: string;
-              };
-              return {
-                threadId,
-                status: 'error',
-                error: errorBody.error ?? `Failed to resolve thread ${threadId}`,
-              };
-            },
-          ),
-        );
-
-        const resolved = results.filter((r) => r.status === 'resolved').map((r) => r.threadId);
-        const notFound = results.filter((r) => r.status === 'notFound').map((r) => r.threadId);
-        const errors = results
-          .filter((r) => r.status === 'error')
-          .map((r) => ({
-            threadId: r.threadId,
-            error: r.error ?? `Failed to resolve thread ${r.threadId}`,
-          }));
-
-        console.log(
-          JSON.stringify({
-            success: notFound.length === 0 && errors.length === 0,
-            resolved,
-            notFound,
-            errors,
-          }),
-        );
-        if (notFound.length > 0 || errors.length > 0) {
-          process.exit(1);
-        }
-      } catch (error) {
-        failCommand(error);
-      }
-    });
+    .action((ids: string[], { review }: ForReview) => remove(review, ids).catch(failCommand));
 
   return comment;
 }

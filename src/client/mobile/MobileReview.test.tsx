@@ -1,7 +1,8 @@
+import type { CommentThread } from '../types';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { CommentThread, DiffFile } from '../../types/diff';
+import type { DiffFile } from '../../types/diff';
 import { WordHighlightProvider } from '../contexts/WordHighlightContext';
 
 import { MobileReview } from './MobileReview';
@@ -24,13 +25,11 @@ const file = (path: string): DiffFile => ({
   ],
 });
 
-const thread = (id: string, body: string, at: string): CommentThread => ({
+const thread = (id: string, body: string, round?: number): CommentThread => ({
   id,
   file: 'src/a.ts',
   line: 1,
-  createdAt: at,
-  updatedAt: at,
-  messages: [{ id: `${id}-m`, body, author: 'User', createdAt: at, updatedAt: at }],
+  messages: [{ id: `${id}-m`, body, author: 'User', at: '', round }],
 });
 
 const props = (overrides: Partial<MobileReviewProps> = {}): MobileReviewProps => ({
@@ -125,8 +124,8 @@ describe('MobileReview', () => {
   });
 
   const round1 = {
-    threads: [thread('t', 'rename this', '2026-01-01T00:00:00Z')],
-    rounds: [{ n: 1, sentAt: '2026-01-02T00:00:00Z', doneAt: '2026-01-03T00:00:00Z' }],
+    threads: [thread('t', 'rename this', 1)],
+    rounds: [{ n: 1, send: 1, sentAt: '2026-01-02T00:00:00Z', doneAt: '2026-01-03T00:00:00Z' }],
     round: 1,
     viewedFiles: new Set(['src/a.ts', 'src/b.ts']),
   };
@@ -153,7 +152,7 @@ describe('MobileReview', () => {
 
   it('brings up what an earlier round left open before you finish', () => {
     const sentAgain = {
-      ...thread('u', 'and this', '2026-01-04T00:00:00Z'),
+      ...thread('u', 'and this', 2),
       file: 'src/b.ts',
     };
     const value = show({
@@ -161,7 +160,7 @@ describe('MobileReview', () => {
       threads: [...round1.threads, sentAgain],
       rounds: [
         ...round1.rounds,
-        { n: 2, sentAt: '2026-01-05T00:00:00Z', doneAt: '2026-01-06T00:00:00Z' },
+        { n: 2, send: 2, sentAt: '2026-01-05T00:00:00Z', doneAt: '2026-01-06T00:00:00Z' },
       ],
       round: 2,
     });
@@ -180,15 +179,15 @@ describe('MobileReview', () => {
   });
 
   const note: CommentThread = {
-    ...thread('g', 'The gist of it', '2026-01-01T00:00:00Z'),
+    ...thread('g', 'The gist of it'),
     file: 'general',
     messages: [
       {
         id: 'g-m',
         body: 'The gist of it',
         author: 'Agent',
-        createdAt: '2026-01-01T00:00:00Z',
-        updatedAt: '2026-01-01T00:00:00Z',
+        at: '',
+        round: 0,
       },
     ],
   };
@@ -215,7 +214,7 @@ describe('MobileReview', () => {
 
   it('deletes a comment on a line, after asking', () => {
     const { onRemoveMessage } = show({
-      threads: [thread('t1', 'Rename this', '2026-01-01T00:00:00Z')],
+      threads: [thread('t1', 'Rename this')],
     });
     fireEvent.click(screen.getByRole('button', { name: 'Delete comment' }));
     expect(onRemoveMessage).not.toHaveBeenCalled();
@@ -224,7 +223,7 @@ describe('MobileReview', () => {
   });
 
   it('shows what you wrote before it goes, to remove or send', () => {
-    const value = show({ threads: [thread('t', 'rename this', '2026-01-01T00:00:00Z')] });
+    const value = show({ threads: [thread('t', 'rename this')] });
     fireEvent.click(screen.getByRole('button', { name: 'Send 1' }));
     expect(screen.getByRole('heading', { name: 'Ready to send' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Remove this comment' }));
@@ -264,7 +263,7 @@ describe('MobileReview', () => {
   });
 
   it("goes back with the browser's own back", () => {
-    show({ threads: [thread('t', 'rename this', '2026-01-01T00:00:00Z')] });
+    show({ threads: [thread('t', 'rename this')] });
     fireEvent.click(screen.getByRole('button', { name: 'Send 1' }));
     act(() => void window.dispatchEvent(new PopStateEvent('popstate')));
     expect(screen.getByRole('button', { name: 'Send 1' })).toBeInTheDocument();

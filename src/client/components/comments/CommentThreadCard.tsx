@@ -1,7 +1,8 @@
+import type { Message } from '../../../review/model';
+import type { CommentThread } from '../../types';
 import { Check, ChevronDown, ChevronRight, Edit2, MessageSquare, X } from 'lucide-react';
 import React, { createContext, useContext, useState } from 'react';
 
-import { type CommentThread, type DiffCommentMessage } from '../../../types/diff';
 import { firstLine, isAck, optionAnswer, type OptionAnswer } from '../../utils/threadState';
 import { threadLocation } from '../../utils/threadTurn';
 
@@ -12,7 +13,7 @@ import type { AppearanceSettings } from '../../utils/appearanceSettings';
 import { isReviewer } from '../../../utils/reviewProtocol';
 
 interface ThreadMessageItemProps {
-  message: DiffCommentMessage;
+  message: Message;
   showAuthorBadge: boolean;
   isNew?: boolean;
   syntaxTheme?: AppearanceSettings['syntaxTheme'];

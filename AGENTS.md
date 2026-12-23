@@ -17,9 +17,14 @@ every review. Goal: work on several changes at once, understand the code, and st
 
 ## Code
 
-- `src/cli` parses commands, `src/server` serves every review (`hub.ts`) and each one's API
-  (`review.ts` puts it together from `routes/`), `src/client` is the React UI, `src/utils` and
-  `src/types` are shared. Tests sit next to the code as `*.test.ts(x)`.
+- `src/review` is the core: a review has rounds and comments (`model.ts`), and everything that can
+  happen to one is a method on `Review` (`review.ts`). Plain TypeScript: no Express, Commander or
+  React. New behaviour goes here first.
+- The rest are thin adapters. `src/server` turns HTTP calls into calls on the core (`hub.ts` holds
+  every review, `routes/` the API). `src/cli` turns commands into the same HTTP calls, as the
+  server holds the live review. `src/client` is the React page. `src/git` reads the repository.
+- `src/utils` and `src/types` are shared. Tests sit next to the code as `*.test.ts(x)`; test a rule
+  on the core, not through HTTP.
 - `pnpm install`, then `pnpm dev`, `pnpm test`, `pnpm build`. Versions are pinned in `mise.toml`.
 - `pnpm check`, `pnpm format`, `pnpm knip`, `pnpm test` and `pnpm build` must pass. GitHub
   runs them on every pull request (`.github/workflows/pr.yml`); nothing runs them on commit.

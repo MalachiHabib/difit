@@ -2,7 +2,7 @@
   "compilerOptions": {
     "composite": true,
     "target": "ES2022",
-    "lib": ["ES2022"],
+    "lib": ["ES2023"],
     "module": "ESNext",
     "moduleResolution": "bundler",
     "allowSyntheticDefaultImports": true,
@@ -19,6 +19,6 @@
     "rootDir": "./src",
     "jsx": "react"
   },
-  "include": ["src/cli/**/*", "src/server/**/*", "src/types/**/*", "src/utils/**/*"],
+  "include": ["src/cli/**/*", "src/server/**/*", "src/review/**/*", "src/git/**/*", "src/types/**/*", "src/utils/**/*"],
   "exclude": ["src/client/**/*", "node_modules", "dist"]
 }

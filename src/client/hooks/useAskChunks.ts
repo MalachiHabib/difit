@@ -1,12 +1,11 @@
+import type { RoundContent, ThreadHistory } from '../utils/rounds';
+import { WHOLE_REVIEW } from '../../review/comments';
 import { useEffect, useState } from 'react';
 
 import type { DiffChunk } from '../../types/diff';
-import { GENERAL_THREAD_PATH } from '../../utils/commentFormatting';
 import { useReviewUrl } from '../contexts/ReviewUrlContext';
 import { askPlace, contextChunk, focusChunks, type Ask } from '../utils/askReview';
 import { blobPath } from '../utils/blobPath';
-
-import type { RoundContent, ThreadHistory } from './useRounds';
 
 /** The code for an ask: the round's change near it, or its lines as they stood. */
 export function useAskChunks(ask: Ask, content: RoundContent, history: ThreadHistory | undefined) {
@@ -17,7 +16,7 @@ export function useAskChunks(ask: Ask, content: RoundContent, history: ThreadHis
   const segment = history?.segments.find((s) => s.round === n);
   const [standing, setStanding] = useState<DiffChunk[] | null>(null);
   const needsText =
-    ask.outcome === 'unchanged' || (ask.outcome === 'silent' && file !== GENERAL_THREAD_PATH);
+    ask.outcome === 'unchanged' || (ask.outcome === 'silent' && file !== WHOLE_REVIEW);
   const ref = content.next?.snapshot ?? 'working';
   const start = place.range?.start;
   const end = place.range?.end;

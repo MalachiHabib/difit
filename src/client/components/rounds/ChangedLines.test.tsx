@@ -1,8 +1,8 @@
+import type { RoundContent } from '../../utils/rounds';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { WordHighlightProvider } from '../../contexts/WordHighlightContext';
-import type { RoundContent } from '../../hooks/useRounds';
 import type { Addressed } from '../../utils/askReview';
 
 import { ChangedLines } from './ChangedLines';
@@ -25,8 +25,7 @@ const message = (id: string, body: string, author: string) => ({
   id,
   body,
   author,
-  createdAt: '',
-  updatedAt: '',
+  at: '',
 });
 const sent = message('s', 'Rename this', 'User');
 const reply = message('r', 'Renamed it', 'Agent');
@@ -34,13 +33,11 @@ const thread = {
   id: 't',
   file: 'a.ts',
   line: 2,
-  createdAt: '',
-  updatedAt: '',
   messages: [sent, reply],
 };
 const contents: RoundContent[] = [
   {
-    round: { n: 1, sentAt: '' },
+    round: { n: 1, send: 1, sentAt: '' },
     threads: [{ thread, sent: [sent], replies: [reply] }],
     general: [],
     fromAgent: [],

@@ -1,12 +1,12 @@
+import type { RoundThread } from '../../utils/rounds';
+import { WHOLE_REVIEW } from '../../../review/comments';
+import type { CommentThread } from '../../types';
 import { ChevronUp, GitCommitHorizontal, MessageSquare, ScanSearch, Send, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 
-import type { CommentThread } from '../../../types/diff';
-import type { Look } from '../../../types/look';
-import { isWaiting } from '../../../utils/looks';
-import { GENERAL_THREAD_PATH } from '../../../utils/commentFormatting';
+import type { Look } from '../../../review/model';
+import { isWaiting } from '../../../review/looks';
 import { useCommit } from '../../hooks/useCommit';
-import type { RoundThread } from '../../hooks/useRounds';
 import { draftSummary } from '../../utils/askReview';
 
 import { CommentForm } from '../comments/CommentForm';
@@ -32,7 +32,7 @@ type Props = {
 };
 
 const placeOf = ({ thread }: RoundThread) => {
-  if (thread.file === GENERAL_THREAD_PATH) return 'whole change';
+  if (thread.file === WHOLE_REVIEW) return 'whole change';
   const line = Array.isArray(thread.line) ? thread.line[0] : thread.line;
   return `${thread.file.split('/').at(-1)}:${line}`;
 };
@@ -125,7 +125,7 @@ export function SendBar(props: Props) {
           {drafts.flatMap((draft) =>
             draft.sent.map((message) => {
               const isNew = draft.thread.messages[0]?.id === message.id;
-              const isWhole = draft.thread.file === GENERAL_THREAD_PATH;
+              const isWhole = draft.thread.file === WHOLE_REVIEW;
               // A new comment on the whole change lives only here, so there's nowhere to go.
               const isHere = isWhole && isNew;
               const text = (

@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import type { LookPlace } from '../../types/look';
-import { isWaiting } from '../../utils/looks';
+import { isWaiting } from '../../review/looks';
 import { CommentBodyRenderer } from '../components/comments/CommentBodyRenderer';
+import type { LookPlace } from '../../git/lookAround';
 import type { LookPaneProps } from '../components/LookPane';
 import { LookContext, type OpenLook } from '../contexts/LookContext';
-import { useLookView } from '../hooks/useLooks';
+import { useLookView } from '../hooks/useLookView';
 
 import { CodeLines } from '../components/CodeLines';
 import { BigButton, BigText, Block, Screen } from './ui';

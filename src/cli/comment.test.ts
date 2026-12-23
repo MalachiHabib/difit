@@ -1,570 +1,155 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createCommentCommand } from './comment.js';
 
-describe('createCommentCommand', () => {
-  const command = createCommentCommand();
+type Call = { method: string; path: string; body: unknown; agent: string | null };
+type Answer = object | string | Error;
 
-  it('creates a command named "comment"', () => {
-    expect(command.name()).toBe('comment');
-  });
+describe('reins comment', () => {
+  let calls: Call[];
+  let answers: Record<string, Answer | Answer[]>;
+  let printed: string[];
+  let failed: string[];
 
-  it('has "add", "get", and "resolve" subcommands', () => {
-    const subcommandNames = command.commands.map((c) => c.name());
-    expect(subcommandNames).toContain('add');
-    expect(subcommandNames).toContain('get');
-    expect(subcommandNames).toContain('resolve');
-  });
-
-  describe('add subcommand', () => {
-    const addCommand = command.commands.find((c) => c.name() === 'add')!;
-
-    it('requires --review option', () => {
-      const reviewOption = addCommand.options.find((o) => o.long === '--review');
-      expect(reviewOption).toBeDefined();
-      expect(reviewOption?.mandatory).toBe(true);
-    });
-
-    it('accepts optional json argument', () => {
-      const args = addCommand.registeredArguments;
-      expect(args).toHaveLength(1);
-      expect(args[0].name()).toBe('json');
-      expect(args[0].required).toBe(false);
-    });
-  });
-
-  describe('get subcommand', () => {
-    const getCommand = command.commands.find((c) => c.name() === 'get')!;
-
-    it('requires --review option', () => {
-      const reviewOption = getCommand.options.find((o) => o.long === '--review');
-      expect(reviewOption).toBeDefined();
-      expect(reviewOption?.mandatory).toBe(true);
-    });
-
-    it('has --format option with choices', () => {
-      const formatOption = getCommand.options.find((o) => o.long === '--format');
-      expect(formatOption).toBeDefined();
-      expect(formatOption?.defaultValue).toBe('text');
-      expect(formatOption?.argChoices).toEqual(['text', 'json']);
-    });
-  });
-
-  describe('resolve subcommand', () => {
-    const resolveCommand = command.commands.find((c) => c.name() === 'resolve')!;
-
-    it('has "remove" alias', () => {
-      expect(resolveCommand.aliases()).toContain('remove');
-    });
-
-    it('requires --review option', () => {
-      const reviewOption = resolveCommand.options.find((o) => o.long === '--review');
-      expect(reviewOption).toBeDefined();
-      expect(reviewOption?.mandatory).toBe(true);
-    });
-
-    it('accepts variadic threadIds argument', () => {
-      const args = resolveCommand.registeredArguments;
-      expect(args).toHaveLength(1);
-      expect(args[0].name()).toBe('threadIds');
-      expect(args[0].required).toBe(true);
-      expect(args[0].variadic).toBe(true);
-    });
-  });
-});
-
-function jsonResponse(body: unknown, status = 200): Response {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: { 'Content-Type': 'application/json' },
-  });
-}
-
-function textResponse(body: string, status = 200): Response {
-  return new Response(body, {
-    status,
-    headers: { 'Content-Type': 'text/plain' },
-  });
-}
-
-describe('comment subcommand integration', () => {
-  const originalFetch = globalThis.fetch;
-  let mockFetch: ReturnType<typeof vi.fn<typeof fetch>>;
-  let originalProcessExit: typeof process.exit;
-  let consoleOutput: string[];
-  let consoleErrors: string[];
+  /** Runs `reins comment <args> --review a1b2` against the answers set for each call. */
+  const run = (...args: string[]) =>
+    createCommentCommand().parseAsync(['node', 'reins', ...args, '--review', 'a1b2']);
+  const paths = () => calls.map(({ method, path }) => `${method} ${path}`);
 
   beforeEach(() => {
-    mockFetch = vi.fn<typeof fetch>();
-    globalThis.fetch = mockFetch;
-    vi.stubEnv('AI_AGENT', '');
-    vi.stubEnv('CLAUDECODE', '');
-    vi.stubEnv('CLAUDE_CODE_ENTRYPOINT', '');
-
-    originalProcessExit = process.exit;
-    process.exit = vi.fn() as any;
-
-    consoleOutput = [];
-    consoleErrors = [];
-    vi.spyOn(console, 'log').mockImplementation((...args: unknown[]) => {
-      consoleOutput.push(args.join(' '));
+    calls = [];
+    answers = {};
+    printed = [];
+    failed = [];
+    vi.stubEnv('AI_AGENT', 'pi');
+    vi.stubGlobal('fetch', (url: string, init: RequestInit = {}) => {
+      const { method = 'GET', body } = init;
+      const path = url.replace('http://127.0.0.1:4960/r/a1b2/api', '');
+      const agent = new Headers(init.headers).get('x-reins-agent');
+      calls.push({
+        method,
+        path,
+        body: typeof body === 'string' ? JSON.parse(body) : undefined,
+        agent,
+      });
+      const known = answers[`${method} ${path}`] ?? new TypeError('fetch failed');
+      // A list is answered in turn, and its last one from then on.
+      const answer = Array.isArray(known) && known.length > 1 ? known.shift() : [known].flat()[0];
+      if (answer instanceof Error) return Promise.reject(answer);
+      if (typeof answer === 'string') return Promise.resolve(new Response(answer));
+      const status = answer && 'error' in answer ? 404 : 200;
+      return Promise.resolve(Response.json(answer, { status }));
     });
-    vi.spyOn(console, 'error').mockImplementation((...args: unknown[]) => {
-      consoleErrors.push(args.join(' '));
+    vi.spyOn(process, 'exit').mockImplementation((code) => {
+      throw new Error(`exit ${code}`);
     });
+    vi.spyOn(console, 'log').mockImplementation((text: string) => void printed.push(text));
+    vi.spyOn(console, 'error').mockImplementation((text: string) => void failed.push(text));
   });
-
   afterEach(() => {
-    globalThis.fetch = originalFetch;
-    process.exit = originalProcessExit;
     vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
     vi.restoreAllMocks();
+    process.exitCode = undefined;
   });
 
-  describe('add', () => {
-    it('sends comment imports to the server', async () => {
-      mockFetch.mockResolvedValue(jsonResponse({ success: true, importId: 'abc123', count: 1 }));
+  it('adds comments under the name of the agent it runs in', async () => {
+    answers['POST /comments'] = { ids: ['c'], warnings: [] };
+    await run('add', '{"type":"thread","body":"Hi"}');
+    expect(calls).toEqual([
+      {
+        method: 'POST',
+        path: '/comments',
+        body: [{ type: 'thread', body: 'Hi' }],
+        agent: 'pi',
+      },
+    ]);
+    expect(printed).toEqual(['{"success":true,"count":1,"ids":["c"],"warnings":[]}']);
+  });
 
-      const command = createCommentCommand();
-      await command.parseAsync([
-        'node',
-        'reins',
-        'add',
-        '--review',
-        'a1b2',
-        '{"type":"thread","filePath":"test.ts","position":{"side":"new","line":1},"body":"Test"}',
-      ]);
+  it('says why it failed: bad JSON, what the server said, or no server', async () => {
+    await expect(run('add', '{')).rejects.toThrow('exit 1');
+    answers['POST /comments'] = { error: 'Invalid comment import field: body' };
+    await expect(run('add', '{}')).rejects.toThrow('exit 1');
+    delete answers['POST /comments'];
+    await expect(run('add', '{}')).rejects.toThrow('exit 1');
+    expect(failed).toEqual([
+      'Error: Invalid comment JSON',
+      'Error: Invalid comment import field: body',
+      'Error: Cannot connect to reins on http://127.0.0.1:4960. Is it running?',
+    ]);
+  });
 
-      expect(mockFetch).toHaveBeenCalledWith(
-        'http://127.0.0.1:4960/r/a1b2/api/comment-imports',
-        expect.objectContaining({
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-        }),
-      );
-      expect(consoleOutput[0]).toContain('"success":true');
-    });
+  it('acknowledges comments by name', async () => {
+    answers['POST /comments/ack'] = { ids: ['c'] };
+    await run('ack', 'src/a.ts:L4');
+    expect(calls[0]?.body).toEqual({ names: ['src/a.ts:L4'], author: 'Agent' });
+    expect(printed).toEqual(['{"success":true,"acknowledged":["c"]}']);
+  });
 
-    it('validates JSON before sending', async () => {
-      const command = createCommentCommand();
-      await command.parseAsync(['node', 'reins', 'add', '--review', 'a1b2', 'not-valid-json']);
+  it('prints the comments as text or JSON', async () => {
+    answers['GET /comments/text'] = 'a.ts:L1';
+    answers['GET /review'] = { comments: [] };
+    await run('get');
+    await run('get', '--format', 'json');
+    expect(printed).toEqual(['a.ts:L1', '{"comments":[]}']);
+  });
 
-      expect(mockFetch).not.toHaveBeenCalled();
-      expect(consoleErrors[0]).toContain('Error:');
-      expect(process.exit).toHaveBeenCalledWith(1);
-    });
-
-    it('handles server error response', async () => {
-      mockFetch.mockResolvedValue(jsonResponse({ error: 'Bad request' }, 400));
-
-      const command = createCommentCommand();
-      await command.parseAsync([
-        'node',
-        'reins',
-        'add',
-        '--review',
-        'a1b2',
-        '{"type":"thread","filePath":"test.ts","position":{"side":"new","line":1},"body":"Test"}',
-      ]);
-
-      expect(consoleErrors[0]).toContain('Bad request');
-      expect(process.exit).toHaveBeenCalledWith(1);
-    });
-
-    it('handles connection error', async () => {
-      const fetchError = new TypeError('fetch failed');
-      mockFetch.mockRejectedValue(fetchError);
-
-      const command = createCommentCommand();
-      await command.parseAsync([
-        'node',
-        'reins',
-        'add',
-        '--review',
-        'a1b2',
-        '{"type":"thread","filePath":"test.ts","position":{"side":"new","line":1},"body":"Test"}',
-      ]);
-
-      expect(consoleErrors[0]).toContain('Cannot connect');
-      expect(consoleErrors[0]).toContain('4960');
-      expect(process.exit).toHaveBeenCalledWith(1);
+  it('removes every comment it can and reports the rest', async () => {
+    answers['DELETE /comments/a%2Fb'] = {};
+    answers['DELETE /comments/nope'] = { error: 'No such comment' };
+    await expect(run('remove', 'nope', 'a/b')).rejects.toThrow('exit 1');
+    expect(JSON.parse(printed[0] ?? '')).toEqual({
+      success: false,
+      resolved: ['a/b'],
+      errors: [{ threadId: 'nope', error: 'No such comment' }],
     });
   });
 
   describe('wait', () => {
-    it('reports the agent idle, then prints the comments once the send count passes the one at start', async () => {
-      mockFetch
-        .mockResolvedValueOnce(jsonResponse({ count: 1 }))
-        .mockResolvedValueOnce(jsonResponse({ count: 1, working: false }))
-        .mockResolvedValueOnce(jsonResponse({ count: 1 }))
-        .mockResolvedValueOnce(jsonResponse({ count: 2 }))
-        .mockResolvedValueOnce(textResponse('Comments output text'));
-
-      await createCommentCommand().parseAsync([
-        'node',
-        'reins',
-        'wait',
-        '--review',
-        'a1b2',
-        '--interval',
-        '0',
-      ]);
-
-      expect(mockFetch).toHaveBeenCalledWith(
-        'http://127.0.0.1:4960/r/a1b2/api/review-submissions/idle',
-        {
-          method: 'POST',
-        },
-      );
-      expect(mockFetch).toHaveBeenLastCalledWith(
-        'http://127.0.0.1:4960/r/a1b2/api/comments-output',
-      );
-      expect(consoleOutput).toEqual([
-        'Comments output text',
-        'Send #2. Wait for the next one with --after 2.',
-      ]);
+    const wait = (...args: string[]) => run('wait', '--interval', '0', ...args);
+    beforeEach(() => {
+      answers['POST /sends/done'] = {};
+      answers['GET /comments/text'] = 'a.ts:L1';
     });
 
-    it('returns a send that happened before it started when given --after, leaving the agent working', async () => {
-      mockFetch
-        .mockResolvedValueOnce(jsonResponse({ count: 3 }))
-        .mockResolvedValueOnce(jsonResponse({ count: 3 }))
-        .mockResolvedValueOnce(textResponse(''));
-
-      await createCommentCommand().parseAsync([
-        'node',
-        'reins',
-        'wait',
-        '--review',
-        'a1b2',
-        '--after',
-        '2',
-        '--interval',
-        '0',
+    it('says the agent is done, then prints the comments of the next send', async () => {
+      answers['GET /sends?agent=pi'] = [{ count: 1 }, { count: 1 }, { count: 2 }];
+      await wait();
+      expect(paths()).toEqual([
+        'GET /sends?agent=pi',
+        'POST /sends/done',
+        'GET /sends?agent=pi',
+        'GET /sends?agent=pi',
+        'GET /comments/text',
       ]);
-
-      expect(mockFetch).not.toHaveBeenCalledWith(
-        'http://127.0.0.1:4960/r/a1b2/api/review-submissions/idle',
-        expect.anything(),
-      );
-      expect(consoleOutput).toEqual([
-        'No comments.',
-        'Send #3. Wait for the next one with --after 3.',
-      ]);
+      expect(calls[1]?.body).toEqual({});
+      expect(printed).toEqual(['a.ts:L1', 'Send #2. Wait for the next one with --after 2.']);
     });
 
-    it('says which send it has dealt with when it waits again with --after', async () => {
-      mockFetch
-        .mockResolvedValueOnce(jsonResponse({ count: 2 }))
-        .mockResolvedValueOnce(jsonResponse({ count: 2, working: false }))
-        .mockRejectedValueOnce(new TypeError('fetch failed'));
+    it('says which send it dealt with, unless another is already there', async () => {
+      answers['GET /sends?agent=me'] = [{ count: 2 }, { count: 3 }];
+      await wait('--after', '2', '--agent', 'me');
+      expect(calls[1]?.body).toEqual({ after: 2 });
 
-      await createCommentCommand().parseAsync([
-        'node',
-        'reins',
-        'wait',
-        '--review',
-        'a1b2',
-        '--after',
-        '2',
-        '--interval',
-        '0',
-      ]);
-
-      expect(mockFetch).toHaveBeenCalledWith(
-        'http://127.0.0.1:4960/r/a1b2/api/review-submissions/idle',
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ after: 2 }),
-        },
-      );
+      calls = [];
+      await wait('--after', '2', '--agent', 'me');
+      expect(paths()).not.toContain('POST /sends/done');
     });
 
-    it('names the agent on each poll when --agent is given', async () => {
-      mockFetch
-        .mockResolvedValueOnce(jsonResponse({ count: 0 }))
-        .mockResolvedValueOnce(jsonResponse({ count: 0, working: false }))
-        .mockRejectedValueOnce(new TypeError('fetch failed'));
-
-      await createCommentCommand().parseAsync([
-        'node',
-        'reins',
-        'wait',
-        '--review',
-        'a1b2',
-        '--agent',
-        'pi',
-        '--interval',
-        '0',
-      ]);
-
-      expect(mockFetch).toHaveBeenCalledWith(
-        'http://127.0.0.1:4960/r/a1b2/api/review-submissions?agent=1&name=pi',
-      );
-      process.exitCode = undefined;
+    it('prints a design question without waiting for a send', async () => {
+      answers['GET /sends?agent=pi'] = [{ count: 1 }, { count: 1, questions: 1 }];
+      answers['POST /looks/take'] = { text: 'Design question q' };
+      await wait();
+      expect(printed[0]).toContain('Design question q\n\nAnswer with: reins look answer');
+      expect(printed[1]).toBe('Nothing was sent. Wait again with --after 1.');
     });
 
-    it('exits with code 2 when the server stops while waiting', async () => {
-      mockFetch
-        .mockResolvedValueOnce(jsonResponse({ count: 0 }))
-        .mockResolvedValueOnce(jsonResponse({ count: 0, working: false }))
-        .mockRejectedValueOnce(new TypeError('fetch failed'));
-
-      await createCommentCommand().parseAsync([
-        'node',
-        'reins',
-        'wait',
-        '--review',
-        'a1b2',
-        '--interval',
-        '0',
-      ]);
-
-      expect(consoleOutput[0]).toContain('is closed');
+    it('exits with code 2 when the review closes', async () => {
+      answers['GET /sends?agent=pi'] = [{ count: 1 }, new TypeError('fetch failed')];
+      await wait();
+      expect(printed).toEqual(['Review a1b2 is closed.']);
       expect(process.exitCode).toBe(2);
-      process.exitCode = undefined;
-    });
-  });
-
-  describe('get', () => {
-    it('fetches comments in text format by default', async () => {
-      mockFetch.mockResolvedValue(textResponse('Comments output text'));
-
-      const command = createCommentCommand();
-      await command.parseAsync(['node', 'reins', 'get', '--review', 'a1b2']);
-
-      expect(mockFetch).toHaveBeenCalledWith('http://127.0.0.1:4960/r/a1b2/api/comments-output');
-      expect(consoleOutput[0]).toBe('Comments output text');
-    });
-
-    it('fetches comments in json format', async () => {
-      mockFetch.mockResolvedValue(jsonResponse({ threads: [{ id: '1' }] }));
-
-      const command = createCommentCommand();
-      await command.parseAsync(['node', 'reins', 'get', '--review', 'a1b2', '--format', 'json']);
-
-      expect(mockFetch).toHaveBeenCalledWith('http://127.0.0.1:4960/r/a1b2/api/comments-json');
-      expect(consoleOutput[0]).toContain('"threads"');
-    });
-
-    it('handles connection error', async () => {
-      mockFetch.mockRejectedValue(new TypeError('fetch failed'));
-
-      const command = createCommentCommand();
-      await command.parseAsync(['node', 'reins', 'get', '--review', 'a1b2']);
-
-      expect(consoleErrors[0]).toContain('Cannot connect');
-      expect(process.exit).toHaveBeenCalledWith(1);
-    });
-
-    it('names the agent on the request when it runs inside one', async () => {
-      vi.stubEnv('AI_AGENT', 'pi');
-      mockFetch.mockResolvedValue(textResponse('Comments output text'));
-
-      const command = createCommentCommand();
-      await command.parseAsync(['node', 'reins', 'get', '--review', 'a1b2']);
-
-      expect(mockFetch).toHaveBeenCalledWith('http://127.0.0.1:4960/r/a1b2/api/comments-output', {
-        headers: { 'x-reins-agent': 'pi' },
-      });
-    });
-
-    it('handles empty text output silently', async () => {
-      mockFetch.mockResolvedValue(textResponse('  '));
-
-      const command = createCommentCommand();
-      await command.parseAsync(['node', 'reins', 'get', '--review', 'a1b2']);
-
-      expect(consoleOutput).toHaveLength(0);
-    });
-  });
-
-  describe('ack', () => {
-    const threads = {
-      threads: [
-        { id: 'abc123', filePath: 'src/a.ts', position: { side: 'new', line: 42 } },
-        {
-          id: 'def456',
-          filePath: 'src/b.ts',
-          position: { side: 'new', line: { start: 3, end: 5 } },
-        },
-      ],
-    };
-
-    it('replies with a tick on threads found by ID or by file and end line', async () => {
-      mockFetch
-        .mockResolvedValueOnce(jsonResponse(threads))
-        .mockResolvedValueOnce(jsonResponse({ success: true }));
-
-      await createCommentCommand().parseAsync([
-        'node',
-        'reins',
-        'ack',
-        '--review',
-        'a1b2',
-        '--author',
-        'Claude',
-        'abc123',
-        'src/b.ts:L5',
-      ]);
-
-      const [url, init] = mockFetch.mock.calls[1] ?? [];
-      expect(url).toBe('http://127.0.0.1:4960/r/a1b2/api/comment-imports');
-      expect(JSON.parse(String(init?.body))).toEqual([
-        {
-          type: 'reply',
-          threadId: 'abc123',
-          filePath: 'src/a.ts',
-          position: { side: 'new', line: 42 },
-          author: 'Claude',
-          body: '✓',
-        },
-        {
-          type: 'reply',
-          threadId: 'def456',
-          filePath: 'src/b.ts',
-          position: { side: 'new', line: { start: 3, end: 5 } },
-          author: 'Claude',
-          body: '✓',
-        },
-      ]);
-      expect(consoleOutput[0]).toBe(
-        JSON.stringify({ success: true, acknowledged: ['abc123', 'def456'] }),
-      );
-    });
-
-    it('exits with an error when a thread is not found', async () => {
-      mockFetch.mockResolvedValueOnce(jsonResponse(threads));
-
-      await createCommentCommand().parseAsync(['node', 'reins', 'ack', '--review', 'a1b2', 'nope']);
-
-      expect(process.exit).toHaveBeenCalledWith(1);
-      expect(mockFetch).toHaveBeenCalledTimes(1);
-    });
-  });
-
-  describe('resolve', () => {
-    it('sends DELETE requests for each thread ID', async () => {
-      mockFetch.mockResolvedValue(jsonResponse({ success: true, threadId: 'abc123', version: 2 }));
-
-      const command = createCommentCommand();
-      await command.parseAsync([
-        'node',
-        'reins',
-        'resolve',
-        '--review',
-        'a1b2',
-        'abc123',
-        'def456',
-      ]);
-
-      expect(mockFetch).toHaveBeenCalledWith('http://127.0.0.1:4960/r/a1b2/api/comments/abc123', {
-        method: 'DELETE',
-      });
-      expect(mockFetch).toHaveBeenCalledWith('http://127.0.0.1:4960/r/a1b2/api/comments/def456', {
-        method: 'DELETE',
-      });
-      expect(consoleOutput[0]).toBe(
-        JSON.stringify({
-          success: true,
-          resolved: ['abc123', 'def456'],
-          notFound: [],
-          errors: [],
-        }),
-      );
-      expect(process.exit).not.toHaveBeenCalled();
-    });
-
-    it('works via the remove alias', async () => {
-      mockFetch.mockResolvedValue(jsonResponse({ success: true, threadId: 'abc123', version: 2 }));
-
-      const command = createCommentCommand();
-      await command.parseAsync(['node', 'reins', 'remove', '--review', 'a1b2', 'abc123']);
-
-      expect(mockFetch).toHaveBeenCalledWith('http://127.0.0.1:4960/r/a1b2/api/comments/abc123', {
-        method: 'DELETE',
-      });
-      expect(consoleOutput[0]).toContain('"success":true');
-    });
-
-    it('URL-encodes thread IDs', async () => {
-      mockFetch.mockResolvedValue(jsonResponse({ success: true }));
-
-      const command = createCommentCommand();
-      await command.parseAsync(['node', 'reins', 'resolve', '--review', 'a1b2', 'a/b c']);
-
-      expect(mockFetch).toHaveBeenCalledWith(
-        'http://127.0.0.1:4960/r/a1b2/api/comments/a%2Fb%20c',
-        {
-          method: 'DELETE',
-        },
-      );
-    });
-
-    it('reports unknown thread IDs and exits with an error', async () => {
-      mockFetch
-        .mockResolvedValueOnce(jsonResponse({ success: true, threadId: 'abc123', version: 2 }))
-        .mockResolvedValueOnce(jsonResponse({ error: 'Thread not found: missing' }, 404));
-
-      const command = createCommentCommand();
-      await command.parseAsync([
-        'node',
-        'reins',
-        'resolve',
-        '--review',
-        'a1b2',
-        'abc123',
-        'missing',
-      ]);
-
-      expect(consoleOutput[0]).toBe(
-        JSON.stringify({
-          success: false,
-          resolved: ['abc123'],
-          notFound: ['missing'],
-          errors: [],
-        }),
-      );
-      expect(process.exit).toHaveBeenCalledWith(1);
-    });
-
-    it('collects server errors without dropping remaining thread IDs', async () => {
-      mockFetch
-        .mockResolvedValueOnce(jsonResponse({ error: 'Internal error' }, 500))
-        .mockResolvedValueOnce(jsonResponse({ success: true, threadId: 'def456', version: 2 }));
-
-      const command = createCommentCommand();
-      await command.parseAsync([
-        'node',
-        'reins',
-        'resolve',
-        '--review',
-        'a1b2',
-        'abc123',
-        'def456',
-      ]);
-
-      expect(consoleOutput[0]).toBe(
-        JSON.stringify({
-          success: false,
-          resolved: ['def456'],
-          notFound: [],
-          errors: [{ threadId: 'abc123', error: 'Internal error' }],
-        }),
-      );
-      expect(process.exit).toHaveBeenCalledWith(1);
-    });
-
-    it('handles connection error', async () => {
-      mockFetch.mockRejectedValue(new TypeError('fetch failed'));
-
-      const command = createCommentCommand();
-      await command.parseAsync(['node', 'reins', 'resolve', '--review', 'a1b2', 'abc123']);
-
-      expect(consoleErrors[0]).toContain('Cannot connect');
-      expect(consoleErrors[0]).toContain('4960');
-      expect(process.exit).toHaveBeenCalledWith(1);
     });
   });
 });

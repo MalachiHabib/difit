@@ -2,7 +2,7 @@ import { ScanSearch } from 'lucide-react';
 import { useContext, useEffect, useState } from 'react';
 
 import type { DiffChunk } from '../../../types/diff';
-import type { LookSpot } from '../../../types/look';
+import type { LookSpot } from '../../../review/model';
 import { LookContext } from '../../contexts/LookContext';
 
 import { useViewport } from '../../hooks/useViewport';

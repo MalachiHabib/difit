@@ -1,8 +1,9 @@
+import type { Round } from '../../../review/model';
+import type { AlsoChangedFile, RoundContent } from '../../utils/rounds';
 import { ArrowRight, Check, CircleDashed, Shapes, Sparkles } from 'lucide-react';
 import { lazy, Suspense } from 'react';
 
 import { useCommit } from '../../hooks/useCommit';
-import type { AlsoChangedFile, Round, RoundContent } from '../../hooks/useRounds';
 import { focusChunks, type Ask } from '../../utils/askReview';
 
 import { AskCode } from './AskCode';

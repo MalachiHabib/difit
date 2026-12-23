@@ -1,6 +1,7 @@
+import type { CommentThread } from '../types';
 import { describe, expect, it } from 'vitest';
 
-import type { CommentThread, DiffFile } from '../../types/diff';
+import type { DiffFile } from '../../types/diff';
 
 import { findCommentPosition } from './commentPosition';
 
@@ -33,8 +34,6 @@ function createThread(side: CommentThread['side']): CommentThread {
     file: 'file1.js',
     line: 1,
     side,
-    createdAt: '2024-01-01T00:00:00Z',
-    updatedAt: '2024-01-01T00:00:00Z',
     messages: [],
   };
 }

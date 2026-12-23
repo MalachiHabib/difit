@@ -1,12 +1,7 @@
+import type { CommentThread } from '../types';
 import { useCallback, useContext, useEffect, useState, type MouseEvent } from 'react';
 
-import type {
-  CommentThread,
-  DiffLine,
-  DiffSide,
-  LineNumber,
-  LineSelection,
-} from '../../types/diff';
+import type { DiffLine, DiffSide, LineNumber, LineSelection } from '../../types/diff';
 import { LookContext } from '../contexts/LookContext';
 
 export type CommentTrigger = {
@@ -33,12 +28,10 @@ type Options = {
 
 /** Gets the threads that sit under a line, oldest first. A range sits under its last line. */
 export function threadsOnLine(threads: CommentThread[], lineNumber: number, side: DiffSide) {
-  return threads
-    .filter((thread) => {
-      const line = Array.isArray(thread.line) ? thread.line[1] : thread.line;
-      return line === lineNumber && (!thread.side || thread.side === side);
-    })
-    .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  return threads.filter((thread) => {
+    const line = Array.isArray(thread.line) ? thread.line[1] : thread.line;
+    return line === lineNumber && (!thread.side || thread.side === side);
+  });
 }
 
 const rangeOf = (a: number, b: number): LineNumber =>

@@ -1,3 +1,4 @@
+import type { CommentThread } from '../types';
 import {
   ChevronRight,
   ChevronDown,
@@ -14,7 +15,7 @@ import {
 } from 'lucide-react';
 import { memo, useMemo, useRef, useState, type CSSProperties, type MouseEvent } from 'react';
 
-import { type DiffFile, type CommentThread } from '../../types/diff';
+import { type DiffFile } from '../../types/diff';
 import { isSafariBrowser } from '../utils/browser';
 
 import { Checkbox } from './Checkbox';

@@ -4,7 +4,8 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import '@testing-library/jest-dom';
 
 import { mockFetch } from '../../vitest.setup';
-import type { DiffCommentThread, DiffResponse } from '../types/diff';
+import type { Comment } from '../review/model';
+import type { DiffResponse } from '../types/diff';
 
 import App from './App';
 import { useViewedFiles } from './hooks/useViewedFiles';
@@ -14,15 +15,9 @@ vi.mock('./hooks/useViewport', () => ({
   useViewport: vi.fn(() => ({ isMobile: false })),
 }));
 
-vi.mock('./hooks/useComments', () => ({
-  useComments: vi.fn(() => ({
-    threads: mockComments,
-    addThread: vi.fn(),
-    replyToThread: vi.fn(),
-    updateMessage: vi.fn(),
-    removeThread: vi.fn(),
-    removeMessage: vi.fn(),
-  })),
+const mockSend = vi.fn(() => Promise.resolve());
+vi.mock('./hooks/useReview', () => ({
+  useReview: vi.fn(() => ({ comments: mockComments, rounds: [], looks: [], send: mockSend })),
 }));
 
 // Mock the useViewedFiles hook
@@ -55,7 +50,7 @@ Object.defineProperty(window, 'confirm', {
   value: mockConfirm,
 });
 
-let mockComments: DiffCommentThread[] = [];
+let mockComments: Comment[] = [];
 
 function createMockThread({
   id,
@@ -69,23 +64,11 @@ function createMockThread({
   line: number;
   body: string;
   author?: string;
-}): DiffCommentThread {
-  const timestamp = '2024-01-01T00:00:00.000Z';
+}): Comment {
   return {
     id,
-    filePath,
-    createdAt: timestamp,
-    updatedAt: timestamp,
-    position: { side: 'new', line },
-    messages: [
-      {
-        id,
-        body,
-        author,
-        createdAt: timestamp,
-        updatedAt: timestamp,
-      },
-    ],
+    on: filePath === 'general' ? 'review' : { file: filePath, side: 'new', start: line, end: line },
+    messages: [{ id, body, author, at: '2024-01-01T00:00:00.000Z' }],
   };
 }
 
@@ -132,7 +115,7 @@ it('says so when a send never reached the server', async () => {
   vi.spyOn(console, 'error').mockImplementation(() => {});
   renderApp();
   const send = await screen.findByRole('button', { name: /^Send/ });
-  vi.mocked(global.fetch).mockRejectedValue(new TypeError('Failed to fetch'));
+  mockSend.mockRejectedValueOnce(new TypeError('Failed to fetch'));
 
   fireEvent.click(send);
 
@@ -146,23 +129,6 @@ describe('App Component - Clear Comments Functionality', () => {
     mockComments = [];
     mockConfirm.mockReturnValue(false);
     mockFetch(mockDiffResponse);
-  });
-
-  describe('Send to agent Button', () => {
-    it('records a review submission on the server', async () => {
-      mockComments = [
-        createMockThread({ id: 'test-1', filePath: 'test.ts', line: 10, body: 'Test comment' }),
-      ];
-
-      renderApp();
-
-      const sendButton = await screen.findByRole('button', { name: /^Send/ });
-      fireEvent.click(sendButton);
-
-      await waitFor(() => {
-        expect(global.fetch).toHaveBeenCalledWith('/api/review-submissions', { method: 'POST' });
-      });
-    });
   });
 
   it('shows what the agent says about the whole change above the files, not your own', async () => {

@@ -1,6 +1,7 @@
+import type { CommentThread } from '../types';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
-import type { CommentThread, DiffFile, DiffResponse } from '../../types/diff';
+import type { DiffFile, DiffResponse } from '../../types/diff';
 import { wholeFileUnavailableReason } from '../utils/fileView';
 import {
   EMPTY_MERGED_CHUNKS_STATE,

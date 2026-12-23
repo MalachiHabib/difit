@@ -1,8 +1,9 @@
+import type { RoundContent, ThreadHistory } from '../../utils/rounds';
+import type { Message } from '../../../review/model';
 import { ArrowRight } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
-import type { DiffChunk, DiffCommentMessage, DiffFile, FileChange } from '../../../types/diff';
-import type { RoundContent, ThreadHistory } from '../../hooks/useRounds';
+import type { DiffChunk, DiffFile, FileChange } from '../../../types/diff';
 import {
   changeAt,
   focusChunks,
@@ -315,7 +316,7 @@ function Conversation({ source, link }: { source: ChangeSource; link: ReactNode 
   );
 }
 
-function Words({ who, messages }: { who: string; messages: DiffCommentMessage[] }) {
+function Words({ who, messages }: { who: string; messages: Message[] }) {
   if (messages.length === 0) return null;
   const isAgent = who.startsWith('Agent');
   return (

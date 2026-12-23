@@ -52,7 +52,7 @@ describe('one server for every review', () => {
   const list = async () => (await (await fetch(`${base}/api/reviews`)).json()) as ReviewSummary[];
   const comment = (id: string, body: string) =>
     fetch(
-      `${base}/r/${id}/api/comment-imports`,
+      `${base}/r/${id}/api/comments`,
       json({ type: 'thread', filePath: 'a.txt', position: { side: 'new', line: 1 }, body }),
     );
 
@@ -111,7 +111,7 @@ describe('one server for every review', () => {
     const first = await openReview(optionsFor(makeRepo('one')));
     await openReview(optionsFor(makeRepo('two')));
 
-    await fetch(`${base}/r/${first.id}/api/review-submissions?agent=1`);
+    await fetch(`${base}/r/${first.id}/api/sends?agent=`);
 
     expect((await list()).map(({ agent }) => agent)).toEqual(['listening', 'away']);
   });

@@ -2,8 +2,8 @@ import { isAbsolute } from 'node:path';
 
 import { Router } from 'express';
 
-import { readUserConfig, updateUserClientSettings } from '../user-config.js';
-import type { WidgetFiles } from '../widgetFiles.js';
+import { readUserConfig, updateUserClientSettings } from '../../utils/user-config.js';
+import type { WidgetFiles } from '../../review/widgetFiles.js';
 
 type Options = {
   widgetFiles: WidgetFiles;

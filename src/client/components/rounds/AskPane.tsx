@@ -1,9 +1,9 @@
+import type { RoundContent, ThreadHistory } from '../../utils/rounds';
+import type { Message } from '../../../review/model';
 import { Check, Maximize2, Reply, ScanSearch, Undo2 } from 'lucide-react';
 import { lazy, Suspense, type ReactNode } from 'react';
 
-import type { DiffCommentMessage } from '../../../types/diff';
 import { useAskChunks } from '../../hooks/useAskChunks';
-import type { RoundContent, ThreadHistory } from '../../hooks/useRounds';
 import { lensViewsFor, viewsNamed, type Ask, type FollowUp } from '../../utils/askReview';
 import { isAgentStarted } from '../../utils/threadTurn';
 
@@ -152,7 +152,7 @@ function Said({
   onDelete,
 }: {
   who: string;
-  messages: DiffCommentMessage[];
+  messages: Message[];
   syntaxTheme?: AppearanceSettings['syntaxTheme'];
   muted?: boolean;
   /** The message that started the thread: deleting it deletes the thread. */

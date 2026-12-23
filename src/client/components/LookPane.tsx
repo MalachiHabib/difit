@@ -1,11 +1,12 @@
 import { ArrowLeft, Hammer, Send, Trash2, X } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import type { Look, LookPlace, LookSpot } from '../../types/look';
-import type { AgentState } from '../../utils/agentStatus';
-import { isWaiting } from '../../utils/looks';
+import type { LookPlace } from '../../git/lookAround';
+import type { Look, LookSpot } from '../../review/model';
+import type { AgentState } from '../../review/agentStatus';
+import { isWaiting } from '../../review/looks';
 import { LookContext, type OpenLook } from '../contexts/LookContext';
-import { useLookView, type LookView } from '../hooks/useLooks';
+import { useLookView, type LookView } from '../hooks/useLookView';
 
 import { AskCode } from './rounds/AskCode';
 import { codeChunk } from './comments/CodeSnippet';

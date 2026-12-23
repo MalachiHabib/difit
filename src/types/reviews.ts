@@ -1,6 +1,6 @@
-import type { AgentState, ReviewSubmissions } from '../utils/agentStatus.js';
+import type { AgentState, ReviewSubmissions } from '../review/agentStatus.js';
 
-import type { CodeView, CommentImport, DiffSelection, ReviewWidget } from './diff.js';
+import type { CodeView, DiffSelection, ReviewWidget } from './diff.js';
 import type { DiffMode } from './watch.js';
 
 /** What a review shows and how it starts. The CLI sends it to the server, so it must survive JSON. */
@@ -10,7 +10,8 @@ export type ReviewOptions = {
   repoPath?: string;
   diffMode?: DiffMode;
   clearComments?: boolean;
-  commentImports?: CommentImport[];
+  /** Comments to start with, as JSON the server has yet to check. */
+  comments?: unknown[];
   contextLines?: number;
   /** The view every file opens in, over the reviewer's saved choice. */
   view?: CodeView;

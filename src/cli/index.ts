@@ -8,7 +8,7 @@ import { resolve } from 'node:path';
 
 import open from 'open';
 
-import type { CodeView, CommentImport, ReviewWidget } from '../types/diff.js';
+import type { CodeView, ReviewWidget } from '../types/diff.js';
 import type { ReviewOptions } from '../types/reviews.js';
 import { parseCodeView } from '../utils/codeView.js';
 import { validateDiffArguments } from '../utils/commitish.js';
@@ -19,14 +19,14 @@ import {
   findUntrackedFiles,
   markFilesIntentToAdd,
   promptUser,
-  parseCommentOptions,
+  parseCommentJson,
   getGitRoot,
   readStdin,
 } from './utils.js';
 import { createCommentCommand } from './comment.js';
 import { createCommitCommand } from './commit.js';
 import { createLookCommand } from './look.js';
-import { loadWidgetFiles } from '../server/widgetFiles.js';
+import { loadWidgetFiles } from '../review/widgetFiles.js';
 import { createWidgetCommand } from './widget.js';
 import { createCleanCommand } from './clean.js';
 import { createHubCommand } from './hub.js';
@@ -112,7 +112,7 @@ program
   .action(async (commitish: string, compareWith: string | undefined, options: CliOptions) => {
     try {
       let stdinDiff: string | undefined;
-      let commentImports: CommentImport[] = [];
+      let comments: unknown[] = [];
       let widgets: ReviewWidget[] = [];
 
       if (
@@ -136,7 +136,7 @@ program
       }
 
       try {
-        commentImports = parseCommentOptions(options.comment);
+        comments = options.comment.flatMap(parseCommentJson);
       } catch (error) {
         console.error(
           `Error: ${error instanceof Error ? error.message : 'Invalid --comment value'}`,
@@ -186,7 +186,7 @@ program
         clearComments: options.clean,
         title: options.title,
         description: options.description,
-        commentImports,
+        comments,
         widgets,
         widgetFiles: options.widgetFile.map((file) => resolve(file)),
         endsWithPage: !options.keepAlive && !options.background,

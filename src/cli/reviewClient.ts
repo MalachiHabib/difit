@@ -2,10 +2,10 @@ import { get } from 'node:http';
 
 import { Option } from 'commander';
 
+import { agentHeaders } from '../review/agentStatus.js';
 import type { OpenedReview, ReviewOptions } from '../types/reviews.js';
 
 import { ensureHub, hubUrl } from './hub.js';
-import { fetchFromAgent } from './utils.js';
 
 /** The option every command that talks to a review takes. */
 export const reviewOption = () =>
@@ -26,24 +26,26 @@ export function failCommand(error: unknown): never {
 }
 
 /**
- * Posts to a review's API as an agent, and gives the answer. If the review refuses, throws its
- * reason, or `failure` when it gives none.
+ * Calls a review's API. Inside an agent, the call carries its name, so the page can tell the agent
+ * is at work. If the review refuses, throws its reason.
  */
-export async function postToReview<T>(
-  id: string,
-  path: string,
-  body: unknown,
-  failure?: string,
-): Promise<T> {
-  const response = await fetchFromAgent(reviewUrl(id, path), {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
+async function request(id: string, path: string, method: string, body?: unknown) {
+  const response = await fetch(reviewUrl(id, path), {
+    method,
+    headers: { ...agentHeaders(), 'Content-Type': 'application/json' },
+    ...(body !== undefined && { body: JSON.stringify(body) }),
   });
-  const result = (await response.json().catch(() => ({}))) as T & { error?: string };
-  if (response.ok) return result;
-  throw new Error(result.error ?? failure ?? `${response.status} ${response.statusText}`);
+  if (response.ok) return response;
+  const { error } = (await response.json().catch(() => ({}))) as { error?: string };
+  throw new Error(error ?? `${response.status} ${response.statusText}`);
 }
+
+export const callReview = async <T>(id: string, path: string, method = 'GET', body?: unknown) =>
+  (await (await request(id, path, method, body)).json()) as T;
+
+/** Gets the review's comments and what else the agent has to act on, as text. */
+export const readReviewText = async (id: string): Promise<string> =>
+  (await request(id, '/api/comments/text', 'GET')).text();
 
 /** Opens a review on the server, starting the server if it isn't running. */
 export async function openReview(options: ReviewOptions): Promise<OpenedReview> {

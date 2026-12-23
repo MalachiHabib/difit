@@ -1,8 +1,9 @@
+import type { Message } from '../../../review/model';
+import type { ThreadHistory, ThreadSegment } from '../../utils/rounds';
 import { ChevronDown, ChevronRight } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 
-import { type ThreadHistory, type ThreadSegment } from '../../hooks/useRounds';
-import type { DiffChunk, DiffCommentMessage } from '../../../types/diff';
+import type { DiffChunk } from '../../../types/diff';
 import { viewsOf } from '../../utils/diagramEvents';
 
 export const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`;
@@ -11,7 +12,7 @@ export const plural = (count: number, word: string) => `${count} ${word}${count 
 export const PURPLE = 'text-[#a371f7]';
 
 /** A comment's first line without its Markdown marks. */
-export const firstLine = (messages: DiffCommentMessage[]) =>
+export const firstLine = (messages: Message[]) =>
   (messages[0]?.body ?? '').replace(/[`*_>#]/g, '').split('\n')[0] ?? '';
 
 export function Kbd({ children }: { children: ReactNode }) {

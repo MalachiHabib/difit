@@ -9,9 +9,13 @@ import type { OpenedReview, PageState, ReviewOptions, ReviewSummary } from '../t
 import { createId } from '../utils/createId.js';
 import { getDiffSelectionKey } from '../utils/diffSelection.js';
 
-import { createReview, type Review } from './review.js';
-import { rememberRepo } from './savedReviews.js';
-import { parseUserSettingsPatch, readUserConfig, updateUserClientSettings } from './user-config.js';
+import { openReview, type ServedReview } from './openReview.js';
+import { rememberRepo } from '../review/savedReviews.js';
+import {
+  parseUserSettingsPatch,
+  readUserConfig,
+  updateUserClientSettings,
+} from '../utils/user-config.js';
 
 const CLIENT_DIR = join(dirname(fileURLToPath(import.meta.url)), '..', 'client');
 
@@ -24,7 +28,7 @@ const PAGE_CLOSE_GRACE_MS = 2000;
 type OpenReview = {
   id: string;
   startedAt: string;
-  review: Review;
+  review: ServedReview;
   hue: number;
   endsWithPage: boolean;
   hasBeenViewed: boolean;
@@ -89,7 +93,7 @@ export function startHub(port: number, host: string): Promise<Server> {
     const previous = reviews.get(id);
     const hue = previous?.hue ?? pickHue();
     try {
-      const review = await createReview(options, hue);
+      const review = await openReview(options, hue);
       if (options.repoPath && !options.stdinDiff) rememberRepo(options.repoPath);
       const replaced = reviews.get(id);
       if (replaced) await closeReview(replaced);

@@ -1,19 +1,22 @@
 import { useMemo } from 'react';
 
-import type { CommentThread, DiffCommentThread, DiffFile } from '../../types/diff';
-import { GENERAL_THREAD_PATH, isPlanThreadPath } from '../../utils/commentFormatting';
+import { WHOLE_REVIEW } from '../../review/comments';
+import { isPlanPath } from '../../review/commentText';
+import type { Comment, Round } from '../../review/model';
+import type { DiffFile } from '../../types/diff';
+import type { CommentThread } from '../types';
 import { addressedComments, askPlace } from '../utils/askReview';
 import { hasMultipleCommentAuthors } from '../utils/commentAuthors';
 import { getNewMessageIds, isUnsent } from '../utils/commentFreshness';
-import { buildFileLineIndex, isThreadOutdated } from '../utils/outdatedComments';
+import { buildFileLineIndex, isOutdated } from '../utils/outdatedComments';
+import { splitRounds } from '../utils/rounds';
 import { agentNotes } from '../utils/threadTurn';
-import { splitRounds, type useRounds, type useThreadHistories } from './useRounds';
+import type { useThreadHistories } from './useRounds';
 
 interface UseReviewThreadsOptions {
-  threads: DiffCommentThread[];
+  comments: Comment[];
   threadHistories: ReturnType<typeof useThreadHistories>;
-  rounds: ReturnType<typeof useRounds>['rounds'];
-  lastSubmittedAt: string | null | undefined;
+  rounds: Round[];
   navigableFiles: DiffFile[];
   filesByPath: Map<string, DiffFile>;
   widgetFilePaths: Set<string>;
@@ -21,10 +24,9 @@ interface UseReviewThreadsOptions {
 
 /** The comments as the page shows them: on the lines they're about now, by file and by round. */
 export function useReviewThreads({
-  threads,
+  comments,
   threadHistories,
   rounds,
-  lastSubmittedAt,
   navigableFiles,
   filesByPath,
   widgetFilePaths,
@@ -37,54 +39,38 @@ export function useReviewThreads({
     return map;
   }, [navigableFiles]);
 
+  const latest = rounds.at(-1)?.n ?? 0;
   const normalizedThreads = useMemo<CommentThread[]>(
     () =>
-      threads.map((written) => {
+      comments.map(({ id, on, code, messages }) => {
+        const written =
+          on === 'review' ? { file: WHOLE_REVIEW, side: 'new' as const, start: 1, end: 1 } : on;
         // A comment stays on the code it was written about as lines move above or inside it.
-        const pinned = threadHistories[written.id];
-        const thread: DiffCommentThread =
-          pinned && written.position.side !== 'old'
-            ? {
-                ...written,
-                position: {
-                  ...written.position,
-                  line:
-                    pinned.start === pinned.end
-                      ? pinned.start
-                      : { start: pinned.start, end: pinned.end },
-                },
-              }
-            : written;
-        const newMessageIds = getNewMessageIds(thread.messages, lastSubmittedAt);
+        const pinned = threadHistories[id];
+        const place = pinned ? { ...written, start: pinned.start, end: pinned.end } : written;
+        const newMessageIds = getNewMessageIds(messages, latest);
+        // Plan, general and diagram comments have no file in the diff, so they never go out of date.
+        const isInDiff =
+          on !== 'review' && !isPlanPath(place.file) && !widgetFilePaths.has(place.file);
         return {
-          id: thread.id,
-          file: thread.filePath,
-          line:
-            typeof thread.position.line === 'number'
-              ? thread.position.line
-              : ([thread.position.line.start, thread.position.line.end] as [number, number]),
-          side: thread.position.side,
-          createdAt: thread.createdAt,
-          updatedAt: thread.updatedAt,
-          codeContent: thread.codeSnapshot?.content,
-          // Plan, general and diagram source threads have no file in the diff, so they never go out of date.
-          isOutdated:
-            !isPlanThreadPath(thread.filePath) &&
-            thread.filePath !== GENERAL_THREAD_PATH &&
-            !widgetFilePaths.has(thread.filePath) &&
-            isThreadOutdated(thread, fileLineIndexByPath.get(thread.filePath)),
+          id,
+          file: place.file,
+          line: place.start === place.end ? place.start : [place.start, place.end],
+          side: place.side,
+          codeContent: code,
+          isOutdated: isInDiff && isOutdated(place, code, fileLineIndexByPath.get(place.file)),
           isNew: newMessageIds.length > 0,
           newMessageIds,
-          isUnsent: isUnsent(thread.messages.at(-1), lastSubmittedAt),
+          isUnsent: isUnsent(messages.at(-1)),
           // Removed lines say where they were, never a line number that's now other code.
           wasAt:
             pinned?.removedIn === undefined
               ? undefined
-              : askPlace(thread.filePath, pinned, pinned.removedIn).text,
-          messages: thread.messages,
+              : askPlace(place.file, pinned, pinned.removedIn).text,
+          messages,
         };
       }),
-    [threads, threadHistories, fileLineIndexByPath, widgetFilePaths, lastSubmittedAt],
+    [comments, threadHistories, fileLineIndexByPath, widgetFilePaths, latest],
   );
   const showAuthorBadges = useMemo(
     () => hasMultipleCommentAuthors(normalizedThreads.flatMap((thread) => thread.messages)),

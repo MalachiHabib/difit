@@ -1,4 +1,5 @@
-import type { DiffCommentThread, DiffFile } from '../../types/diff';
+import type { CommentPlace } from '../../review/model';
+import type { DiffFile } from '../../types/diff';
 
 export interface FileLineIndex {
   old: Map<number, string>;
@@ -31,25 +32,20 @@ export function buildFileLineIndex(file: DiffFile): FileLineIndex {
   return { old: oldIndex, new: newIndex };
 }
 
-export function isThreadOutdated(
-  thread: DiffCommentThread,
+/** Whether the lines at a place no longer read as `code` did when the comment was written. */
+export function isOutdated(
+  { side, start, end }: CommentPlace,
+  code: string | undefined,
   index: FileLineIndex | undefined,
 ): boolean {
-  const snapshot = thread.codeSnapshot?.content;
-  if (snapshot === undefined) return false;
-
+  if (code === undefined) return false;
   if (!index) return true;
 
-  const sideIndex = thread.position.side === 'old' ? index.old : index.new;
-  const range =
-    typeof thread.position.line === 'number'
-      ? { start: thread.position.line, end: thread.position.line }
-      : thread.position.line;
+  const sideIndex = side === 'old' ? index.old : index.new;
+  const snapshotLines = splitSnapshot(code);
 
-  const snapshotLines = splitSnapshot(snapshot);
-
-  for (let i = 0; i <= range.end - range.start; i++) {
-    const current = sideIndex.get(range.start + i);
+  for (let i = 0; i <= end - start; i++) {
+    const current = sideIndex.get(start + i);
     if (current === undefined) continue;
     const expected = snapshotLines[i] ?? '';
     if (trimTrailingWhitespace(current) !== expected) return true;

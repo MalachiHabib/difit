@@ -1,8 +1,7 @@
+import type { CommentThread } from '../../types';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
-
-import type { CommentThread } from '../../../types/diff';
 
 import { CommentThreadCard } from './CommentThreadCard';
 
@@ -11,23 +10,19 @@ const mockThread: CommentThread = {
   file: 'src/client/components/CommentThreadCard.tsx',
   line: 80,
   side: 'new',
-  createdAt: '2024-01-01T00:00:00Z',
-  updatedAt: '2024-01-01T00:00:00Z',
   codeContent: 'const value = 1;',
   messages: [
     {
       id: 'message-1',
       body: 'Root comment',
       author: 'User',
-      createdAt: '2024-01-01T00:00:00Z',
-      updatedAt: '2024-01-01T00:00:00Z',
+      at: '2024-01-01T00:00:00Z',
     },
     {
       id: 'message-2',
       body: 'Reply comment',
       author: 'Reviewer',
-      createdAt: '2024-01-01T00:01:00Z',
-      updatedAt: '2024-01-01T00:01:00Z',
+      at: '2024-01-01T00:01:00Z',
     },
   ],
 };

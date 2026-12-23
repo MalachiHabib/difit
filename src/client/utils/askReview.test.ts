@@ -1,8 +1,9 @@
+import type { RoundThread, ThreadHistory } from './rounds';
+import { WHOLE_REVIEW } from '../../review/comments';
+import type { CommentThread } from '../types';
 import { describe, expect, it } from 'vitest';
 
-import type { CommentThread, DiffChunk, DiffLine } from '../../types/diff';
-import { GENERAL_THREAD_PATH } from '../../utils/commentFormatting';
-import type { RoundThread, ThreadHistory } from '../hooks/useRounds';
+import type { DiffChunk, DiffLine } from '../../types/diff';
 
 import {
   addressedComments,
@@ -26,12 +27,11 @@ const thread = (file: string): CommentThread =>
   ({ id: 't', file, line: 6, side: 'new', messages: [] }) as unknown as CommentThread;
 const part = (file: string, replies = 1): RoundThread => ({
   thread: thread(file),
-  sent: [{ id: 's', body: 'x', author: 'User', createdAt: '', updatedAt: '' }],
+  sent: [{ id: 's', body: 'x', author: 'User', at: '' }],
   replies: Array.from({ length: replies }, (_, i) => ({
     id: `r${i}`,
     body: 'done',
-    createdAt: '',
-    updatedAt: '',
+    at: '',
   })),
 });
 const history = (patch: Partial<ThreadHistory>): ThreadHistory => ({
@@ -163,7 +163,7 @@ describe('changeAt', () => {
 
 describe('sourcesOf', () => {
   const contents = [1, 2].map((n) => ({
-    round: { n, sentAt: '' },
+    round: { n, send: n, sentAt: '' },
     threads: n === 1 ? [part('a.ts')] : [],
     general: [],
     fromAgent: [],
@@ -186,7 +186,7 @@ describe('sourcesOf', () => {
 
 describe('addressedComments', () => {
   const round = (n: number, sent: boolean, doneAt?: string) => ({
-    round: { n, sentAt: '', doneAt },
+    round: { n, send: n, sentAt: '', doneAt },
     threads: sent ? [part('a.ts')] : [],
     general: [],
     fromAgent: [],
@@ -217,7 +217,7 @@ describe('addressedComments', () => {
   it('leaves one you followed up on, sent or not', () => {
     const contents = [round(1, true, 'x')];
     expect(ids({ contents, drafts: [part('a.ts')] }, changedIn(1))).toEqual([]);
-    const later = [{ ...contents[0]!, next: { n: 2, sentAt: '' } }, round(2, true, 'x')];
+    const later = [{ ...contents[0]!, next: { n: 2, send: 2, sentAt: '' } }, round(2, true, 'x')];
     expect(ids({ contents: later, drafts: [] }, changedIn(1))).toEqual([]);
   });
 });
@@ -268,11 +268,11 @@ describe('viewsNamed', () => {
 describe('followUpOn', () => {
   const said = (id: string, body: string): RoundThread => ({
     thread: { ...thread('src/a.ts'), id },
-    sent: [{ id: `${id}-m`, body, author: 'User', createdAt: '', updatedAt: '' }],
+    sent: [{ id: `${id}-m`, body, author: 'User', at: '' }],
     replies: [],
   });
   const round = (n: number, threads: RoundThread[]) => ({
-    round: { n, sentAt: '' },
+    round: { n, send: n, sentAt: '' },
     threads,
     general: [],
     fromAgent: [],
@@ -359,7 +359,7 @@ describe('wholeFileRows', () => {
 
 describe('draftSummary', () => {
   it('counts line comments and whole-change comments apart', () => {
-    expect(draftSummary([part('src/a.ts'), part('src/b.ts'), part(GENERAL_THREAD_PATH)])).toBe(
+    expect(draftSummary([part('src/a.ts'), part('src/b.ts'), part(WHOLE_REVIEW)])).toBe(
       '2 line comments, 1 on the whole change',
     );
     expect(draftSummary([part('src/a.ts')])).toBe('1 line comment');

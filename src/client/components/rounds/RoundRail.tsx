@@ -1,7 +1,7 @@
+import type { ThreadHistory } from '../../utils/rounds';
 import { Check, CircleDashed, Equal, GitCompare, MessageSquare, Reply, Trash2 } from 'lucide-react';
 import type { ReactNode } from 'react';
 
-import type { ThreadHistory } from '../../hooks/useRounds';
 import { askPlace, type Ask, type AskOutcome, type FollowUp } from '../../utils/askReview';
 
 import { firstLine, Kbd } from './RoundParts';

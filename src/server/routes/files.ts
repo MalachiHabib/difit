@@ -1,8 +1,9 @@
 import { Router } from 'express';
 
 import { getFileExtension } from '../../utils/fileUtils.js';
-import { repositoryRelativePath } from '../repositoryPath.js';
-import type { ReviewedDiff } from '../reviewedDiff.js';
+import { lookAround } from '../../git/lookAround.js';
+import { repositoryRelativePath } from '../../git/repositoryPath.js';
+import type { ReviewedDiff } from '../../git/reviewedDiff.js';
 
 const CONTENT_TYPES: Record<string, string> = {
   jpg: 'image/jpeg',
@@ -20,7 +21,7 @@ const CONTENT_TYPES: Record<string, string> = {
   heif: 'image/heif',
 };
 
-/** What the page asks about one file: its content, its length, and whether it is generated. */
+/** What the page asks about one file: its content, its length, whether it is generated, and the code around a spot in it. */
 export function fileRoutes({ diff, repoPath }: { diff: ReviewedDiff; repoPath: string }): Router {
   const router = Router();
 
@@ -122,6 +123,34 @@ export function fileRoutes({ diff, repoPath }: { diff: ReviewedDiff; repoPath: s
       res.send(blob);
     } catch (error) {
       console.error('Error fetching blob:', error);
+      res.status(404).json({ error: 'File not found' });
+    }
+  });
+
+  router.get('/api/look-around', async (req, res) => {
+    const { file, line, name } = req.query;
+    const path = repositoryRelativePath(repoPath, file);
+    if (diff.isStdin || !path.ok) {
+      res.status(400).json({ error: path.ok ? 'There is no code to look at' : path.error });
+      return;
+    }
+    try {
+      const around = await lookAround({
+        repoPath,
+        ref: diff.ref,
+        read: (path) => diff.readFile(path),
+        file: path.path,
+        line: Number(line) || 1,
+        name: typeof name === 'string' ? name : undefined,
+      });
+      res.json({
+        ...around,
+        code: (await diff.readFile(path.path))
+          .split('\n')
+          .slice(around.start - 1, around.end)
+          .join('\n'),
+      });
+    } catch {
       res.status(404).json({ error: 'File not found' });
     }
   });

@@ -1,11 +1,12 @@
+import type { RoundContent, ThreadHistory } from '../utils/rounds';
+import type { Message } from '../../review/model';
 import { lazy, Suspense } from 'react';
 
-import type { DiffCommentMessage, DiffLine } from '../../types/diff';
+import type { DiffLine } from '../../types/diff';
 import { CommentBodyRenderer } from '../components/comments/CommentBodyRenderer';
 import { DeleteButton } from '../components/DeleteButton';
 import { useAskChunks } from '../hooks/useAskChunks';
 import { viewIdsOf } from '../components/rounds/RoundParts';
-import type { RoundContent, ThreadHistory } from '../hooks/useRounds';
 import { viewsNamed, type Ask, type FollowUp } from '../utils/askReview';
 import { isAgentStarted } from '../utils/threadTurn';
 
@@ -48,7 +49,7 @@ export function AskStep({
   // Your part of a thread the agent started is an answer, so it needs what it answers.
   const opening = isAgentStarted(part.thread) ? part.thread.messages[0] : undefined;
   const hasCode = chunks !== null && chunks.length > 0;
-  const said = (message: DiffCommentMessage) => (
+  const said = (message: Message) => (
     <div key={message.id} className="flex items-start gap-2">
       <div className="min-w-0 flex-1">
         <CommentBodyRenderer body={message.body} syntaxTheme={syntaxTheme} />

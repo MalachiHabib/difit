@@ -1,7 +1,8 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
-import type { CommitRequest, RepoState } from '../../../utils/commitRequest';
+import type { RepoState } from '../../../git/repoState';
+import type { CommitRequest } from '../../../review/commitRequest';
 
 import { commitHeading, CommitSteps } from './CommitSteps';
 
