@@ -1,21 +1,22 @@
 import { Command } from 'commander';
 
+import { failCommand, reviewOption, reviewUrl } from './reviewClient.js';
 import { fetchFromAgent } from './utils.js';
 
 /** Creates the `commit` command, which an agent uses to propose a commit message to the reviewer. */
 export function createCommitCommand(): Command {
   const commit = new Command('commit').description(
-    'Propose a commit message to the reviewer on a running reins server',
+    'Propose a commit message to the reviewer on an open review',
   );
 
   commit
     .command('propose')
     .description('Show a commit message to the reviewer for approval')
-    .requiredOption('--port <port>', 'port of the running reins server', parseInt)
+    .addOption(reviewOption())
     .requiredOption('--message <message>', 'the proposed commit message')
-    .action(async (opts: { port: number; message: string }) => {
+    .action(async (opts: { review: string; message: string }) => {
       try {
-        const response = await fetchFromAgent(`http://localhost:${opts.port}/api/commit/proposal`, {
+        const response = await fetchFromAgent(reviewUrl(opts.review, '/api/commit/proposal'), {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ message: opts.message }),
@@ -26,14 +27,7 @@ export function createCommitCommand(): Command {
         }
         console.log('Proposed. Wait for the reviewer with `reins comment wait`.');
       } catch (error) {
-        const reason =
-          error instanceof TypeError && error.message.includes('fetch failed')
-            ? `Cannot connect to reins server on port ${opts.port}. Is the server running?`
-            : error instanceof Error
-              ? error.message
-              : 'Unknown error';
-        console.error(`Error: ${reason}`);
-        process.exit(1);
+        failCommand(error);
       }
     });
 

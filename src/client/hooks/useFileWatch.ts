@@ -1,222 +1,67 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 
-import { DiffMode, type ClientWatchState, type WatchEvent } from '../../types/watch.js';
-import { resolveEventSourceUrl } from '../utils/eventSourceUrl';
+import { useLiveEvents } from './useLiveEvents';
 
-interface FileWatchHook {
+type FileWatchHandlers = {
+  onReload: () => Promise<void>;
+  onCommentsChanged: () => Promise<void>;
+  onNoiseChanged: () => void;
+  onCommitChanged: () => void;
+  onLooksChanged: () => void;
+};
+
+/** Follows the review's live events. `shouldReload` says the diff on screen is out of date. */
+export function useFileWatch(handlers: FileWatchHandlers): {
   shouldReload: boolean;
-  isConnected: boolean;
-  error: string | null;
-  reload: () => void;
-  watchState: ClientWatchState;
-}
+  reload: () => Promise<void>;
+} {
+  const [shouldReload, setShouldReload] = useState(false);
+  const isReloading = useRef(false);
 
-export function useFileWatch(
-  onReload?: () => Promise<void>,
-  onCommentsChanged?: () => Promise<void>,
-  onNoiseChanged?: () => void,
-  onCommitChanged?: () => void,
-  onLooksChanged?: () => void,
-): FileWatchHook {
-  const onNoiseChangedRef = useRef(onNoiseChanged);
-  onNoiseChangedRef.current = onNoiseChanged;
-  const onCommitChangedRef = useRef(onCommitChanged);
-  onCommitChangedRef.current = onCommitChanged;
-  const onLooksChangedRef = useRef(onLooksChanged);
-  onLooksChangedRef.current = onLooksChanged;
-  const eventSourceRef = useRef<EventSource | null>(null);
-  const reconnectTimeoutRef = useRef<NodeJS.Timeout | null>(null);
-  const reconnectAttemptsRef = useRef(0);
-  const maxReconnectAttempts = 5;
-  const reconnectDelay = 3000; // 3 seconds
-
-  const [watchState, setWatchState] = useState<ClientWatchState>({
-    isWatchEnabled: false,
-    diffMode: DiffMode.DEFAULT,
-    shouldReload: false,
-    isReloading: false,
-    lastChangeTime: null,
-    lastChangeType: null,
-    connectionStatus: 'disconnected',
+  useLiveEvents((event) => {
+    switch (event.type) {
+      case 'reconnected':
+        setShouldReload(true);
+        void handlers.onCommentsChanged();
+        handlers.onNoiseChanged();
+        handlers.onCommitChanged();
+        handlers.onLooksChanged();
+        break;
+      case 'reload':
+        setShouldReload(true);
+        break;
+      case 'error':
+        console.error('File watch error:', event.message);
+        break;
+      case 'commentsChanged':
+        void handlers.onCommentsChanged();
+        break;
+      case 'noiseChanged':
+        handlers.onNoiseChanged();
+        break;
+      case 'commitChanged':
+        handlers.onCommitChanged();
+        break;
+      case 'looksChanged':
+        handlers.onLooksChanged();
+        break;
+    }
   });
 
-  const [error, setError] = useState<string | null>(null);
-
-  const connectToWatch = useCallback(() => {
-    if (eventSourceRef.current) {
-      return; // Already connected
-    }
-
+  const { onReload } = handlers;
+  const reload = useCallback(async () => {
+    if (isReloading.current) return;
+    isReloading.current = true;
+    // Cleared first, so a change that lands during the reload asks for another one.
+    setShouldReload(false);
     try {
-      const eventSource = new EventSource(resolveEventSourceUrl('/api/watch'));
-      eventSourceRef.current = eventSource;
-
-      eventSource.onopen = () => {
-        console.log('Connected to file watch service');
-        setWatchState((prev) => ({
-          ...prev,
-          connectionStatus: 'connected',
-        }));
-        reconnectAttemptsRef.current = 0;
-        setError(null);
-      };
-
-      eventSource.onmessage = (event) => {
-        try {
-          // oxlint-disable-next-line typescript/no-unsafe-assignment
-          const data: WatchEvent = JSON.parse(event.data as string);
-
-          switch (data.type) {
-            case 'connected':
-              setWatchState((prev) => ({
-                ...prev,
-                isWatchEnabled: true,
-                diffMode: data.diffMode,
-                connectionStatus: 'connected',
-              }));
-              break;
-
-            case 'reload':
-              console.log('File changes detected, showing reload button:', data.changeType);
-              setWatchState((prev) => ({
-                ...prev,
-                shouldReload: true,
-                lastChangeTime: new Date(),
-                lastChangeType: data.changeType,
-              }));
-              break;
-
-            case 'error':
-              console.error('File watch error:', data.message);
-              setError(data.message || 'File watch error occurred');
-              break;
-
-            case 'commentsChanged':
-              if (onCommentsChanged) {
-                void onCommentsChanged();
-              }
-              break;
-
-            case 'noiseChanged':
-              onNoiseChangedRef.current?.();
-              break;
-
-            case 'commitChanged':
-              onCommitChangedRef.current?.();
-              break;
-
-            case 'looksChanged':
-              onLooksChangedRef.current?.();
-              break;
-          }
-        } catch (parseError) {
-          console.error('Error parsing watch event:', parseError);
-        }
-      };
-
-      eventSource.onerror = () => {
-        console.log('File watch connection lost');
-        setWatchState((prev) => ({
-          ...prev,
-          connectionStatus: 'disconnected',
-        }));
-
-        // Close the current connection
-        if (eventSourceRef.current) {
-          eventSourceRef.current.close();
-          eventSourceRef.current = null;
-        }
-
-        // Attempt to reconnect
-        if (reconnectAttemptsRef.current < maxReconnectAttempts) {
-          setWatchState((prev) => ({
-            ...prev,
-            connectionStatus: 'reconnecting',
-          }));
-
-          reconnectAttemptsRef.current += 1;
-
-          reconnectTimeoutRef.current = setTimeout(() => {
-            console.log(
-              `Attempting to reconnect to file watch service (${reconnectAttemptsRef.current}/${maxReconnectAttempts})...`,
-            );
-            // oxlint-disable-next-line react-hooks-js/immutability -- connectToWatch is defined when setTimeout callback runs
-            connectToWatch();
-          }, reconnectDelay);
-        } else {
-          console.error('Max reconnection attempts reached');
-          setError('Lost connection to file watch service');
-        }
-      };
-    } catch (connectionError) {
-      console.error('Failed to connect to file watch service:', connectionError);
-      setError('Failed to connect to file watch service');
+      await onReload();
+    } catch (error) {
+      console.error('Reload failed:', error);
+    } finally {
+      isReloading.current = false;
     }
-  }, [maxReconnectAttempts, onCommentsChanged, reconnectDelay]);
+  }, [onReload]);
 
-  const handleReload = useCallback(async () => {
-    if (watchState.isReloading) {
-      return; // Already reloading
-    }
-
-    setWatchState((prev) => ({
-      ...prev,
-      isReloading: true,
-    }));
-
-    try {
-      if (onReload) {
-        await onReload();
-      }
-
-      // Reset reload state after successful reload
-      setWatchState((prev) => ({
-        ...prev,
-        shouldReload: false,
-        isReloading: false,
-        lastChangeTime: null,
-        lastChangeType: null,
-      }));
-    } catch (reloadError) {
-      console.error('Reload failed:', reloadError);
-      setError('Failed to reload diff data');
-
-      setWatchState((prev) => ({
-        ...prev,
-        isReloading: false,
-      }));
-    }
-  }, [onReload, watchState.isReloading]);
-
-  const cleanup = () => {
-    if (eventSourceRef.current) {
-      eventSourceRef.current.close();
-      eventSourceRef.current = null;
-    }
-
-    if (reconnectTimeoutRef.current) {
-      clearTimeout(reconnectTimeoutRef.current);
-      reconnectTimeoutRef.current = null;
-    }
-  };
-
-  // Initialize connection
-  useEffect(() => {
-    connectToWatch();
-
-    return cleanup;
-  }, [connectToWatch]);
-
-  // Cleanup on unmount
-  useEffect(() => {
-    return cleanup;
-  }, []);
-
-  return {
-    shouldReload: watchState.shouldReload,
-    isConnected: watchState.connectionStatus === 'connected',
-    error,
-    reload: handleReload,
-    watchState,
-  };
+  return { shouldReload, reload };
 }

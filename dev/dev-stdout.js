@@ -1,5 +1,4 @@
-const CLI_SERVER_URL_PATTERN = /^🚀 reins server started on (https?:\/\/\S+)$/;
-const PORT_RETRY_PATTERN = /^Port \d+ is busy, trying \d+\.\.\.$/;
+const CLI_SERVER_URL_PATTERN = /^🚀 Review open on (https?:\/\/\S+)$/;
 
 /**
  * @param {{
@@ -40,9 +39,7 @@ export function createCliStdoutProxy({ onServerUrl, onOutput }) {
       onServerUrl(detectedServerUrl);
     }
 
-    const shouldHidePortRetryLine = !detectedServerUrl && PORT_RETRY_PATTERN.test(line);
-
-    if (shouldHideServerUrlLine || shouldHidePortRetryLine) {
+    if (shouldHideServerUrlLine) {
       pendingBlankLines = 0;
       return;
     }

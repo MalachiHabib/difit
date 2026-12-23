@@ -9,6 +9,7 @@ import { CommentBodyRenderer } from './CommentBodyRenderer';
 import { CommentForm } from './CommentForm';
 import { EnhancedPrismSyntaxHighlighter } from './EnhancedPrismSyntaxHighlighter';
 import type { AppearanceSettings } from './SettingsModal';
+import { useReviewUrl } from '../contexts/ReviewUrlContext';
 
 const CODE =
   'min-w-0 flex-1 whitespace-pre-wrap break-all pr-3 [&_code]:!bg-transparent [&_pre]:m-0 [&_pre]:!bg-transparent [&_pre]:p-0';
@@ -41,10 +42,11 @@ type RoundFile = {
   now: (line: number) => number | undefined;
 };
 
-const blob = async (file: string, ref: string): Promise<string | null> => {
-  const response = await fetch(
-    `/api/blob/${encodeURIComponent(file)}?ref=${encodeURIComponent(ref)}`,
-  );
+const blobPath = (file: string, ref: string) =>
+  `/api/blob/${encodeURIComponent(file)}?ref=${encodeURIComponent(ref)}`;
+
+const readText = async (url: string): Promise<string | null> => {
+  const response = await fetch(url);
   return response.ok ? response.text() : null;
 };
 
@@ -52,12 +54,13 @@ const blob = async (file: string, ref: string): Promise<string | null> => {
 function useRoundFile(file: string, at: string, roundDiffUrl: string) {
   const [data, setData] = useState<RoundFile | null>(null);
   const [failed, setFailed] = useState(false);
+  const reviewUrl = useReviewUrl();
   useEffect(() => {
     let cancelled = false;
     const load = async () => {
       const [then, latest, diff] = await Promise.all([
-        blob(file, at),
-        at === 'working' ? null : blob(file, 'working'),
+        readText(reviewUrl(blobPath(file, at))),
+        at === 'working' ? null : readText(reviewUrl(blobPath(file, 'working'))),
         fetch(roundDiffUrl).then((r) =>
           r.ok ? (r.json() as Promise<{ files?: DiffFile[] }>) : { files: [] },
         ),
@@ -75,7 +78,7 @@ function useRoundFile(file: string, at: string, roundDiffUrl: string) {
     return () => {
       cancelled = true;
     };
-  }, [file, at, roundDiffUrl]);
+  }, [file, at, roundDiffUrl, reviewUrl]);
   return { data, failed };
 }
 

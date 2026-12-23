@@ -17,13 +17,17 @@ export function fetchClientSettings(): Promise<Record<string, unknown> | null> {
       }
       const data: unknown = await response.json();
       if (isPlainObject(data) && isPlainObject(data.client)) {
-        return data.client;
+        // A change made here may not have reached the server yet.
+        return { ...data.client, ...pendingPatch };
       }
     } catch {
       // No API server (static demo site) or the request failed.
     }
     return null;
-  })();
+  })().finally(() => {
+    // Only callers at the same moment share an answer: the settings can change at any time.
+    cachedSettings = null;
+  });
   return cachedSettings;
 }
 
@@ -54,6 +58,11 @@ export function saveClientSettings(patch: Record<string, unknown>): void {
       }
     })();
   }, FLUSH_DELAY_MS);
+}
+
+/** Whether a change to this setting is still waiting to be saved. */
+export function hasUnsavedClientSetting(key: string): boolean {
+  return key in pendingPatch;
 }
 
 export function resetClientSettingsForTests(): void {

@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { DEFAULT_DIFF_VIEW_MODE } from '../../utils/diffMode';
 
 import type { DiffViewerBodyProps } from './types';
+import { useReviewUrl } from '../contexts/ReviewUrlContext';
 
 interface ImageInfo {
   width?: number;
@@ -10,14 +11,14 @@ interface ImageInfo {
   size?: number;
 }
 
-const imageBlobUrl = (path: string, ref: string): string => `/api/blob/${path}?ref=${ref}`;
-
 export function ImageDiffViewer({
   file,
   diffMode,
   baseCommitish,
   targetCommitish,
 }: DiffViewerBodyProps) {
+  const reviewUrl = useReviewUrl();
+  const imageBlobUrl = (path: string, ref: string) => reviewUrl(`/api/blob/${path}?ref=${ref}`);
   const mode = diffMode ?? DEFAULT_DIFF_VIEW_MODE;
   const isDeleted = file.status === 'deleted';
   const isAdded = file.status === 'added';

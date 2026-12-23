@@ -1,14 +1,10 @@
 import { execFileSync } from 'child_process';
 import { createHash } from 'crypto';
-import { type Server } from 'http';
-import { basename, join, dirname, isAbsolute, resolve, sep } from 'path';
-import { fileURLToPath } from 'url';
+import { basename, dirname, isAbsolute, resolve, sep } from 'path';
 
-import express, { type Express } from 'express';
-import open from 'open';
+import express, { type Router } from 'express';
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = dirname(__filename);
+import type { ReviewOptions, ReviewSummary } from '../types/reviews.js';
 import { DiffMode } from '../types/watch.js';
 import { formatCommentsOutput, GENERAL_THREAD_PATH } from '../utils/commentFormatting.js';
 import {
@@ -24,16 +20,15 @@ import {
 } from '../utils/commentImports.js';
 import { formatHeldSpots, formatQuestion, isOpenLook, isWaiting } from '../utils/looks.js';
 import { createId } from '../utils/createId.js';
-import { AGENT_HEADER, type ReviewSubmissions } from '../utils/agentStatus.js';
+import { AGENT_HEADER, getAgentState, type ReviewSubmissions } from '../utils/agentStatus.js';
 import { getFileExtension } from '../utils/fileUtils.js';
 
-import { FileWatcherService } from './file-watcher.js';
+import { type EventClient, FileWatcherService } from './file-watcher.js';
 import { enclosing, lookAround } from './lookAround.js';
 import { WidgetFiles } from './widgetFiles.js';
 import { GitDiffParser } from './git-diff.js';
 import { ReviewStore, type ReviewRound } from './reviewStore.js';
 import { headCommit, readRepoState } from './repoState.js';
-import { pickSessionHue } from './sessionRegistry.js';
 import { parseChanges, patchBetween, snapshotWorkingTree } from './snapshot.js';
 import {
   buildThreadHistory,
@@ -44,7 +39,7 @@ import {
   type Stop,
   type ThreadHistory,
 } from './threadHistory.js';
-import { parseUserSettingsPatch, readUserConfig, updateUserClientSettings } from './user-config.js';
+import { readUserConfig, updateUserClientSettings } from './user-config.js';
 
 import {
   type BaseMode,
@@ -52,7 +47,6 @@ import {
   type CommentThread,
   type DiffCommentThread,
   type DiffResponse,
-  type CodeView,
   type DiffSelection,
   type GeneratedStatusResponse,
   type ReviewWidget,
@@ -64,32 +58,25 @@ import {
   getDiffSelectionKey,
 } from '../utils/diffSelection.js';
 
-interface ServerOptions {
-  selection?: DiffSelection;
-  stdinDiff?: string;
-  preferredPort?: number;
-  host?: string;
-  openBrowser?: boolean;
-  ignoreWhitespace?: boolean;
-  clearComments?: boolean;
-  commentImports?: CommentImport[];
-  keepAlive?: boolean;
-  diffMode?: DiffMode;
-  repoPath?: string;
-  contextLines?: number;
-  /** The view every file opens in, over the reviewer's saved choice. */
-  view?: CodeView;
-  title?: string;
-  description?: string;
-  widgets?: ReviewWidget[];
-  /** Widget files, read again on each diff load so edits show without a relaunch. */
-  widgetFiles?: string[];
-}
+/** One open review: its API, and what the server needs to list it and end it. */
+export type Review = {
+  /** The review's API, under `/api`. */
+  router: Router;
+  isEmpty: boolean;
+  summary: () => Omit<ReviewSummary, 'id' | 'startedAt'>;
+  /** Sends a page this review's live events until it disconnects. */
+  connect: (page: EventClient) => void;
+  disconnect: (page: EventClient) => void;
+  /** The comments as text, for the terminal the review was started from. */
+  commentsText: () => string;
+  /** Stops watching files. */
+  close: () => Promise<void>;
+};
 
 const WORKING_TREE_TARGETS = new Set(['working', 'staged', '.']);
 
 /** Gets the name of the branch under review. If the target is the working tree, returns the checked-out branch, or the target itself when that can't be read. */
-export function branchLabel(repoPath: string, target: string | undefined): string | undefined {
+function branchLabel(repoPath: string, target: string | undefined): string | undefined {
   if (!target || !WORKING_TREE_TARGETS.has(target)) return target;
   try {
     return execFileSync('git', ['rev-parse', '--abbrev-ref', 'HEAD'], {
@@ -185,11 +172,9 @@ function createCommentSessionKey(selection: DiffSelection): string {
   return getDiffSelectionKey(selection);
 }
 
-export async function startServer(
-  options: ServerOptions,
-): Promise<{ port: number; url: string; isEmpty?: boolean; server?: Server; hue: number }> {
-  const app = express();
-  const hue = pickSessionHue();
+/** Opens a review of one diff. It keeps everything it knows to itself, so one server can hold many. */
+export async function createReview(options: ReviewOptions, hue: number): Promise<Review> {
+  const app = express.Router();
   const repositoryPath = resolve(options.repoPath ?? process.cwd());
   const repositoryId = createHash('sha256').update(repositoryPath).digest('hex');
   const sharedRepositoryId = options.stdinDiff
@@ -227,13 +212,6 @@ export async function startServer(
 
   app.use(express.json());
   app.use(express.text()); // For sendBeacon text/plain requests
-
-  app.use((_req, res, next) => {
-    res.header('Access-Control-Allow-Origin', 'http://localhost:*');
-    res.header('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
-    res.header('Access-Control-Allow-Headers', 'Origin, X-Requested-With, Content-Type, Accept');
-    next();
-  });
 
   // Counts how many times the reviewer pressed "Send to agent", so an agent can wait for the next one,
   // and tracks whether the agent is still working on the latest send.
@@ -1333,34 +1311,6 @@ export async function startServer(
     res.json(commitState());
   });
 
-  app.get('/api/user-settings', async (_req, res) => {
-    const config = await readUserConfig();
-    res.json(config);
-  });
-
-  app.put('/api/user-settings', async (req, res) => {
-    let patch: Record<string, unknown> | null;
-    try {
-      const body: unknown = typeof req.body === 'string' ? JSON.parse(req.body) : req.body;
-      patch = parseUserSettingsPatch(body);
-    } catch {
-      patch = null;
-    }
-
-    if (!patch) {
-      res.status(400).json({ error: 'Invalid user settings payload' });
-      return;
-    }
-
-    try {
-      const config = await updateUserClientSettings(patch);
-      res.json(config);
-    } catch (error) {
-      console.error('Error saving user settings:', error);
-      res.status(500).json({ error: 'Failed to save user settings' });
-    }
-  });
-
   // Adds file globs to this repo's hidden files, and tells open pages to read the noise settings again.
   // Adds widget files to this review, so a diagram or a summary page doesn't need a relaunch.
   app.post('/api/widget-files', (req, res) => {
@@ -1412,110 +1362,6 @@ export async function startServer(
     }
   });
 
-  // Function to output comments when server shuts down
-  function outputFinalComments() {
-    const session = getOrCreateCommentSession(currentCommentSelection);
-    if (session.threads.length > 0) {
-      console.log(formatCommentsOutput(session.threads.map(toCommentThread)));
-    }
-  }
-
-  // SSE endpoint for file watching
-  app.get('/api/watch', (req, res) => {
-    res.writeHead(200, {
-      'Content-Type': 'text/event-stream',
-      'Cache-Control': 'no-cache',
-      Connection: 'keep-alive',
-      'Access-Control-Allow-Origin': '*',
-    });
-
-    fileWatcher.addClient(res);
-
-    req.on('close', () => {
-      fileWatcher.removeClient(res);
-    });
-  });
-
-  // SSE endpoint to detect when tab is closed
-  app.get('/api/heartbeat', (req, res) => {
-    res.writeHead(200, {
-      'Content-Type': 'text/event-stream',
-      'Cache-Control': 'no-cache',
-      Connection: 'keep-alive',
-      'Access-Control-Allow-Origin': '*',
-    });
-
-    // Send initial heartbeat
-    res.write('data: connected\n\n');
-
-    // Send heartbeat every 5 seconds
-    const heartbeatInterval = setInterval(() => {
-      res.write('data: heartbeat\n\n');
-    }, 5000);
-
-    // When client disconnects (tab closed, navigation, etc.)
-    req.on('close', () => {
-      clearInterval(heartbeatInterval);
-      if (options.keepAlive) {
-        console.log('Client disconnected, but server is staying alive (--keep-alive)');
-        console.log('Press Ctrl+C to stop the server');
-      } else {
-        // Add a small delay to ensure any pending sendBeacon requests are processed
-        setTimeout(async () => {
-          console.log('Client disconnected, shutting down server...');
-
-          // Stop file watcher
-          await fileWatcher.stop();
-          stopWatchingWidgets();
-
-          outputFinalComments();
-          process.exit(0);
-        }, 100);
-      }
-    });
-  });
-
-  // Always runs in production mode when distributed as a CLI tool
-  const isProduction =
-    process.env.NODE_ENV === 'production' || process.env.NODE_ENV !== 'development';
-
-  if (isProduction) {
-    // Find client files relative to the CLI executable location
-    const distPath = join(__dirname, '..', 'client');
-    app.use(express.static(distPath));
-  } else {
-    app.get('/', (_req, res) => {
-      res.send(`
-        <!DOCTYPE html>
-        <html>
-          <head>
-            <title>reins - Dev Mode</title>
-          </head>
-          <body>
-            <div id="root"></div>
-            <script>
-              console.log('reins development mode');
-              console.log('Diff data available at /api/diff');
-            </script>
-          </body>
-        </html>
-      `);
-    });
-  }
-
-  const { port, url, server } = await startServerWithFallback(
-    app,
-    options.preferredPort || 4966,
-    options.host || 'localhost',
-  );
-
-  // Security warning for non-localhost binding
-  if (options.host && options.host !== '127.0.0.1' && options.host !== 'localhost') {
-    console.warn('\n⚠️  WARNING: Server is accessible from external network!');
-    console.warn(`   Binding to: ${options.host}:${port}`);
-    console.warn('   Make sure this is intended and your network is secure.\n');
-  }
-
   const stopWatchingWidgets = widgetFiles.watch(() => {
     fileWatcher.broadcast({
       type: 'reload',
@@ -1526,7 +1372,6 @@ export async function startServer(
     });
   });
 
-  // Start file watcher
   if (options.diffMode) {
     try {
       await fileWatcher.start(options.diffMode, repositoryPath, 300, invalidateCache);
@@ -1536,53 +1381,36 @@ export async function startServer(
     }
   }
 
-  // Check if diff is empty and skip browser opening
-  if (initialDiffData.isEmpty) {
-    // Don't open browser if no differences found
-  } else if (options.openBrowser) {
-    try {
-      await open(url);
-    } catch {
-      console.warn('Failed to open browser automatically');
-    }
-  }
+  const repoName = options.stdinDiff ? undefined : basename(repositoryPath);
+  const branch = options.stdinDiff
+    ? undefined
+    : branchLabel(repositoryPath, initialSelection.targetCommitish);
 
-  return { port, url, isEmpty: initialDiffData.isEmpty || false, server, hue };
-}
-
-async function startServerWithFallback(
-  app: Express,
-  preferredPort: number,
-  host: string,
-): Promise<{ port: number; url: string; server: Server }> {
-  return new Promise((resolve, reject) => {
-    // express's listen() method uses listen() method in node:net Server instance internally
-    // https://expressjs.com/en/5x/api.html#app.listen
-    // so, an error will be an instance of NodeJS.ErrnoException
-    const server = app.listen(preferredPort, host, (err: NodeJS.ErrnoException | undefined) => {
-      const displayHost = host === '0.0.0.0' ? 'localhost' : host;
-      const url = `http://${displayHost}:${preferredPort}`;
-      if (!err) {
-        resolve({ port: preferredPort, url, server });
-        return;
-      }
-
-      // Handling errors when failed to launch a server
-      switch (err.code) {
-        // Try another port until it succeeds
-        case 'EADDRINUSE': {
-          console.log(`Port ${preferredPort} is busy, trying ${preferredPort + 1}...`);
-          return startServerWithFallback(app, preferredPort + 1, host)
-            .then(({ port, url, server }) => {
-              resolve({ port, url, server });
-            })
-            .catch(reject);
-        }
-        // Unexpected error
-        default: {
-          reject(new Error(`Failed to launch a server: ${err.message}`));
-        }
-      }
-    });
-  });
+  return {
+    router: app,
+    isEmpty: initialDiffData.isEmpty ?? false,
+    summary: () => {
+      const submissions = reviewSubmissionsState();
+      return {
+        repoName,
+        branch,
+        title: options.title,
+        description: options.description,
+        hue,
+        threads: getOrCreateCommentSession(currentCommentSelection).threads.length,
+        agent: getAgentState(submissions),
+        workingSince: submissions.workingSince ?? undefined,
+      };
+    },
+    connect: (page) => fileWatcher.addClient(page),
+    disconnect: (page) => fileWatcher.removeClient(page),
+    commentsText: () => {
+      const { threads } = getOrCreateCommentSession(currentCommentSelection);
+      return threads.length > 0 ? formatCommentsOutput(threads.map(toCommentThread)) : '';
+    },
+    close: async () => {
+      stopWatchingWidgets();
+      await fileWatcher.stop();
+    },
+  };
 }

@@ -1,8 +1,7 @@
 import React, { lazy, Suspense } from 'react';
 import ReactDOM from 'react-dom/client';
-import { HotkeysProvider } from 'react-hotkeys-hook';
 
-import App from './App';
+import { Page } from './page/Page';
 import './styles/global.css';
 
 // Left out of every production build, code and all.
@@ -17,13 +16,11 @@ if (!rootElement) {
 
 ReactDOM.createRoot(rootElement).render(
   <React.StrictMode>
-    <HotkeysProvider initiallyActiveScopes={['navigation']}>
-      <App />
-      {WhatsNew && (
-        <Suspense fallback={null}>
-          <WhatsNew />
-        </Suspense>
-      )}
-    </HotkeysProvider>
+    <Page />
+    {WhatsNew && (
+      <Suspense fallback={null}>
+        <WhatsNew />
+      </Suspense>
+    )}
   </React.StrictMode>,
 );

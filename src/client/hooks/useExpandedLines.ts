@@ -7,6 +7,7 @@ import {
   type ExpandedLinesState,
   type FileExpandedState,
 } from '../../types/diff';
+import { type ReviewUrl, useReviewUrl } from '../contexts/ReviewUrlContext';
 
 const DEFAULT_EXPAND_COUNT = 20;
 
@@ -45,11 +46,14 @@ interface UseExpandedLinesResult {
 }
 
 async function fetchFileContent(
+  reviewUrl: ReviewUrl,
   filePath: string,
   commitish: string,
 ): Promise<{ lines: string[]; totalLines: number }> {
   const encodedPath = encodeURIComponent(filePath);
-  const response = await fetch(`/api/blob/${encodedPath}?ref=${encodeURIComponent(commitish)}`);
+  const response = await fetch(
+    reviewUrl(`/api/blob/${encodedPath}?ref=${encodeURIComponent(commitish)}`),
+  );
 
   if (!response.ok) {
     throw new Error(`Failed to fetch file content: ${response.statusText}`);
@@ -65,6 +69,7 @@ async function fetchFileContent(
 }
 
 async function fetchLineCount(
+  reviewUrl: ReviewUrl,
   filePath: string,
   oldRef?: string,
   newRef?: string,
@@ -76,7 +81,7 @@ async function fetchLineCount(
   if (newRef) params.set('newRef', newRef);
   if (oldPath && oldPath !== filePath) params.set('oldPath', oldPath);
 
-  const response = await fetch(`/api/line-count/${encodedPath}?${params}`);
+  const response = await fetch(reviewUrl(`/api/line-count/${encodedPath}?${params}`));
   if (!response.ok) {
     throw new Error(`Failed to fetch line count: ${response.statusText}`);
   }
@@ -88,6 +93,7 @@ export function useExpandedLines({
   targetCommitish,
   diffIdentity,
 }: UseExpandedLinesOptions): UseExpandedLinesResult {
+  const reviewUrl = useReviewUrl();
   const isStdinDiff = baseCommitish === 'stdin' || targetCommitish === 'stdin';
   const [expandedState, setExpandedState] = useState<ExpandedLinesState>({});
   const [isLoading, setIsLoading] = useState(false);
@@ -143,7 +149,7 @@ export function useExpandedLines({
         if (file.status !== 'added' && baseCommitish) {
           const oldPath = file.oldPath || file.path;
           try {
-            const { lines, totalLines } = await fetchFileContent(oldPath, baseCommitish);
+            const { lines, totalLines } = await fetchFileContent(reviewUrl, oldPath, baseCommitish);
             if (revisionGenerationRef.current !== revisionGeneration) {
               return null;
             }
@@ -159,7 +165,11 @@ export function useExpandedLines({
         // Fetch new content for modified/added/renamed files
         if (file.status !== 'deleted' && targetCommitish) {
           try {
-            const { lines, totalLines } = await fetchFileContent(file.path, targetCommitish);
+            const { lines, totalLines } = await fetchFileContent(
+              reviewUrl,
+              file.path,
+              targetCommitish,
+            );
             if (revisionGenerationRef.current !== revisionGeneration) {
               return null;
             }
@@ -183,7 +193,7 @@ export function useExpandedLines({
         pendingFetchesRef.current.delete(pendingFetchKey);
       }
     },
-    [baseCommitish, targetCommitish, isStdinDiff],
+    [baseCommitish, targetCommitish, isStdinDiff, reviewUrl],
   );
 
   const markFileUpdated = useCallback((filePath: string) => {
@@ -360,6 +370,7 @@ export function useExpandedLines({
 
       try {
         const { oldLineCount, newLineCount } = await fetchLineCount(
+          reviewUrl,
           file.path,
           oldRef,
           newRef,
@@ -389,7 +400,7 @@ export function useExpandedLines({
         console.error('Failed to prefetch line count:', error);
       }
     },
-    [baseCommitish, targetCommitish, isStdinDiff, markFileUpdated],
+    [baseCommitish, targetCommitish, isStdinDiff, markFileUpdated, reviewUrl],
   );
 
   const getExpandedCount = useCallback(

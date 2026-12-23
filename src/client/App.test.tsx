@@ -5,8 +5,6 @@ import '@testing-library/jest-dom';
 
 import { mockFetch } from '../../vitest.setup';
 import type { DiffCommentThread, DiffResponse } from '../types/diff';
-import type { ClientWatchState } from '../types/watch';
-import { DiffMode } from '../types/watch';
 
 import App from './App';
 import { useDiffComments } from './hooks/useDiffComments';
@@ -49,29 +47,15 @@ vi.mock('./hooks/useViewedFiles', () => ({
   })),
 }));
 
-const mockWatchState: ClientWatchState = {
-  isWatchEnabled: true,
-  diffMode: DiffMode.DEFAULT,
-  shouldReload: false,
-  isReloading: false,
-  lastChangeTime: null,
-  lastChangeType: null,
-  connectionStatus: 'connected',
-};
+const mockWatchState = { shouldReload: false };
 
 vi.mock('./hooks/useFileWatch', () => ({
-  useFileWatch: vi.fn((onReload?: () => Promise<void>) => ({
+  useFileWatch: vi.fn(({ onReload }: { onReload: () => Promise<void> }) => ({
     shouldReload: mockWatchState.shouldReload,
-    isConnected: true,
-    error: null,
     reload: vi.fn(async () => {
-      if (onReload) {
-        await onReload();
-      }
+      await onReload();
       mockWatchState.shouldReload = false;
-      mockWatchState.lastChangeType = null;
     }),
-    watchState: mockWatchState,
   })),
 }));
 
@@ -86,29 +70,6 @@ const mockConfirm = vi.fn();
 Object.defineProperty(window, 'confirm', {
   writable: true,
   value: mockConfirm,
-});
-
-// Mock EventSource
-class MockEventSource {
-  static instances: MockEventSource[] = [];
-  onopen: (() => void) | null = null;
-  onerror: ((err: any) => void) | null = null;
-  close = vi.fn();
-
-  constructor(url: string) {
-    this.url = url;
-    MockEventSource.instances.push(this);
-  }
-
-  url: string;
-
-  static clearInstances() {
-    MockEventSource.instances = [];
-  }
-}
-Object.defineProperty(window, 'EventSource', {
-  writable: true,
-  value: MockEventSource,
 });
 
 let mockComments: DiffCommentThread[] = [];
@@ -159,7 +120,6 @@ const renderApp = () => {
 beforeEach(() => {
   window.localStorage.clear();
   vi.unstubAllEnvs();
-  MockEventSource.clearInstances();
   mockViewedFiles = new Set<string>();
   mockHasLoadedInitialViewedFiles = true;
   mockReplaceThreads.mockReset();
@@ -417,25 +377,6 @@ describe('App Component - Clear Comments Functionality', () => {
   });
 });
 
-describe('App Component - Heartbeat Connection', () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    mockComments = [];
-    mockConfirm.mockReturnValue(false);
-    mockFetch(mockDiffResponse);
-  });
-
-  it('uses the direct API url for heartbeat when configured in development', async () => {
-    vi.stubEnv('VITE_REINS_API_URL', 'http://localhost:4969');
-
-    renderApp();
-
-    await waitFor(() => {
-      expect(MockEventSource.instances[0]?.url).toBe('http://localhost:4969/api/heartbeat');
-    });
-  });
-});
-
 describe('App Component - Initial file collapsing', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -596,7 +537,6 @@ describe('App Component - Diff Mode Persistence', () => {
     mockClearAllComments.mockReset();
     mockConfirm.mockReturnValue(false);
     mockWatchState.shouldReload = true;
-    mockWatchState.lastChangeType = 'file';
     mockFetch(mockDiffResponse);
 
     renderApp();
@@ -620,7 +560,6 @@ describe('App Component - Diff Mode Persistence', () => {
       expect(unifiedButton).toHaveClass('bg-github-accent');
     });
     mockWatchState.shouldReload = false;
-    mockWatchState.lastChangeType = null;
   });
 });
 

@@ -32,8 +32,8 @@ To run while developing, run `pnpm dev`.
 
 ## Settings
 
-- `REINS_HUB_PORT`: the hub's port (default `4960`).
-- `REINS_CONFIG_DIR`: where settings and running sessions are kept (default `~/.reins`).
+- `REINS_HUB_PORT`: the port reins runs on (default `4960`).
+- `REINS_CONFIG_DIR`: where settings are kept (default `~/.reins`).
 
 ## License
 

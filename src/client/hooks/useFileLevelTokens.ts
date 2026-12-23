@@ -5,6 +5,7 @@ import { type DiffFile } from '../../types/diff';
 import { getPrismLanguageFromFilename } from '../utils/languageDetection';
 import { loadPrismLanguage } from '../utils/languageLoader';
 import Prism from '../utils/prism';
+import { useReviewUrl } from '../contexts/ReviewUrlContext';
 
 type LineTokensGetter = (lineNumber: number) => Token[] | null;
 
@@ -19,11 +20,9 @@ const EMPTY: FileLevelTokens = { getOldTokens: null, getNewTokens: null };
 // of highlighting the entire blob; these fall back to per-line highlighting.
 const MAX_WHOLE_FILE_LINES = 2000;
 
-async function fetchBlobText(filePath: string, ref: string): Promise<string | null> {
+async function fetchBlobText(url: string): Promise<string | null> {
   try {
-    const response = await fetch(
-      `/api/blob/${encodeURIComponent(filePath)}?ref=${encodeURIComponent(ref)}`,
-    );
+    const response = await fetch(url);
     if (!response.ok) return null;
     return await response.text();
   } catch {
@@ -58,6 +57,7 @@ export function useFileLevelTokens({
   targetCommitish,
   reloadKey,
 }: UseFileLevelTokensParams): FileLevelTokens {
+  const reviewUrl = useReviewUrl();
   const language = useMemo(() => getPrismLanguageFromFilename(file.path), [file.path]);
   const isStdinDiff = baseCommitish === 'stdin' || targetCommitish === 'stdin';
 
@@ -93,6 +93,8 @@ export function useFileLevelTokens({
       return;
     }
     let cancelled = false;
+    const blobUrl = (path: string, ref: string) =>
+      reviewUrl(`/api/blob/${encodeURIComponent(path)}?ref=${encodeURIComponent(ref)}`);
     const needOld = file.status !== 'added' && !!baseCommitish;
     const needNew = file.status !== 'deleted' && !!targetCommitish;
     setOldContent(null);
@@ -100,12 +102,12 @@ export function useFileLevelTokens({
 
     if (needOld) {
       const oldPath = file.oldPath || file.path;
-      void fetchBlobText(oldPath, baseCommitish as string).then((text) => {
+      void fetchBlobText(blobUrl(oldPath, baseCommitish as string)).then((text) => {
         if (!cancelled) setOldContent(text);
       });
     }
     if (needNew) {
-      void fetchBlobText(file.path, targetCommitish as string).then((text) => {
+      void fetchBlobText(blobUrl(file.path, targetCommitish as string)).then((text) => {
         if (!cancelled) setNewContent(text);
       });
     }
@@ -121,6 +123,7 @@ export function useFileLevelTokens({
     targetCommitish,
     reloadKey,
     isStdinDiff,
+    reviewUrl,
   ]);
 
   const oldTokens = useMemo<Token[][] | null>(() => {

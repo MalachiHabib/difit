@@ -12,7 +12,7 @@ process.env.VITEST_SERVER_TEST = 'true';
 import type { CommitState } from '../utils/commitRequest.js';
 import { createDiffSelection } from '../utils/diffSelection.js';
 
-import { startServer } from './server.js';
+import { serveReview } from './testReview.js';
 
 const { fetch } = await import('undici');
 
@@ -30,12 +30,9 @@ describe('finishing a review', () => {
     execFileSync('git', args, { cwd: repo, encoding: 'utf8', env, stdio: 'pipe' }).trim();
 
   const launch = async () => {
-    const started = await startServer({
+    const started = await serveReview({
       selection: createDiffSelection('HEAD', '.'),
       repoPath: repo,
-      preferredPort: 9310,
-      openBrowser: false,
-      keepAlive: true,
     });
     server = started.server;
     base = `http://localhost:${started.port}`;

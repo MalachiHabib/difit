@@ -7,32 +7,14 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 // Set environment variable to skip fetch mocking
 process.env.VITEST_SERVER_TEST = 'true';
 
-import { startServer } from './server.js';
+import { serveReview } from './testReview.js';
+import { readUserConfig } from './user-config.js';
 import type { CommentImport } from '../types/diff.js';
 
 // Add fetch polyfill for Node.js test environment
 const { fetch } = await import('undici');
 globalThis.fetch = fetch as any;
 const parserInstances = vi.hoisted(() => [] as any[]);
-
-// Helper function to get available port
-async function getAvailablePort(preferredPort: number): Promise<number> {
-  let port = preferredPort;
-  const maxAttempts = 10;
-
-  for (let i = 0; i < maxAttempts; i++) {
-    try {
-      await fetch(`http://localhost:${port}`);
-      // If we get here, port is in use, try next one
-      port++;
-    } catch {
-      // Port is available
-      return port;
-    }
-  }
-
-  return port;
-}
 
 // Mock GitDiffParser
 // Keep reviews in memory, so tests don't write into the repository they run in.
@@ -131,11 +113,7 @@ function toThread(
 describe('Server Integration Tests', () => {
   describe('Comments API', () => {
     it('should accept properly formatted comments', async () => {
-      const port = await getAvailablePort(4966);
-      const result = await startServer({
-        preferredPort: port,
-        openBrowser: false,
-      });
+      const result = await serveReview({});
 
       try {
         const comments = [
@@ -214,11 +192,7 @@ describe('Server Integration Tests', () => {
     };
 
     it('merges concurrent agent additions instead of clobbering on a stale push', async () => {
-      const port = await getAvailablePort(4966);
-      const result = await startServer({
-        preferredPort: port,
-        openBrowser: false,
-      });
+      const result = await serveReview({});
 
       try {
         // Browser establishes a thread; it now knows version 1.
@@ -268,11 +242,7 @@ describe('Server Integration Tests', () => {
     });
 
     it('replaces (honoring deletions) when the push version matches', async () => {
-      const port = await getAvailablePort(4966);
-      const result = await startServer({
-        preferredPort: port,
-        openBrowser: false,
-      });
+      const result = await serveReview({});
 
       try {
         await postThreads(result.port, [makeThread('t1', 'src/a.ts', 10, 'human thread')]);
@@ -298,11 +268,7 @@ describe('Server Integration Tests', () => {
     });
 
     it('bumps the version when a reply is imported (so the change is broadcast)', async () => {
-      const port = await getAvailablePort(4966);
-      const result = await startServer({
-        preferredPort: port,
-        openBrowser: false,
-      });
+      const result = await serveReview({});
 
       try {
         await postThreads(result.port, [makeThread('t1', 'src/a.ts', 10, 'human thread')]);
@@ -362,58 +328,9 @@ describe('Server Integration Tests', () => {
   });
 
   describe('Server startup', () => {
-    it('starts on preferred port', async () => {
-      // Use a high port number to avoid conflicts
-      const preferredPort = 9000;
-      const result = await startServer({
-        selection: { targetCommitish: 'HEAD', baseCommitish: 'HEAD^' },
-        preferredPort,
-      });
-      servers.push(result.server); // Track for cleanup
-
-      expect(result.port).toBeGreaterThanOrEqual(preferredPort);
-      expect(result.url).toContain('http://localhost:');
-      expect(result.isEmpty).toBe(false);
-    });
-
-    it('falls back to next port when preferred is occupied', async () => {
-      // Use high port numbers to avoid conflicts
-      const preferredPort = 9010;
-
-      // Start server on port 9010
-      const firstServer = await startServer({
-        selection: { targetCommitish: 'HEAD', baseCommitish: 'HEAD^' },
-        preferredPort,
-      });
-      servers.push(firstServer.server);
-
-      // Try to start another server on the same port
-      const secondServer = await startServer({
-        selection: { targetCommitish: 'HEAD', baseCommitish: 'HEAD^' },
-        preferredPort,
-      });
-      servers.push(secondServer.server);
-
-      expect(firstServer.port).toBeGreaterThanOrEqual(preferredPort);
-      expect(secondServer.port).toBe(firstServer.port + 1);
-      expect(secondServer.url).toBe(`http://localhost:${secondServer.port}`);
-    });
-
-    it('binds to specified host', async () => {
-      const result = await startServer({
-        selection: { targetCommitish: 'HEAD', baseCommitish: 'HEAD^' },
-        host: '0.0.0.0',
-        preferredPort: 9020,
-      });
-      servers.push(result.server);
-
-      expect(result.url).toContain('http://localhost:'); // Display host conversion
-    });
-
     it('passes context lines to the initial diff load', async () => {
-      const result = await startServer({
+      const result = await serveReview({
         selection: { targetCommitish: 'HEAD', baseCommitish: 'HEAD^' },
-        preferredPort: 9025,
         contextLines: 4,
       });
       servers.push(result.server);
@@ -431,9 +348,8 @@ describe('Server Integration Tests', () => {
     let port: number;
 
     beforeEach(async () => {
-      const result = await startServer({
+      const result = await serveReview({
         selection: { targetCommitish: 'HEAD', baseCommitish: 'HEAD^' },
-        preferredPort: 9030,
       });
       servers.push(result.server);
       port = result.port;
@@ -455,9 +371,8 @@ describe('Server Integration Tests', () => {
     });
 
     it('GET /api/diff includes the custom title when --title is set', async () => {
-      const result = await startServer({
+      const result = await serveReview({
         selection: { targetCommitish: 'HEAD', baseCommitish: 'HEAD^' },
-        preferredPort: 9035,
         title: 'DEV-1234 review',
       });
       servers.push(result.server);
@@ -471,9 +386,8 @@ describe('Server Integration Tests', () => {
 
     it('GET /api/diff includes launch widgets only for the launched selection', async () => {
       const widgets = [{ type: 'mermaid', title: 'Flow', source: 'graph LR; A-->B' }];
-      const result = await startServer({
+      const result = await serveReview({
         selection: { targetCommitish: 'HEAD', baseCommitish: 'HEAD^' },
-        preferredPort: 9099,
         widgets,
       });
       servers.push(result.server);
@@ -493,9 +407,8 @@ describe('Server Integration Tests', () => {
       const dir = await fs.mkdtemp(join(tmpdir(), 'reins-widgets-'));
       const path = join(dir, 'flow.mmd');
       await fs.writeFile(path, 'graph LR; A-->B');
-      const result = await startServer({
+      const result = await serveReview({
         selection: { targetCommitish: 'HEAD', baseCommitish: 'HEAD^' },
-        preferredPort: 9100,
         widgetFiles: [path],
       });
       servers.push(result.server);
@@ -573,9 +486,8 @@ describe('Server Integration Tests', () => {
     });
 
     it('GET /api/diff preserves context lines when recalculating revisions', async () => {
-      const result = await startServer({
+      const result = await serveReview({
         selection: { targetCommitish: 'HEAD', baseCommitish: 'HEAD^' },
-        preferredPort: 9031,
         contextLines: 2,
       });
       servers.push(result.server);
@@ -631,9 +543,8 @@ describe('Server Integration Tests', () => {
     });
 
     it('GET /api/diff caches results per revision pair instead of reusing the last request', async () => {
-      const result = await startServer({
+      const result = await serveReview({
         selection: { targetCommitish: 'HEAD', baseCommitish: 'HEAD^' },
-        preferredPort: 9032,
       });
       servers.push(result.server);
 
@@ -665,9 +576,8 @@ describe('Server Integration Tests', () => {
     });
 
     it('GET /api/diff evicts least recently used cached diff responses', async () => {
-      const result = await startServer({
+      const result = await serveReview({
         selection: { targetCommitish: 'HEAD', baseCommitish: 'HEAD^' },
-        preferredPort: 9033,
       });
       servers.push(result.server);
 
@@ -716,9 +626,8 @@ describe('Server Integration Tests', () => {
         },
       ];
 
-      const importServer = await startServer({
+      const importServer = await serveReview({
         selection: { targetCommitish: 'HEAD', baseCommitish: 'HEAD^' },
-        preferredPort: 9034,
         commentImports: importedComments,
       });
       servers.push(importServer.server);
@@ -741,9 +650,8 @@ describe('Server Integration Tests', () => {
         },
       ];
 
-      const importServer = await startServer({
+      const importServer = await serveReview({
         selection: { targetCommitish: 'HEAD', baseCommitish: 'HEAD^' },
-        preferredPort: 9037,
         clearComments: true,
         commentImports: importedComments,
       });
@@ -768,9 +676,8 @@ describe('Server Integration Tests', () => {
         },
       ];
 
-      const importServer = await startServer({
+      const importServer = await serveReview({
         selection: { targetCommitish: 'HEAD', baseCommitish: 'HEAD^' },
-        preferredPort: 9038,
         commentImports: importedComments,
       });
       servers.push(importServer.server);
@@ -1324,80 +1231,19 @@ describe('Server Integration Tests', () => {
         const second = await hide(['**/*.lock', ' src/gen/** ']);
         expect(await second.json()).toEqual({ patterns: ['**/*.lock', 'src/gen/**'] });
 
-        const settings = (await (
-          await fetch(`http://localhost:${port}/api/user-settings`)
-        ).json()) as { client: { noise: { hiddenPaths: Record<string, string[]> } } };
-        expect(Object.values(settings.client.noise.hiddenPaths)).toEqual([
-          ['**/*.lock', 'src/gen/**'],
-        ]);
+        const { noise } = (await readUserConfig()).client as {
+          noise: { hiddenPaths: Record<string, string[]> };
+        };
+        expect(Object.values(noise.hiddenPaths)).toEqual([['**/*.lock', 'src/gen/**']]);
 
         expect((await hide([])).status).toBe(400);
         expect((await hide(['ok', 3])).status).toBe(400);
       });
-
-      it('GET /api/user-settings returns defaults when no config exists', async () => {
-        const response = await fetch(`http://localhost:${port}/api/user-settings`);
-
-        expect(response.ok).toBe(true);
-        const data = (await response.json()) as any;
-        expect(data).toEqual({ version: 1, client: {} });
-      });
-
-      it('PUT /api/user-settings merges and persists client settings', async () => {
-        const first = await fetch(`http://localhost:${port}/api/user-settings`, {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            client: { diffViewMode: 'split', sidebarWidth: 320 },
-          }),
-        });
-        expect(first.ok).toBe(true);
-
-        const second = await fetch(`http://localhost:${port}/api/user-settings`, {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ client: { sidebarWidth: 400 } }),
-        });
-        expect(second.ok).toBe(true);
-        const merged = (await second.json()) as any;
-        expect(merged.client).toEqual({
-          diffViewMode: 'split',
-          sidebarWidth: 400,
-        });
-
-        const getResponse = await fetch(`http://localhost:${port}/api/user-settings`);
-        const data = (await getResponse.json()) as any;
-        expect(data.client).toEqual({
-          diffViewMode: 'split',
-          sidebarWidth: 400,
-        });
-
-        const stored = JSON.parse(
-          await fs.readFile(join(configDir, 'config.json'), 'utf-8'),
-        ) as any;
-        expect(stored.client).toEqual({
-          diffViewMode: 'split',
-          sidebarWidth: 400,
-        });
-      });
-
-      it('PUT /api/user-settings rejects invalid payloads', async () => {
-        const response = await fetch(`http://localhost:${port}/api/user-settings`, {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ client: 'dark' }),
-        });
-
-        expect(response.status).toBe(400);
-        const data = (await response.json()) as any;
-        expect(data).toHaveProperty('error');
-      });
     });
 
     it('isolates comment sessions between different diff selections', async () => {
-      const importServer = await startServer({
+      const importServer = await serveReview({
         selection: { targetCommitish: 'HEAD', baseCommitish: 'HEAD^' },
-        preferredPort: 9039,
         commentImports: [
           {
             type: 'thread',
@@ -1494,9 +1340,8 @@ describe('Server Integration Tests', () => {
     });
 
     it('GET /api/generated-status/* returns 400 for stdin diff', async () => {
-      const stdinServer = await startServer({
+      const stdinServer = await serveReview({
         stdinDiff: 'diff --git a/stdin-test.js b/stdin-test.js',
-        preferredPort: 9036,
       });
       servers.push(stdinServer.server);
 
@@ -1510,74 +1355,9 @@ describe('Server Integration Tests', () => {
     });
   });
 
-  describe('Static file serving', () => {
-    let originalNodeEnv: string | undefined;
-
-    beforeEach(() => {
-      originalNodeEnv = process.env.NODE_ENV;
-    });
-
-    afterEach(() => {
-      if (originalNodeEnv !== undefined) {
-        process.env.NODE_ENV = originalNodeEnv;
-      } else {
-        delete process.env.NODE_ENV;
-      }
-    });
-
-    it('serves dev mode HTML in development', async () => {
-      process.env.NODE_ENV = 'development';
-
-      const result = await startServer({
-        selection: { targetCommitish: 'HEAD', baseCommitish: 'HEAD^' },
-        preferredPort: 9040,
-      });
-      servers.push(result.server);
-
-      const response = await fetch(`http://localhost:${result.port}/`);
-      const html = await response.text();
-
-      expect(response.ok).toBe(true);
-      expect(html).toContain('reins - Dev Mode');
-      expect(html).toContain('reins development mode');
-    });
-
-    it('serves static files in production mode', async () => {
-      process.env.NODE_ENV = 'production';
-
-      const result = await startServer({
-        selection: { targetCommitish: 'HEAD', baseCommitish: 'HEAD^' },
-        preferredPort: 9050,
-      });
-      servers.push(result.server);
-
-      // In production, it should try to serve static files
-      // This might 404 if dist/client doesn't exist, but that's expected
-      const response = await fetch(`http://localhost:${result.port}/`);
-
-      // We don't expect a specific response since dist/client may not exist
-      // But the server should not crash
-      expect([200, 404]).toContain(response.status);
-    });
-
-    it('returns 404 for unknown paths in production mode', async () => {
-      process.env.NODE_ENV = 'production';
-
-      const result = await startServer({
-        selection: { targetCommitish: 'HEAD', baseCommitish: 'HEAD^' },
-        preferredPort: 9055,
-      });
-      servers.push(result.server);
-
-      const response = await fetch(`http://localhost:${result.port}/not-a-route`);
-
-      expect(response.status).toBe(404);
-    });
-  });
-
   describe('Error handling', () => {
     it('handles malformed comment data', async () => {
-      const result = await startServer({
+      const result = await serveReview({
         selection: { targetCommitish: 'HEAD', baseCommitish: 'HEAD^' },
       });
       servers.push(result.server);
@@ -1599,32 +1379,12 @@ describe('Server Integration Tests', () => {
     });
   });
 
-  describe('CORS configuration', () => {
-    it('sets correct CORS headers', async () => {
-      const result = await startServer({
-        selection: { targetCommitish: 'HEAD', baseCommitish: 'HEAD^' },
-      });
-      servers.push(result.server);
-
-      const response = await fetch(`http://localhost:${result.port}/api/diff`);
-
-      expect(response.headers.get('Access-Control-Allow-Origin')).toBe('http://localhost:*');
-      expect(response.headers.get('Access-Control-Allow-Methods')).toBe(
-        'GET, POST, PUT, DELETE, OPTIONS',
-      );
-      expect(response.headers.get('Access-Control-Allow-Headers')).toBe(
-        'Origin, X-Requested-With, Content-Type, Accept',
-      );
-    });
-  });
-
   describe('Line count API', () => {
     let port: number;
 
     beforeEach(async () => {
-      const result = await startServer({
+      const result = await serveReview({
         selection: { targetCommitish: 'HEAD', baseCommitish: 'HEAD^' },
-        preferredPort: 9050,
       });
       servers.push(result.server);
       port = result.port;
@@ -1666,9 +1426,8 @@ describe('Server Integration Tests', () => {
     let port: number;
 
     beforeEach(async () => {
-      const result = await startServer({
+      const result = await serveReview({
         selection: { targetCommitish: 'HEAD', baseCommitish: 'HEAD^' },
-        preferredPort: 9060,
       });
       servers.push(result.server);
       port = result.port;
@@ -1767,97 +1526,9 @@ describe('Server Integration Tests', () => {
     });
   });
 
-  describe('Keep-alive option', () => {
-    it('accepts keepAlive option without error', async () => {
-      const { port, server } = await startServer({
-        selection: { targetCommitish: 'HEAD', baseCommitish: 'HEAD^' },
-        keepAlive: true,
-      });
-      servers.push(server);
-
-      expect(port).toBeGreaterThanOrEqual(4966);
-    });
-
-    it('starts normally without keepAlive option', async () => {
-      const { port, server } = await startServer({
-        selection: { targetCommitish: 'HEAD', baseCommitish: 'HEAD^' },
-      });
-      servers.push(server);
-
-      expect(port).toBeGreaterThanOrEqual(4966);
-    });
-
-    it('does not call process.exit on client disconnect when keepAlive is true', async () => {
-      const { port, server } = await startServer({
-        selection: { targetCommitish: 'HEAD', baseCommitish: 'HEAD^' },
-        keepAlive: true,
-        preferredPort: 9070,
-      });
-      servers.push(server);
-
-      // Connect to heartbeat SSE endpoint and then abort
-      const controller = new AbortController();
-      const responsePromise = fetch(`http://localhost:${port}/api/heartbeat`, {
-        signal: controller.signal,
-      });
-
-      // Wait for the connection to be established
-      const response = await responsePromise.catch(() => null);
-      if (response) {
-        // Start reading the stream to ensure connection is established
-        const reader = response.body?.getReader();
-        if (reader) {
-          await reader.read(); // Read the initial "connected" message
-        }
-      }
-
-      // Disconnect by aborting
-      controller.abort();
-
-      // Wait for the server's close handler + setTimeout(100ms) to run
-      await new Promise((resolve) => setTimeout(resolve, 300));
-
-      // With keepAlive, process.exit should NOT have been called
-      expect(process.exit).not.toHaveBeenCalled();
-    });
-
-    it('calls process.exit on client disconnect when keepAlive is false', async () => {
-      const { port, server } = await startServer({
-        selection: { targetCommitish: 'HEAD', baseCommitish: 'HEAD^' },
-        keepAlive: false,
-        preferredPort: 9080,
-      });
-      servers.push(server);
-
-      // Connect to heartbeat SSE endpoint and then abort
-      const controller = new AbortController();
-      const responsePromise = fetch(`http://localhost:${port}/api/heartbeat`, {
-        signal: controller.signal,
-      });
-
-      // Wait for the connection to be established
-      const response = await responsePromise.catch(() => null);
-      if (response) {
-        const reader = response.body?.getReader();
-        if (reader) {
-          await reader.read(); // Read the initial "connected" message
-        }
-      }
-
-      // Disconnect by aborting
-      controller.abort();
-
-      // Wait for the server's close handler + setTimeout(100ms) to run
-      await new Promise((resolve) => setTimeout(resolve, 300));
-
-      // Without keepAlive, process.exit SHOULD have been called
-      expect(process.exit).toHaveBeenCalledWith(0);
-    });
-  });
-
   describe('Clear Comments functionality', () => {
     it('includes clearComments flag in diff response when provided', async () => {
-      const { port, server } = await startServer({
+      const { port, server } = await serveReview({
         selection: { targetCommitish: 'HEAD', baseCommitish: 'HEAD^' },
         clearComments: true,
       });
@@ -1871,7 +1542,7 @@ describe('Server Integration Tests', () => {
     });
 
     it('does not include clearComments flag when not provided', async () => {
-      const { port, server } = await startServer({
+      const { port, server } = await serveReview({
         selection: { targetCommitish: 'HEAD', baseCommitish: 'HEAD^' },
       });
       servers.push(server);
@@ -1884,7 +1555,7 @@ describe('Server Integration Tests', () => {
     });
 
     it('preserves clearComments flag across diff requests', async () => {
-      const { port, server } = await startServer({
+      const { port, server } = await serveReview({
         selection: { targetCommitish: 'HEAD', baseCommitish: 'HEAD^' },
         clearComments: true,
       });

@@ -19,10 +19,10 @@ describe('createCommentCommand', () => {
   describe('add subcommand', () => {
     const addCommand = command.commands.find((c) => c.name() === 'add')!;
 
-    it('requires --port option', () => {
-      const portOption = addCommand.options.find((o) => o.long === '--port');
-      expect(portOption).toBeDefined();
-      expect(portOption?.mandatory).toBe(true);
+    it('requires --review option', () => {
+      const reviewOption = addCommand.options.find((o) => o.long === '--review');
+      expect(reviewOption).toBeDefined();
+      expect(reviewOption?.mandatory).toBe(true);
     });
 
     it('accepts optional json argument', () => {
@@ -36,10 +36,10 @@ describe('createCommentCommand', () => {
   describe('get subcommand', () => {
     const getCommand = command.commands.find((c) => c.name() === 'get')!;
 
-    it('requires --port option', () => {
-      const portOption = getCommand.options.find((o) => o.long === '--port');
-      expect(portOption).toBeDefined();
-      expect(portOption?.mandatory).toBe(true);
+    it('requires --review option', () => {
+      const reviewOption = getCommand.options.find((o) => o.long === '--review');
+      expect(reviewOption).toBeDefined();
+      expect(reviewOption?.mandatory).toBe(true);
     });
 
     it('has --format option with choices', () => {
@@ -57,10 +57,10 @@ describe('createCommentCommand', () => {
       expect(resolveCommand.aliases()).toContain('remove');
     });
 
-    it('requires --port option', () => {
-      const portOption = resolveCommand.options.find((o) => o.long === '--port');
-      expect(portOption).toBeDefined();
-      expect(portOption?.mandatory).toBe(true);
+    it('requires --review option', () => {
+      const reviewOption = resolveCommand.options.find((o) => o.long === '--review');
+      expect(reviewOption).toBeDefined();
+      expect(reviewOption?.mandatory).toBe(true);
     });
 
     it('accepts variadic threadIds argument', () => {
@@ -130,13 +130,13 @@ describe('comment subcommand integration', () => {
         'node',
         'reins',
         'add',
-        '--port',
-        '4966',
+        '--review',
+        'a1b2',
         '{"type":"thread","filePath":"test.ts","position":{"side":"new","line":1},"body":"Test"}',
       ]);
 
       expect(mockFetch).toHaveBeenCalledWith(
-        'http://localhost:4966/api/comment-imports',
+        'http://127.0.0.1:4960/r/a1b2/api/comment-imports',
         expect.objectContaining({
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -147,7 +147,7 @@ describe('comment subcommand integration', () => {
 
     it('validates JSON before sending', async () => {
       const command = createCommentCommand();
-      await command.parseAsync(['node', 'reins', 'add', '--port', '4966', 'not-valid-json']);
+      await command.parseAsync(['node', 'reins', 'add', '--review', 'a1b2', 'not-valid-json']);
 
       expect(mockFetch).not.toHaveBeenCalled();
       expect(consoleErrors[0]).toContain('Error:');
@@ -162,8 +162,8 @@ describe('comment subcommand integration', () => {
         'node',
         'reins',
         'add',
-        '--port',
-        '4966',
+        '--review',
+        'a1b2',
         '{"type":"thread","filePath":"test.ts","position":{"side":"new","line":1},"body":"Test"}',
       ]);
 
@@ -180,13 +180,13 @@ describe('comment subcommand integration', () => {
         'node',
         'reins',
         'add',
-        '--port',
-        '9999',
+        '--review',
+        'a1b2',
         '{"type":"thread","filePath":"test.ts","position":{"side":"new","line":1},"body":"Test"}',
       ]);
 
       expect(consoleErrors[0]).toContain('Cannot connect');
-      expect(consoleErrors[0]).toContain('9999');
+      expect(consoleErrors[0]).toContain('4960');
       expect(process.exit).toHaveBeenCalledWith(1);
     });
   });
@@ -204,16 +204,21 @@ describe('comment subcommand integration', () => {
         'node',
         'reins',
         'wait',
-        '--port',
-        '4966',
+        '--review',
+        'a1b2',
         '--interval',
         '0',
       ]);
 
-      expect(mockFetch).toHaveBeenCalledWith('http://localhost:4966/api/review-submissions/idle', {
-        method: 'POST',
-      });
-      expect(mockFetch).toHaveBeenLastCalledWith('http://localhost:4966/api/comments-output');
+      expect(mockFetch).toHaveBeenCalledWith(
+        'http://127.0.0.1:4960/r/a1b2/api/review-submissions/idle',
+        {
+          method: 'POST',
+        },
+      );
+      expect(mockFetch).toHaveBeenLastCalledWith(
+        'http://127.0.0.1:4960/r/a1b2/api/comments-output',
+      );
       expect(consoleOutput).toEqual([
         'Comments output text',
         'Send #2. Wait for the next one with --after 2.',
@@ -230,8 +235,8 @@ describe('comment subcommand integration', () => {
         'node',
         'reins',
         'wait',
-        '--port',
-        '4966',
+        '--review',
+        'a1b2',
         '--after',
         '2',
         '--interval',
@@ -239,7 +244,7 @@ describe('comment subcommand integration', () => {
       ]);
 
       expect(mockFetch).not.toHaveBeenCalledWith(
-        'http://localhost:4966/api/review-submissions/idle',
+        'http://127.0.0.1:4960/r/a1b2/api/review-submissions/idle',
         expect.anything(),
       );
       expect(consoleOutput).toEqual([
@@ -258,19 +263,22 @@ describe('comment subcommand integration', () => {
         'node',
         'reins',
         'wait',
-        '--port',
-        '4966',
+        '--review',
+        'a1b2',
         '--after',
         '2',
         '--interval',
         '0',
       ]);
 
-      expect(mockFetch).toHaveBeenCalledWith('http://localhost:4966/api/review-submissions/idle', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ after: 2 }),
-      });
+      expect(mockFetch).toHaveBeenCalledWith(
+        'http://127.0.0.1:4960/r/a1b2/api/review-submissions/idle',
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ after: 2 }),
+        },
+      );
     });
 
     it('names the agent on each poll when --agent is given', async () => {
@@ -283,8 +291,8 @@ describe('comment subcommand integration', () => {
         'node',
         'reins',
         'wait',
-        '--port',
-        '4966',
+        '--review',
+        'a1b2',
         '--agent',
         'pi',
         '--interval',
@@ -292,7 +300,7 @@ describe('comment subcommand integration', () => {
       ]);
 
       expect(mockFetch).toHaveBeenCalledWith(
-        'http://localhost:4966/api/review-submissions?agent=1&name=pi',
+        'http://127.0.0.1:4960/r/a1b2/api/review-submissions?agent=1&name=pi',
       );
       process.exitCode = undefined;
     });
@@ -307,13 +315,13 @@ describe('comment subcommand integration', () => {
         'node',
         'reins',
         'wait',
-        '--port',
-        '4966',
+        '--review',
+        'a1b2',
         '--interval',
         '0',
       ]);
 
-      expect(consoleOutput[0]).toContain('has stopped');
+      expect(consoleOutput[0]).toContain('is closed');
       expect(process.exitCode).toBe(2);
       process.exitCode = undefined;
     });
@@ -324,9 +332,9 @@ describe('comment subcommand integration', () => {
       mockFetch.mockResolvedValue(textResponse('Comments output text'));
 
       const command = createCommentCommand();
-      await command.parseAsync(['node', 'reins', 'get', '--port', '4966']);
+      await command.parseAsync(['node', 'reins', 'get', '--review', 'a1b2']);
 
-      expect(mockFetch).toHaveBeenCalledWith('http://localhost:4966/api/comments-output');
+      expect(mockFetch).toHaveBeenCalledWith('http://127.0.0.1:4960/r/a1b2/api/comments-output');
       expect(consoleOutput[0]).toBe('Comments output text');
     });
 
@@ -334,9 +342,9 @@ describe('comment subcommand integration', () => {
       mockFetch.mockResolvedValue(jsonResponse({ threads: [{ id: '1' }] }));
 
       const command = createCommentCommand();
-      await command.parseAsync(['node', 'reins', 'get', '--port', '4966', '--format', 'json']);
+      await command.parseAsync(['node', 'reins', 'get', '--review', 'a1b2', '--format', 'json']);
 
-      expect(mockFetch).toHaveBeenCalledWith('http://localhost:4966/api/comments-json');
+      expect(mockFetch).toHaveBeenCalledWith('http://127.0.0.1:4960/r/a1b2/api/comments-json');
       expect(consoleOutput[0]).toContain('"threads"');
     });
 
@@ -344,7 +352,7 @@ describe('comment subcommand integration', () => {
       mockFetch.mockRejectedValue(new TypeError('fetch failed'));
 
       const command = createCommentCommand();
-      await command.parseAsync(['node', 'reins', 'get', '--port', '9999']);
+      await command.parseAsync(['node', 'reins', 'get', '--review', 'a1b2']);
 
       expect(consoleErrors[0]).toContain('Cannot connect');
       expect(process.exit).toHaveBeenCalledWith(1);
@@ -355,9 +363,9 @@ describe('comment subcommand integration', () => {
       mockFetch.mockResolvedValue(textResponse('Comments output text'));
 
       const command = createCommentCommand();
-      await command.parseAsync(['node', 'reins', 'get', '--port', '4966']);
+      await command.parseAsync(['node', 'reins', 'get', '--review', 'a1b2']);
 
-      expect(mockFetch).toHaveBeenCalledWith('http://localhost:4966/api/comments-output', {
+      expect(mockFetch).toHaveBeenCalledWith('http://127.0.0.1:4960/r/a1b2/api/comments-output', {
         headers: { 'x-reins-agent': 'pi' },
       });
     });
@@ -366,7 +374,7 @@ describe('comment subcommand integration', () => {
       mockFetch.mockResolvedValue(textResponse('  '));
 
       const command = createCommentCommand();
-      await command.parseAsync(['node', 'reins', 'get', '--port', '4966']);
+      await command.parseAsync(['node', 'reins', 'get', '--review', 'a1b2']);
 
       expect(consoleOutput).toHaveLength(0);
     });
@@ -393,8 +401,8 @@ describe('comment subcommand integration', () => {
         'node',
         'reins',
         'ack',
-        '--port',
-        '4966',
+        '--review',
+        'a1b2',
         '--author',
         'Claude',
         'abc123',
@@ -402,7 +410,7 @@ describe('comment subcommand integration', () => {
       ]);
 
       const [url, init] = mockFetch.mock.calls[1] ?? [];
-      expect(url).toBe('http://localhost:4966/api/comment-imports');
+      expect(url).toBe('http://127.0.0.1:4960/r/a1b2/api/comment-imports');
       expect(JSON.parse(String(init?.body))).toEqual([
         {
           type: 'reply',
@@ -429,7 +437,7 @@ describe('comment subcommand integration', () => {
     it('exits with an error when a thread is not found', async () => {
       mockFetch.mockResolvedValueOnce(jsonResponse(threads));
 
-      await createCommentCommand().parseAsync(['node', 'reins', 'ack', '--port', '4966', 'nope']);
+      await createCommentCommand().parseAsync(['node', 'reins', 'ack', '--review', 'a1b2', 'nope']);
 
       expect(process.exit).toHaveBeenCalledWith(1);
       expect(mockFetch).toHaveBeenCalledTimes(1);
@@ -441,12 +449,20 @@ describe('comment subcommand integration', () => {
       mockFetch.mockResolvedValue(jsonResponse({ success: true, threadId: 'abc123', version: 2 }));
 
       const command = createCommentCommand();
-      await command.parseAsync(['node', 'reins', 'resolve', '--port', '4966', 'abc123', 'def456']);
+      await command.parseAsync([
+        'node',
+        'reins',
+        'resolve',
+        '--review',
+        'a1b2',
+        'abc123',
+        'def456',
+      ]);
 
-      expect(mockFetch).toHaveBeenCalledWith('http://localhost:4966/api/comments/abc123', {
+      expect(mockFetch).toHaveBeenCalledWith('http://127.0.0.1:4960/r/a1b2/api/comments/abc123', {
         method: 'DELETE',
       });
-      expect(mockFetch).toHaveBeenCalledWith('http://localhost:4966/api/comments/def456', {
+      expect(mockFetch).toHaveBeenCalledWith('http://127.0.0.1:4960/r/a1b2/api/comments/def456', {
         method: 'DELETE',
       });
       expect(consoleOutput[0]).toBe(
@@ -464,9 +480,9 @@ describe('comment subcommand integration', () => {
       mockFetch.mockResolvedValue(jsonResponse({ success: true, threadId: 'abc123', version: 2 }));
 
       const command = createCommentCommand();
-      await command.parseAsync(['node', 'reins', 'remove', '--port', '4966', 'abc123']);
+      await command.parseAsync(['node', 'reins', 'remove', '--review', 'a1b2', 'abc123']);
 
-      expect(mockFetch).toHaveBeenCalledWith('http://localhost:4966/api/comments/abc123', {
+      expect(mockFetch).toHaveBeenCalledWith('http://127.0.0.1:4960/r/a1b2/api/comments/abc123', {
         method: 'DELETE',
       });
       expect(consoleOutput[0]).toContain('"success":true');
@@ -476,11 +492,14 @@ describe('comment subcommand integration', () => {
       mockFetch.mockResolvedValue(jsonResponse({ success: true }));
 
       const command = createCommentCommand();
-      await command.parseAsync(['node', 'reins', 'resolve', '--port', '4966', 'a/b c']);
+      await command.parseAsync(['node', 'reins', 'resolve', '--review', 'a1b2', 'a/b c']);
 
-      expect(mockFetch).toHaveBeenCalledWith('http://localhost:4966/api/comments/a%2Fb%20c', {
-        method: 'DELETE',
-      });
+      expect(mockFetch).toHaveBeenCalledWith(
+        'http://127.0.0.1:4960/r/a1b2/api/comments/a%2Fb%20c',
+        {
+          method: 'DELETE',
+        },
+      );
     });
 
     it('reports unknown thread IDs and exits with an error', async () => {
@@ -489,7 +508,15 @@ describe('comment subcommand integration', () => {
         .mockResolvedValueOnce(jsonResponse({ error: 'Thread not found: missing' }, 404));
 
       const command = createCommentCommand();
-      await command.parseAsync(['node', 'reins', 'resolve', '--port', '4966', 'abc123', 'missing']);
+      await command.parseAsync([
+        'node',
+        'reins',
+        'resolve',
+        '--review',
+        'a1b2',
+        'abc123',
+        'missing',
+      ]);
 
       expect(consoleOutput[0]).toBe(
         JSON.stringify({
@@ -508,7 +535,15 @@ describe('comment subcommand integration', () => {
         .mockResolvedValueOnce(jsonResponse({ success: true, threadId: 'def456', version: 2 }));
 
       const command = createCommentCommand();
-      await command.parseAsync(['node', 'reins', 'resolve', '--port', '4966', 'abc123', 'def456']);
+      await command.parseAsync([
+        'node',
+        'reins',
+        'resolve',
+        '--review',
+        'a1b2',
+        'abc123',
+        'def456',
+      ]);
 
       expect(consoleOutput[0]).toBe(
         JSON.stringify({
@@ -525,10 +560,10 @@ describe('comment subcommand integration', () => {
       mockFetch.mockRejectedValue(new TypeError('fetch failed'));
 
       const command = createCommentCommand();
-      await command.parseAsync(['node', 'reins', 'resolve', '--port', '9999', 'abc123']);
+      await command.parseAsync(['node', 'reins', 'resolve', '--review', 'a1b2', 'abc123']);
 
       expect(consoleErrors[0]).toContain('Cannot connect');
-      expect(consoleErrors[0]).toContain('9999');
+      expect(consoleErrors[0]).toContain('4960');
       expect(process.exit).toHaveBeenCalledWith(1);
     });
   });

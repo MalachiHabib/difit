@@ -11,7 +11,7 @@ describe('createCliStdoutProxy', () => {
       onOutput: (text: string) => output.push(text),
     });
 
-    proxy.push('\n🚀 reins server started on http://localhost:4966\n📋 Rev');
+    proxy.push('\n🚀 Review open on http://127.0.0.1:4970/r/a1b2\n📋 Rev');
     proxy.push('iewing: HEAD\n💡 Use --open to automatically open browser\n');
     proxy.push('\n👋 Shutting down reins server...\n\n📝 Comments from review session:\n');
     proxy.push('==================================================\n');
@@ -19,7 +19,7 @@ describe('createCliStdoutProxy', () => {
     proxy.push('==================================================\nTotal comments: 1\n');
     proxy.flush();
 
-    expect(onServerUrl).toHaveBeenCalledWith('http://localhost:4966');
+    expect(onServerUrl).toHaveBeenCalledWith('http://127.0.0.1:4970/r/a1b2');
     expect(output.join('')).toBe(
       '📋 Reviewing: HEAD\n' +
         '💡 Use --open to automatically open browser\n' +
@@ -38,25 +38,9 @@ describe('createCliStdoutProxy', () => {
       onOutput: (text: string) => output.push(text),
     });
 
-    proxy.push('\n🚀 reins server started on http://localhost:4966\n📋 Reviewing: HEAD\n');
+    proxy.push('\n🚀 Review open on http://127.0.0.1:4970/r/a1b2\n📋 Reviewing: HEAD\n');
     proxy.flush();
 
-    expect(output).toEqual(['📋 Reviewing: HEAD\n']);
-  });
-
-  it('hides internal port retry logs before the server URL is known', () => {
-    const onServerUrl = vi.fn();
-    const output: string[] = [];
-    const proxy = createCliStdoutProxy({
-      onServerUrl,
-      onOutput: (text: string) => output.push(text),
-    });
-
-    proxy.push('Port 4966 is busy, trying 4967...\n');
-    proxy.push('\n🚀 reins server started on http://localhost:4967\n📋 Reviewing: HEAD\n');
-    proxy.flush();
-
-    expect(onServerUrl).toHaveBeenCalledWith('http://localhost:4967');
     expect(output).toEqual(['📋 Reviewing: HEAD\n']);
   });
 
@@ -67,14 +51,14 @@ describe('createCliStdoutProxy', () => {
       onOutput: (text: string) => output.push(text),
     });
 
-    proxy.push('\n🚀 reins server started on http://localhost:4966\n');
+    proxy.push('\n🚀 Review open on http://127.0.0.1:4970/r/a1b2\n');
     proxy.push('📝 Comments from review session:\n');
-    proxy.push('🚀 reins server started on http://localhost:4966\n');
+    proxy.push('🚀 Review open on http://127.0.0.1:4970/r/a1b2\n');
     proxy.flush();
 
     expect(output).toEqual([
       '📝 Comments from review session:\n',
-      '🚀 reins server started on http://localhost:4966\n',
+      '🚀 Review open on http://127.0.0.1:4970/r/a1b2\n',
     ]);
   });
 });

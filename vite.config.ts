@@ -2,7 +2,7 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { resolve } from 'path';
 
-const apiTarget = process.env.VITE_REINS_API_URL || 'http://localhost:4966';
+const apiTarget = process.env.VITE_REINS_API_URL || 'http://127.0.0.1:4960';
 
 export default defineConfig({
   plugins: [react()],
@@ -28,7 +28,7 @@ export default defineConfig({
   server: {
     port: 5173,
     proxy: {
-      '/api': {
+      '^(/r/[^/]+)?/api/': {
         target: apiTarget,
         changeOrigin: true,
       },
