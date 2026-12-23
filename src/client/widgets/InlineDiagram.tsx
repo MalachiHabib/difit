@@ -6,20 +6,7 @@ import { PageScroll, ZoomButtons } from '../components/DiagramZoom';
 import { useViewport } from '../hooks/useViewport';
 import { openDiagram } from '../utils/diagramEvents';
 
-import { parse, useResolvedTheme } from './LikeC4Widget';
-
-type Parsed = Awaited<ReturnType<typeof parse>>;
-
-// One parse per source, shared by every inline view of it.
-const parses = new Map<string, Promise<Parsed>>();
-const parseOnce = (source: string) => {
-  let parsed = parses.get(source);
-  if (!parsed) {
-    parsed = parse(source);
-    parses.set(source, parsed);
-  }
-  return parsed;
-};
+import { useLikeC4Model, useResolvedTheme } from './likec4';
 
 /** The smallest zoom at which a box's name can be read on a phone. */
 const READABLE = 0.6;
@@ -35,16 +22,9 @@ export default function InlineDiagram({
   /** The source is the diagrams as they are now, so the window can take comments. */
   isCurrent: boolean;
 }) {
-  const [parsed, setParsed] = useState<Parsed | null>(null);
+  const { parsed } = useLikeC4Model(source);
   const theme = useResolvedTheme();
   const [canvas, setCanvas] = useState<Parameters<OnInitialized>[0] | null>(null);
-  useEffect(() => {
-    let cancelled = false;
-    void parseOnce(source).then((result) => !cancelled && setParsed(result));
-    return () => {
-      cancelled = true;
-    };
-  }, [source]);
 
   // Fitted to a phone, a wide view is too small to read: start at its first box instead, and pan.
   const { isMobile } = useViewport();

@@ -4,12 +4,16 @@ import remarkGfm from 'remark-gfm';
 
 import type { DiffFile } from '../../types/diff';
 import { FrontmatterTable } from '../components/FrontmatterTable';
+import {
+  MarkdownCodeBlock,
+  readCodeBlock,
+  sharedMarkdownElements,
+} from '../components/markdownElements';
 import { MermaidDiagram } from '../components/MermaidDiagram';
-import { PrismSyntaxHighlighter } from '../components/PrismSyntaxHighlighter';
 import type { MergedChunk } from '../hooks/useExpandedLines';
 import { extractFrontmatter, getFrontmatterLines } from '../utils/frontmatter';
 import { computeFrontmatterDiff } from '../utils/frontmatterDiff';
-import { extractMarkdownText, isElementWithCodeProps, isSafeUrl } from '../utils/markdownUtils';
+import { isSafeUrl } from '../utils/markdownUtils';
 
 import { PreviewModeTabs, type PreviewMode } from './PreviewModeTabs';
 import { TextDiffViewer } from './TextDiffViewer';
@@ -233,66 +237,17 @@ const getMarkdownComponents = (syntaxTheme?: DiffViewerBodyProps['syntaxTheme'])
     </blockquote>
   ),
   hr: () => <hr className="border-github-border" />,
-  a: ({ href, children }: { href?: string; children?: React.ReactNode }) => {
-    const safeHref = href ?? '';
-    if (!safeHref || !isSafeUrl(safeHref)) {
-      return <span>{children}</span>;
-    }
-    const isExternal = safeHref.startsWith('http');
+  ...sharedMarkdownElements,
+  pre: ({ children }: { children?: React.ReactNode }) => {
+    const { language, code } = readCodeBlock(children);
+    if (language === 'mermaid' && code.trim()) return <MermaidDiagram chart={code} />;
     return (
-      <a
-        href={safeHref}
-        target={isExternal ? '_blank' : undefined}
-        rel={isExternal ? 'noreferrer' : undefined}
-        className="text-sky-400 hover:text-sky-300 underline underline-offset-4"
+      <MarkdownCodeBlock
+        className="markdown-preview-code border border-github-border bg-github-bg-secondary p-3 overflow-x-auto text-sm"
+        syntaxTheme={syntaxTheme}
       >
         {children}
-      </a>
-    );
-  },
-  img: ({ src, alt }: { src?: string; alt?: string }) => {
-    const safeSrc = src ?? '';
-    if (!safeSrc || !isSafeUrl(safeSrc)) {
-      return null;
-    }
-    return (
-      <img
-        src={safeSrc}
-        alt={alt ?? ''}
-        loading="lazy"
-        className="max-w-full rounded border border-github-border"
-      />
-    );
-  },
-  pre: ({ children }: { children?: React.ReactNode }) => {
-    const nodes = Array.isArray(children) ? children : [children];
-    const codeElement = nodes.find(isElementWithCodeProps);
-    const codeText = extractMarkdownText(codeElement ?? children);
-    const match = /language-(\S+)/.exec(codeElement?.props.className ?? '');
-    const language = match?.[1];
-    const normalizedCodeText = codeText.replace(/\n$/, '');
-
-    if (language === 'mermaid' && normalizedCodeText.trim()) {
-      return <MermaidDiagram chart={normalizedCodeText} />;
-    }
-
-    if (!codeText.trim()) {
-      return (
-        <pre className="markdown-preview-code border border-github-border bg-github-bg-secondary p-3 overflow-x-auto text-sm">
-          {children}
-        </pre>
-      );
-    }
-
-    return (
-      <pre className="markdown-preview-code border border-github-border bg-github-bg-secondary p-3 overflow-x-auto text-sm">
-        <PrismSyntaxHighlighter
-          code={normalizedCodeText}
-          language={language}
-          syntaxTheme={syntaxTheme}
-          className="font-mono text-github-text-primary"
-        />
-      </pre>
+      </MarkdownCodeBlock>
     );
   },
   code: ({ className, children }: { className?: string; children?: React.ReactNode }) => {
@@ -309,13 +264,6 @@ const getMarkdownComponents = (syntaxTheme?: DiffViewerBodyProps['syntaxTheme'])
     <div className="overflow-x-auto">
       <table className="w-full border-collapse text-sm">{children}</table>
     </div>
-  ),
-  thead: ({ children }: { children?: React.ReactNode }) => (
-    <thead className="bg-github-bg-secondary">{children}</thead>
-  ),
-  tbody: ({ children }: { children?: React.ReactNode }) => <tbody>{children}</tbody>,
-  tr: ({ children }: { children?: React.ReactNode }) => (
-    <tr className="border-b border-github-border">{children}</tr>
   ),
   th: ({ children }: { children?: React.ReactNode }) => (
     <th className="px-3 py-2 text-left font-semibold border border-github-border">{children}</th>

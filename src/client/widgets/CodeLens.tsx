@@ -6,14 +6,14 @@ import { CommentForm } from '../components/CommentForm';
 import { FloatingWindow } from '../components/FloatingWindow';
 import { onOpenDiagram, type OpenDiagramRequest } from '../utils/diagramEvents';
 
-import { parse, useResolvedTheme } from './LikeC4Widget';
+import { useLikeC4Model, useResolvedTheme, type Parsed } from './likec4';
 import { describeSubject, findSourceLine, type DiagramSubject } from './likec4SourceLine';
 
 type Target = { viewId: string; file: string; from: number; to: number };
 type Link = { source: string; target: string; file: string; lines: number[] };
 type Owner = { element: string; files: string[] };
 type Hot = { link?: Link; element?: string } | null;
-type Model = Extract<Awaited<ReturnType<typeof parse>>, { model: unknown }>['model'];
+type Model = Extract<Parsed, { model: unknown }>['model'];
 
 const TARGET = /^\s*\/\/\s*lens\s+(\w+)\s*:\s*(\S+):(\d+)-(\d+)/;
 const LINK = /^\s*\/\/\s*lines\s+([\w.]+)\s*->\s*([\w.]+)\s*@\s*(\S+):([\d,\s]+)/;
@@ -105,7 +105,7 @@ type Props = {
 /** Puts a Diagram chip on each piece of code a diagram explains. Clicking it opens that diagram in its own floating window. */
 export default function CodeLens({ source, scrollRef, onComment }: Props) {
   const { targets, links, owners } = useMemo(() => readLensLinks(source), [source]);
-  const [parsed, setParsed] = useState<Awaited<ReturnType<typeof parse>> | null>(null);
+  const { parsed } = useLikeC4Model(source);
   const [open, setOpen] = useState<string[]>([]);
   const [past, setPast] = useState<Required<OpenDiagramRequest>[]>([]);
   const slots = useChipSlots(targets, scrollRef);
@@ -126,14 +126,6 @@ export default function CodeLens({ source, scrollRef, onComment }: Props) {
       }),
     [source],
   );
-
-  useEffect(() => {
-    let cancelled = false;
-    void parse(source).then((result) => !cancelled && setParsed(result));
-    return () => {
-      cancelled = true;
-    };
-  }, [source]);
 
   const model = parsed && 'model' in parsed ? parsed.model : null;
   if (!model) return null;
@@ -204,15 +196,8 @@ function PastLensWindow({
   index: number;
   onClose: () => void;
 }) {
-  const [parsed, setParsed] = useState<Awaited<ReturnType<typeof parse>> | null>(null);
+  const { parsed } = useLikeC4Model(request.source);
   const { links, owners } = useMemo(() => readLensLinks(request.source), [request.source]);
-  useEffect(() => {
-    let cancelled = false;
-    void parse(request.source).then((result) => !cancelled && setParsed(result));
-    return () => {
-      cancelled = true;
-    };
-  }, [request.source]);
   const model = parsed && 'model' in parsed ? parsed.model : null;
   if (!model) return null;
   return (

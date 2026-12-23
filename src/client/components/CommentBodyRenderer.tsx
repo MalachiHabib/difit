@@ -7,12 +7,12 @@ import { type DiffLine, type ExpandedLine } from '../../types/diff';
 import { hasSuggestionBlock, parseSuggestionBlocks } from '../../utils/suggestionUtils';
 import { openDiagram } from '../utils/diagramEvents';
 import { splitSnippets } from '../utils/snippets';
-import { extractMarkdownText, isElementWithCodeProps, isSafeUrl } from '../utils/markdownUtils';
+import { extractMarkdownText, isSafeUrl } from '../utils/markdownUtils';
 
 import { CodeSnippet } from './CodeSnippet';
 import { DiffCodeLine } from './DiffCodeLine';
+import { MarkdownCodeBlock, readCodeBlock, sharedMarkdownElements } from './markdownElements';
 import { MermaidDiagram } from './MermaidDiagram';
-import { PrismSyntaxHighlighter } from './PrismSyntaxHighlighter';
 import type { AppearanceSettings } from './SettingsModal';
 
 const COMMENT_REMARK_PLUGINS = [remarkGfm, remarkBreaks];
@@ -132,70 +132,20 @@ const getCommentMarkdownComponents = (syntaxTheme?: AppearanceSettings['syntaxTh
     </blockquote>
   ),
   hr: () => <hr className="my-3 border-github-border" />,
-  a: ({ href, children }: { href?: string; children?: React.ReactNode }) => {
-    const safeHref = href ?? '';
-    if (!safeHref || !isSafeUrl(safeHref)) {
-      return <span>{children}</span>;
+  ...sharedMarkdownElements,
+  pre: ({ children }: { children?: React.ReactNode }) => {
+    const { language, code } = readCodeBlock(children);
+    if (language === 'diff' && code) return <CommentDiffCodeBlock code={code} />;
+    if (language === 'mermaid' && code) {
+      return <MermaidDiagram chart={code} className={MERMAID_FRAME_CLASSES} />;
     }
-    const isExternal = safeHref.startsWith('http');
     return (
-      <a
-        href={safeHref}
-        target={isExternal ? '_blank' : undefined}
-        rel={isExternal ? 'noreferrer' : undefined}
-        className="text-sky-400 hover:text-sky-300 underline underline-offset-4"
+      <MarkdownCodeBlock
+        className="my-2 rounded-md border border-github-border bg-github-bg-secondary p-3 overflow-x-auto text-xs leading-5"
+        syntaxTheme={syntaxTheme}
       >
         {children}
-      </a>
-    );
-  },
-  img: ({ src, alt }: { src?: string; alt?: string }) => {
-    const safeSrc = src ?? '';
-    if (!safeSrc || !isSafeUrl(safeSrc)) {
-      return null;
-    }
-    return (
-      <img
-        src={safeSrc}
-        alt={alt ?? ''}
-        loading="lazy"
-        className="max-w-full rounded border border-github-border"
-      />
-    );
-  },
-  pre: ({ children }: { children?: React.ReactNode }) => {
-    const nodes = Array.isArray(children) ? children : [children];
-    const codeElement = nodes.find(isElementWithCodeProps);
-    const codeText = extractMarkdownText(codeElement ?? children);
-    const match = /language-(\S+)/.exec(codeElement?.props.className ?? '');
-    const language = match?.[1];
-    const normalizedCodeText = codeText.replace(/\n$/, '');
-
-    if (language === 'diff' && normalizedCodeText) {
-      return <CommentDiffCodeBlock code={normalizedCodeText} />;
-    }
-
-    if (language === 'mermaid' && normalizedCodeText) {
-      return <MermaidDiagram chart={normalizedCodeText} className={MERMAID_FRAME_CLASSES} />;
-    }
-
-    if (!codeText.trim()) {
-      return (
-        <pre className="my-2 rounded-md border border-github-border bg-github-bg-secondary p-3 overflow-x-auto text-xs leading-5">
-          {children}
-        </pre>
-      );
-    }
-
-    return (
-      <pre className="my-2 rounded-md border border-github-border bg-github-bg-secondary p-3 overflow-x-auto text-xs leading-5">
-        <PrismSyntaxHighlighter
-          code={normalizedCodeText}
-          language={language}
-          syntaxTheme={syntaxTheme}
-          className="font-mono text-github-text-primary"
-        />
-      </pre>
+      </MarkdownCodeBlock>
     );
   },
   code: ({ className, children }: { className?: string; children?: React.ReactNode }) => {
@@ -208,13 +158,6 @@ const getCommentMarkdownComponents = (syntaxTheme?: AppearanceSettings['syntaxTh
     <div className="overflow-x-auto my-2 first:mt-0 last:mb-0">
       <table className="border-collapse">{children}</table>
     </div>
-  ),
-  thead: ({ children }: { children?: React.ReactNode }) => (
-    <thead className="bg-github-bg-secondary">{children}</thead>
-  ),
-  tbody: ({ children }: { children?: React.ReactNode }) => <tbody>{children}</tbody>,
-  tr: ({ children }: { children?: React.ReactNode }) => (
-    <tr className="border-b border-github-border">{children}</tr>
   ),
   th: ({ children }: { children?: React.ReactNode }) => (
     <th className="px-2 py-1 text-left font-semibold border border-github-border">{children}</th>
