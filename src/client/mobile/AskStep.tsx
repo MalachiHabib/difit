@@ -3,7 +3,7 @@ import { lazy, Suspense } from 'react';
 import type { DiffCommentMessage, DiffLine } from '../../types/diff';
 import { CommentBodyRenderer } from '../components/CommentBodyRenderer';
 import { DeleteButton } from '../components/DeleteButton';
-import { useAskChunks } from '../components/RoundAsks';
+import { useAskChunks } from '../hooks/useAskChunks';
 import { viewIdsOf } from '../components/RoundParts';
 import type { RoundContent, ThreadHistory } from '../hooks/useRounds';
 import { viewsNamed, type Ask, type FollowUp } from '../utils/askReview';

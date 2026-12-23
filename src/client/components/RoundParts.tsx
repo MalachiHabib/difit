@@ -2,10 +2,25 @@ import { ChevronDown, ChevronRight } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 
 import { type ThreadHistory, type ThreadSegment } from '../hooks/useRounds';
-import type { DiffChunk } from '../../types/diff';
+import type { DiffChunk, DiffCommentMessage } from '../../types/diff';
 import { viewsOf } from '../utils/diagramEvents';
 
 export const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`;
+
+/** The colour of the agent's words and of diagrams. */
+export const PURPLE = 'text-[#a371f7]';
+
+/** A comment's first line without its Markdown marks. */
+export const firstLine = (messages: DiffCommentMessage[]) =>
+  (messages[0]?.body ?? '').replace(/[`*_>#]/g, '').split('\n')[0] ?? '';
+
+export function Kbd({ children }: { children: ReactNode }) {
+  return (
+    <kbd className="rounded border border-github-border bg-github-bg-primary px-1 font-mono text-[10px] leading-4 text-github-text-secondary">
+      {children}
+    </kbd>
+  );
+}
 
 /** The name of the stretch a change happened in. */
 const segmentLabel = (round: number) => (round === 0 ? 'Before you sent it' : `Round ${round}`);
