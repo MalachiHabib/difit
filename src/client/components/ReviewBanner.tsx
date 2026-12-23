@@ -18,12 +18,27 @@ function hueOf(text: string): number {
   return Math.abs(hash) % 360;
 }
 
+/** Shows the reins logo. It's a mask, so it takes the page's theme and not the system's. */
+function Logo() {
+  const mask = 'url(/logo.svg) center / contain no-repeat';
+  return (
+    <span
+      role="img"
+      aria-label="reins"
+      className="h-6 shrink-0 bg-github-text-primary"
+      style={{ aspectRatio: '235.1 / 76', mask, WebkitMask: mask }}
+    />
+  );
+}
+
 /**
  * Shows the review's branch in its own colour, with the rounds beside it: the top level of the
  * review. It says nothing about what the agent is doing; a round arriving is the only signal.
  */
 export function ReviewBanner({ repoName, branch, hue: reviewHue, children }: ReviewBannerProps) {
   const hue = reviewHue ?? hueOf(`${repoName ?? ''}:${branch ?? ''}`);
+  // The hub shows its own logo beside the review.
+  const isInHub = window.self !== window.top;
   const accent = `hsl(${hue}, 70%, 50%)`;
 
   return (
@@ -36,6 +51,7 @@ export function ReviewBanner({ repoName, branch, hue: reviewHue, children }: Rev
         backgroundColor: `hsla(${hue}, 70%, 50%, 0.14)`,
       }}
     >
+      {!isInHub && <Logo />}
       {branch && (
         <span className="flex min-w-0 shrink-0 items-center gap-2 font-mono text-base">
           <GitBranch size={20} className="shrink-0" style={{ color: accent }} />
