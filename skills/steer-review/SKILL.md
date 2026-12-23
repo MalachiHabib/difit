@@ -45,11 +45,11 @@ diff adds against them (`git diff <base> | grep -E '^\+\s*(/\*\*|\*|//|#)'`).
    ```
    reins hub --ensure
    reins . <base> --background --title "<branch>" --description "<one sentence>" \
-     --comment "$(cat <comments.json>)" --widget-file <review-dir>/discuss.c4
+     --comment "$(cat <comments.json>)"
    ```
 
-   Always attach `discuss.c4`, even as an empty model with one `index` view. Widget files reload
-   in place; add another later with `reins widget attach --port <port> <file>`. Comments and
+   Attach a diagram only when there is something to draw: `--widget-file <file>` at launch, or
+   `reins widget attach --port <port> <file>` later. Widget files reload in place. Comments and
    rounds survive a relaunch.
 
 3. Give the user only the `hubUrl` from the launch output and the pid.
@@ -61,7 +61,7 @@ diff adds against them (`git diff <base> | grep -E '^\+\s*(/\*\*|\*|//|#)'`).
 2. Handle each comment by its lane:
    - **Instruction** ("make this package private"): do it, ack it. No reply.
    - **Discussion** ("this dependency seems weird", "can I see this?"): talk it through before
-     changing code, usually with a diagram in `discuss.c4` (see Diagrams in the `reins` skill).
+     changing code, with a diagram when it helps (see Diagrams in the `reins` skill).
      Change code only once the user has said what they want, or when the change is small and
      obviously what they're after; say which you did. Leave their other comments alone.
    - **Approach** (a general comment that questions the whole change): answer with a plan, not
