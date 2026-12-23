@@ -87,6 +87,7 @@ describe('GitDiffParser', () => {
       const result = await parser.getBlobContent('test.txt', 'staged');
 
       expect(mockExecFileSync).toHaveBeenCalledWith('git', ['show', ':test.txt'], {
+        cwd: TEST_REPO_PATH,
         maxBuffer: 10 * 1024 * 1024,
         windowsHide: true,
       });
@@ -104,11 +105,13 @@ describe('GitDiffParser', () => {
       const result = await parser.getBlobContent('test.txt', 'HEAD');
 
       expect(mockExecFileSync).toHaveBeenCalledWith('git', ['rev-parse', 'HEAD:test.txt'], {
+        cwd: TEST_REPO_PATH,
         encoding: 'utf8',
         maxBuffer: 10 * 1024 * 1024,
         windowsHide: true,
       });
       expect(mockExecFileSync).toHaveBeenCalledWith('git', ['cat-file', 'blob', blobHash], {
+        cwd: TEST_REPO_PATH,
         maxBuffer: 10 * 1024 * 1024,
         windowsHide: true,
       });

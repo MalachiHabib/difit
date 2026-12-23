@@ -110,6 +110,21 @@ describe('one server for every review', () => {
     expect(await blob.text()).toBe('two\n');
   });
 
+  it.each([
+    ['HEAD', 'one\n'],
+    ['staged', 'in two\n'],
+  ])("reads a file at %s from the review's own repo", async (ref, text) => {
+    const two = makeRepo('two');
+    writeFileSync(join(two, 'only-two.txt'), 'in two\n');
+    execFileSync('git', ['add', 'only-two.txt'], { cwd: two, env });
+    const { id } = await openReview(optionsFor(two));
+
+    const file = ref === 'HEAD' ? 'a.txt' : 'only-two.txt';
+    const blob = await fetch(`${base}/r/${id}/api/blob/${file}?ref=${ref}`);
+
+    expect(await blob.text()).toBe(text);
+  });
+
   it('tells two reviews apart by their agent', async () => {
     const first = await openReview(optionsFor(makeRepo('one')));
     await openReview(optionsFor(makeRepo('two')));
