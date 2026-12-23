@@ -118,9 +118,7 @@ function App() {
   });
   const { isMobile } = useViewport();
 
-  // New diff-aware comment system
   const {
-    hasLoadedComments,
     threads,
     replaceThreads,
     addThread,
@@ -128,14 +126,7 @@ function App() {
     removeThread,
     removeMessage,
     updateMessage,
-    clearAllComments,
-  } = useDiffComments(
-    resolvedSelection?.baseCommitish,
-    resolvedSelection?.targetCommitish,
-    diffData?.commit,
-    diffData?.repositoryId, // Repository identifier for storage isolation
-    resolvedSelection?.baseMode,
-  );
+  } = useDiffComments();
 
   const commentsContextKey = useMemo(() => {
     if (!resolvedSelectionKey) {
@@ -220,11 +211,9 @@ function App() {
   const { syncThreadsToServer, handleCommentsChanged } = useCommentSync({
     getCommentApiUrl,
     commentsContextKey,
-    hasLoadedComments,
     threads,
     replaceThreads,
     shouldClear: diffData?.clearComments,
-    clearAllComments,
     clearViewedFiles,
   });
 

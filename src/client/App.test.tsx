@@ -7,7 +7,6 @@ import { mockFetch } from '../../vitest.setup';
 import type { DiffCommentThread, DiffResponse } from '../types/diff';
 
 import App from './App';
-import { useDiffComments } from './hooks/useDiffComments';
 import { useViewedFiles } from './hooks/useViewedFiles';
 
 // Mock the useViewport hook
@@ -18,7 +17,6 @@ vi.mock('./hooks/useViewport', () => ({
 // Mock the useDiffComments hook
 vi.mock('./hooks/useDiffComments', () => ({
   useDiffComments: vi.fn(() => ({
-    hasLoadedComments: true,
     threads: mockComments,
     replaceThreads: mockReplaceThreads,
     addThread: vi.fn(),
@@ -26,7 +24,6 @@ vi.mock('./hooks/useDiffComments', () => ({
     removeMessage: vi.fn(),
     replyToThread: vi.fn(),
     updateMessage: vi.fn(),
-    clearAllComments: mockClearAllComments,
   })),
 }));
 
@@ -72,7 +69,6 @@ Object.defineProperty(window, 'confirm', {
 
 let mockComments: DiffCommentThread[] = [];
 const mockReplaceThreads = vi.fn();
-const mockClearAllComments = vi.fn();
 
 function createMockThread({
   id,
@@ -188,21 +184,6 @@ describe('App Component - Clear Comments Functionality', () => {
   });
 
   describe('Clean flag on Startup', () => {
-    it('should clear existing comments when clearComments flag is true in response', async () => {
-      const responseWithClearFlag: DiffResponse = {
-        ...mockDiffResponse,
-        clearComments: true,
-      };
-
-      mockFetch(responseWithClearFlag);
-
-      renderApp();
-
-      await waitFor(() => {
-        expect(mockClearAllComments).toHaveBeenCalledWith();
-      });
-    });
-
     it('should clear viewed files when clearComments flag is true in response', async () => {
       const responseWithClearFlag: DiffResponse = {
         ...mockDiffResponse,
@@ -218,7 +199,7 @@ describe('App Component - Clear Comments Functionality', () => {
       });
     });
 
-    it('should not clear comments when clearComments flag is false', async () => {
+    it('should not clear viewed files when clearComments flag is false', async () => {
       const responseWithoutClearFlag: DiffResponse = {
         ...mockDiffResponse,
         clearComments: false,
@@ -229,44 +210,8 @@ describe('App Component - Clear Comments Functionality', () => {
       renderApp();
 
       await waitFor(() => {
-        expect(mockClearAllComments).not.toHaveBeenCalled();
+        expect(mockClearViewedFiles).not.toHaveBeenCalled();
       });
-    });
-
-    it('should not clear comments when clearComments flag is undefined', async () => {
-      const responseWithoutFlag: DiffResponse = {
-        ...mockDiffResponse,
-        // clearComments is undefined
-      };
-
-      mockFetch(responseWithoutFlag);
-
-      renderApp();
-
-      await waitFor(() => {
-        expect(mockClearAllComments).not.toHaveBeenCalled();
-      });
-    });
-
-    it('should log message when clearing comments via CLI flag', async () => {
-      const consoleLogSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
-
-      const responseWithClearFlag: DiffResponse = {
-        ...mockDiffResponse,
-        clearComments: true,
-      };
-
-      mockFetch(responseWithClearFlag);
-
-      renderApp();
-
-      await waitFor(() => {
-        expect(consoleLogSpy).toHaveBeenCalledWith(
-          '✅ All existing comments and viewed files cleared as requested via --clean flag',
-        );
-      });
-
-      consoleLogSpy.mockRestore();
     });
 
     it('hydrates comments from the server comment session on startup', async () => {
@@ -313,65 +258,6 @@ describe('App Component - Clear Comments Functionality', () => {
         '/api/comments-json?base=HEAD%5E&target=HEAD',
       );
     });
-
-    it('preserves server-provided comments after clearing local comments on startup', async () => {
-      mockComments = [
-        createMockThread({
-          id: 'stale-local-thread',
-          filePath: 'test.ts',
-          line: 5,
-          body: 'Stale local comment',
-        }),
-      ];
-      const serverThreads = [
-        createMockThread({
-          id: 'imported-thread',
-          filePath: 'test.ts',
-          line: 10,
-          body: 'Imported comment',
-        }),
-      ];
-      const responseWithClearFlag: DiffResponse = {
-        ...mockDiffResponse,
-        clearComments: true,
-      };
-
-      vi.mocked(global.fetch).mockImplementation((input) => {
-        const url = String(input);
-
-        if (url.startsWith('/api/comments-json')) {
-          return Promise.resolve({
-            ok: true,
-            json: async () => ({ threads: serverThreads }),
-          } as Response);
-        }
-
-        if (url.startsWith('/api/comments')) {
-          return Promise.resolve({
-            ok: true,
-            json: async () => ({ success: true }),
-          } as Response);
-        }
-
-        return Promise.resolve({
-          ok: true,
-          json: async () => responseWithClearFlag,
-          blob: async () => ({ size: 1024 }),
-        } as Response);
-      });
-
-      renderApp();
-
-      await waitFor(() => {
-        expect(mockClearAllComments).toHaveBeenCalledWith();
-      });
-
-      await waitFor(() => {
-        expect(mockReplaceThreads).toHaveBeenCalledWith(serverThreads);
-      });
-
-      expect(mockReplaceThreads).not.toHaveBeenCalledWith([...serverThreads, ...mockComments]);
-    });
   });
 });
 
@@ -415,61 +301,6 @@ describe('App Component - Comment sync', () => {
     vi.clearAllMocks();
     mockConfirm.mockReturnValue(false);
     mockFetch(mockDiffResponse);
-  });
-
-  it('syncs an empty comment list after the last comment is resolved', async () => {
-    mockComments = [
-      createMockThread({ id: 'test-1', filePath: 'test.ts', line: 10, body: 'Test comment' }),
-    ];
-
-    const mockGlobalFetch = vi.mocked(global.fetch);
-    const { rerender } = renderApp();
-
-    await waitFor(() => {
-      const commentCalls = mockGlobalFetch.mock.calls.filter(([url]) =>
-        String(url).startsWith('/api/comments?'),
-      );
-      expect(commentCalls).toHaveLength(1);
-
-      const [url, request] = commentCalls[0] as [string, RequestInit];
-      expect(url).toBe('/api/comments?base=HEAD%5E&target=HEAD');
-      expect(request.method).toBe('POST');
-      expect(JSON.parse(String(request.body))).toEqual({
-        threads: [
-          expect.objectContaining({
-            id: 'test-1',
-            filePath: 'test.ts',
-            position: { side: 'new', line: 10 },
-            messages: [
-              expect.objectContaining({
-                id: 'test-1',
-                body: 'Test comment',
-                author: 'User',
-              }),
-            ],
-          }),
-        ],
-      });
-    });
-
-    mockComments = [];
-    rerender(
-      <HotkeysProvider initiallyActiveScopes={['navigation']}>
-        <App />
-      </HotkeysProvider>,
-    );
-
-    await waitFor(() => {
-      const commentCalls = mockGlobalFetch.mock.calls.filter(([url]) =>
-        String(url).startsWith('/api/comments?'),
-      );
-      expect(commentCalls).toHaveLength(2);
-
-      const [url, request] = commentCalls[1] as [string, RequestInit];
-      expect(url).toBe('/api/comments?base=HEAD%5E&target=HEAD');
-      expect(request.method).toBe('POST');
-      expect(JSON.parse(String(request.body))).toEqual({ threads: [] });
-    });
   });
 
   it('sends an empty comment list on unload when no comments remain', async () => {
@@ -532,7 +363,6 @@ describe('App Component - Diff Mode Persistence', () => {
     const mockGlobalFetch = vi.mocked(global.fetch);
     mockGlobalFetch.mockClear();
     mockComments = [];
-    mockClearAllComments.mockReset();
     mockConfirm.mockReturnValue(false);
     mockWatchState.shouldReload = true;
     mockFetch(mockDiffResponse);
@@ -582,24 +412,16 @@ describe('App Component - Merge-base selection', () => {
     renderApp();
 
     await waitFor(() => {
-      expect(vi.mocked(useDiffComments)).toHaveBeenCalledWith(
+      expect(vi.mocked(useViewedFiles)).toHaveBeenCalledWith(
         '1234567',
         '98664e1',
         'abc123',
+        response.files,
         undefined,
+        [],
         undefined,
       );
     });
-
-    expect(vi.mocked(useViewedFiles)).toHaveBeenCalledWith(
-      '1234567',
-      '98664e1',
-      'abc123',
-      response.files,
-      undefined,
-      [],
-      undefined,
-    );
   });
 });
 

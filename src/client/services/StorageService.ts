@@ -1,6 +1,5 @@
 import {
   type BaseMode,
-  type DiffCommentThread,
   type ViewedFileRecord,
   type DiffContextStorage,
   type ViewedHashIndex,
@@ -108,7 +107,7 @@ export class StorageService {
   /**
    * Get diff context data from localStorage
    */
-  getDiffContextData(
+  private getDiffContextData(
     baseCommitish: string,
     targetCommitish: string,
     currentCommitHash?: string,
@@ -167,7 +166,7 @@ export class StorageService {
   /**
    * Save diff context data to localStorage
    */
-  saveDiffContextData(
+  private saveDiffContextData(
     baseCommitish: string,
     targetCommitish: string,
     data: DiffContextStorage,
@@ -201,66 +200,6 @@ export class StorageService {
         console.error('Error saving diff context data:', error);
       }
     }
-  }
-
-  /**
-   * Get comment threads for a specific diff context
-   */
-  getCommentThreads(
-    baseCommitish: string,
-    targetCommitish: string,
-    currentCommitHash?: string,
-    repositoryId?: string,
-    baseMode?: BaseMode,
-  ): DiffCommentThread[] {
-    const data = this.getDiffContextData(
-      baseCommitish,
-      targetCommitish,
-      currentCommitHash,
-      repositoryId,
-      baseMode,
-    );
-    return data?.threads || [];
-  }
-
-  /**
-   * Save comment threads for a specific diff context
-   */
-  saveCommentThreads(
-    baseCommitish: string,
-    targetCommitish: string,
-    threads: DiffCommentThread[],
-    currentCommitHash?: string,
-    repositoryId?: string,
-    baseMode?: BaseMode,
-  ): void {
-    const existingData = this.getDiffContextData(
-      baseCommitish,
-      targetCommitish,
-      currentCommitHash,
-      repositoryId,
-      baseMode,
-    );
-    const data: DiffContextStorage = existingData || {
-      version: 2,
-      baseCommitish,
-      targetCommitish,
-      baseMode,
-      createdAt: new Date().toISOString(),
-      lastModifiedAt: new Date().toISOString(),
-      threads: [],
-      viewedFiles: [],
-    };
-
-    data.threads = threads;
-    this.saveDiffContextData(
-      baseCommitish,
-      targetCommitish,
-      data,
-      currentCommitHash,
-      repositoryId,
-      baseMode,
-    );
   }
 
   /**
@@ -301,18 +240,17 @@ export class StorageService {
       repositoryId,
       baseMode,
     );
-    const data: DiffContextStorage = existingData || {
+    const now = new Date().toISOString();
+    const data: DiffContextStorage = {
       version: 2,
       baseCommitish,
       targetCommitish,
       baseMode,
-      createdAt: new Date().toISOString(),
-      lastModifiedAt: new Date().toISOString(),
-      threads: [],
-      viewedFiles: [],
+      createdAt: existingData?.createdAt ?? now,
+      lastModifiedAt: now,
+      viewedFiles: files,
     };
 
-    data.viewedFiles = files;
     this.saveDiffContextData(
       baseCommitish,
       targetCommitish,

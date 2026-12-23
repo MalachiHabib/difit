@@ -1,41 +1,34 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import type { DiffCommentThread } from '../../types/diff';
-import { mergeCommentThreads } from '../../utils/commentImports';
 
 interface UseCommentSyncOptions {
   getCommentApiUrl: (path: string) => string;
   /** Names the review whose comments these are. Null until the diff has loaded. */
   commentsContextKey: string | null;
-  hasLoadedComments: boolean;
   threads: DiffCommentThread[];
   replaceThreads: (threads: DiffCommentThread[]) => void;
   /** Whether the review was started with --clean. */
   shouldClear: boolean | undefined;
-  clearAllComments: () => void;
   clearViewedFiles: () => void;
 }
 
-/** Keeps the page's comments and the server's the same: merges them on load, then sends each change. */
+/** Loads the review's comments from the server, the only place they're kept, then sends it each change. */
 export function useCommentSync({
   getCommentApiUrl,
   commentsContextKey,
-  hasLoadedComments,
   threads,
   replaceThreads,
   shouldClear,
-  clearAllComments,
   clearViewedFiles,
 }: UseCommentSyncOptions) {
   const [bootstrappedCommentsKey, setBootstrappedCommentsKey] = useState<string | null>(null);
   const hasBootstrappedComments =
     commentsContextKey !== null && commentsContextKey === bootstrappedCommentsKey;
-  const bootstrappingCommentsKeyRef = useRef<string | null>(null);
   const skipNextCommentSyncRef = useRef(false);
   // Last server comment version seen; echoed back as baseVersion so the server can detect concurrent writes.
   const serverCommentVersionRef = useRef<number | null>(null);
   const commentSyncRef = useRef(Promise.resolve());
-  const pendingBootstrapAfterLocalResetRef = useRef(false);
 
   useEffect(() => {
     if (commentsContextKey !== bootstrappedCommentsKey) {
@@ -103,89 +96,33 @@ export function useCommentSync({
     }
   }, [commentsContextKey, fetchServerThreads, replaceThreads]);
 
-  // Clear comments and viewed files on initial load if requested via CLI flag
+  // The server has already cleared the comments for --clean. Viewed files are only kept here.
   const hasCleanedRef = useRef(false);
   useEffect(() => {
-    if (shouldClear && !hasCleanedRef.current) {
-      hasCleanedRef.current = true;
-      pendingBootstrapAfterLocalResetRef.current = true;
-      clearAllComments();
-      clearViewedFiles();
-      console.log(
-        '✅ All existing comments and viewed files cleared as requested via --clean flag',
-      );
-    }
-  }, [shouldClear, clearAllComments, clearViewedFiles]);
+    if (!shouldClear || hasCleanedRef.current) return;
+    hasCleanedRef.current = true;
+    clearViewedFiles();
+  }, [shouldClear, clearViewedFiles]);
 
+  // Nothing is sent until this works, or a failed load would replace the server's comments with none.
   useEffect(() => {
-    if (!commentsContextKey || !hasLoadedComments) {
-      return;
-    }
-
-    if (bootstrappedCommentsKey === commentsContextKey) {
-      return;
-    }
-
-    if (bootstrappingCommentsKeyRef.current === commentsContextKey) {
-      return;
-    }
-
-    const shouldReplaceFromServer = pendingBootstrapAfterLocalResetRef.current;
-    pendingBootstrapAfterLocalResetRef.current = false;
-
-    bootstrappingCommentsKeyRef.current = commentsContextKey;
+    if (!commentsContextKey || bootstrappedCommentsKey === commentsContextKey) return;
     let cancelled = false;
-
-    const bootstrapComments = async () => {
-      try {
-        const serverThreads = await fetchServerThreads();
-        const nextThreads = shouldReplaceFromServer
-          ? serverThreads
-          : mergeCommentThreads(serverThreads, threads).threads;
-        if (cancelled) {
-          return;
-        }
-
+    void fetchServerThreads().then(
+      (serverThreads) => {
+        if (cancelled) return;
         skipNextCommentSyncRef.current = true;
-        replaceThreads(nextThreads);
-
-        if (
-          !shouldReplaceFromServer &&
-          JSON.stringify(serverThreads) !== JSON.stringify(nextThreads)
-        ) {
-          await syncThreadsToServer(nextThreads);
-        }
-      } catch (commentsError) {
-        if (!cancelled) {
-          console.error('Failed to bootstrap comments from server:', commentsError);
-        }
-      } finally {
-        if (!cancelled) {
-          setBootstrappedCommentsKey(commentsContextKey);
-        }
-        if (bootstrappingCommentsKeyRef.current === commentsContextKey) {
-          bootstrappingCommentsKeyRef.current = null;
-        }
-      }
-    };
-
-    void bootstrapComments();
-
+        replaceThreads(serverThreads);
+        setBootstrappedCommentsKey(commentsContextKey);
+      },
+      (loadError: unknown) => {
+        if (!cancelled) console.error('Failed to load comments from the server:', loadError);
+      },
+    );
     return () => {
       cancelled = true;
-      if (bootstrappingCommentsKeyRef.current === commentsContextKey) {
-        bootstrappingCommentsKeyRef.current = null;
-      }
     };
-  }, [
-    bootstrappedCommentsKey,
-    commentsContextKey,
-    fetchServerThreads,
-    hasLoadedComments,
-    replaceThreads,
-    syncThreadsToServer,
-    threads,
-  ]);
+  }, [bootstrappedCommentsKey, commentsContextKey, fetchServerThreads, replaceThreads]);
 
   // Send comments to server whenever they change and before page unload
   useEffect(() => {

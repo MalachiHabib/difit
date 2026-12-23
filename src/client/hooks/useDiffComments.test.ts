@@ -1,40 +1,7 @@
 import { renderHook, act } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
-import type { DiffContextStorage } from '../../types/diff';
 import { useDiffComments } from './useDiffComments';
-
-// Mock StorageService
-let mockDiffContextData: DiffContextStorage | null = null;
-vi.mock('../services/StorageService', () => ({
-  storageService: {
-    getCommentThreads: vi.fn(() => mockDiffContextData?.threads || []),
-    saveCommentThreads: vi.fn(
-      (baseCommitish: string, targetCommitish: string, threads: DiffContextStorage['threads']) => {
-        const now = new Date().toISOString();
-        mockDiffContextData = {
-          version: 2,
-          baseCommitish,
-          targetCommitish,
-          createdAt: mockDiffContextData?.createdAt ?? now,
-          lastModifiedAt: now,
-          threads,
-          viewedFiles: mockDiffContextData?.viewedFiles ?? [],
-        };
-      },
-    ),
-    getDiffContextData: vi.fn(() => mockDiffContextData),
-    saveDiffContextData: vi.fn(
-      (baseCommitish: string, targetCommitish: string, data: DiffContextStorage) => {
-        mockDiffContextData = {
-          ...data,
-          baseCommitish,
-          targetCommitish,
-        };
-      },
-    ),
-  },
-}));
 
 // Mock languageDetection
 vi.mock('../utils/languageDetection', () => ({
@@ -48,12 +15,11 @@ vi.mock('../utils/languageDetection', () => ({
 describe('useDiffComments', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    mockDiffContextData = null;
   });
 
   describe('comment CRUD operations', () => {
     it('should add comment with code snapshot', () => {
-      const { result } = renderHook(() => useDiffComments('main', 'feature-branch', 'abc123'));
+      const { result } = renderHook(() => useDiffComments());
 
       act(() => {
         result.current.addThread({
@@ -81,7 +47,7 @@ describe('useDiffComments', () => {
     });
 
     it('should remove comment by id', () => {
-      const { result } = renderHook(() => useDiffComments('main', 'feature-branch', 'abc123'));
+      const { result } = renderHook(() => useDiffComments());
 
       let commentId: string;
       act(() => {
@@ -104,7 +70,7 @@ describe('useDiffComments', () => {
     });
 
     it('should update comment body', async () => {
-      const { result } = renderHook(() => useDiffComments('main', 'feature-branch', 'abc123'));
+      const { result } = renderHook(() => useDiffComments());
 
       let commentId: string;
       act(() => {
@@ -128,38 +94,8 @@ describe('useDiffComments', () => {
       expect(result.current.threads[0]?.updatedAt).not.toBe(result.current.threads[0]?.createdAt);
     });
 
-    it('should clear all comments', () => {
-      const { result } = renderHook(() => useDiffComments('main', 'feature-branch', 'abc123'));
-
-      act(() => {
-        result.current.addThread({
-          filePath: 'test1.ts',
-          body: 'Comment 1',
-          side: 'new',
-          line: 1,
-        });
-      });
-
-      act(() => {
-        result.current.addThread({
-          filePath: 'test2.ts',
-          body: 'Comment 2',
-          side: 'new',
-          line: 2,
-        });
-      });
-
-      expect(result.current.threads).toHaveLength(2);
-
-      act(() => {
-        result.current.clearAllComments();
-      });
-
-      expect(result.current.threads).toHaveLength(0);
-    });
-
     it('should not remove a thread when reply deletion targets a missing message id', () => {
-      const { result } = renderHook(() => useDiffComments('main', 'feature-branch', 'abc123'));
+      const { result } = renderHook(() => useDiffComments());
 
       let threadId = '';
       act(() => {

@@ -190,7 +190,6 @@ export interface DiffContextStorage {
   createdAt: string; // ISO 8601 format
   lastModifiedAt: string; // ISO 8601 format
 
-  threads: DiffCommentThread[];
   viewedFiles: ViewedFileRecord[];
 }
 

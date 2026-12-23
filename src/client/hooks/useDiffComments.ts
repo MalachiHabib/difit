@@ -1,8 +1,7 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useCallback, useState } from 'react';
 
-import { type BaseMode, type DiffCommentThread, type DiffSide } from '../../types/diff';
+import { type DiffCommentThread, type DiffSide } from '../../types/diff';
 import { createId } from '../../utils/createId';
-import { storageService } from '../services/StorageService';
 import { getLanguageFromPath } from '../utils/languageDetection';
 import { REVIEWER_AUTHOR } from '../../utils/reviewProtocol';
 
@@ -20,7 +19,6 @@ interface ReplyToThreadParams {
 }
 
 interface UseDiffCommentsReturn {
-  hasLoadedComments: boolean;
   threads: DiffCommentThread[];
   replaceThreads: (threads: DiffCommentThread[]) => void;
   addThread: (params: AddThreadParams) => DiffCommentThread;
@@ -28,84 +26,11 @@ interface UseDiffCommentsReturn {
   removeThread: (threadId: string) => void;
   removeMessage: (threadId: string, messageId: string) => void;
   updateMessage: (threadId: string, messageId: string, newBody: string) => void;
-  clearAllComments: () => void;
 }
 
-export function useDiffComments(
-  baseCommitish?: string,
-  targetCommitish?: string,
-  currentCommitHash?: string,
-  repositoryId?: string,
-  baseMode?: BaseMode,
-): UseDiffCommentsReturn {
+/** The comments on the page, and what the reviewer can do to them. `useCommentSync` saves them. */
+export function useDiffComments(): UseDiffCommentsReturn {
   const [threads, setThreads] = useState<DiffCommentThread[]>([]);
-  const [hasLoadedComments, setHasLoadedComments] = useState(false);
-
-  const loadDiffContextData = useCallback(() => {
-    if (!baseCommitish || !targetCommitish) {
-      return null;
-    }
-
-    return storageService.getDiffContextData(
-      baseCommitish,
-      targetCommitish,
-      currentCommitHash,
-      repositoryId,
-      baseMode,
-    );
-  }, [baseCommitish, targetCommitish, currentCommitHash, repositoryId, baseMode]);
-
-  useEffect(() => {
-    if (!baseCommitish || !targetCommitish) {
-      setThreads([]);
-      setHasLoadedComments(false);
-      return;
-    }
-
-    const loadedThreads =
-      loadDiffContextData()?.threads ||
-      storageService.getCommentThreads(
-        baseCommitish,
-        targetCommitish,
-        currentCommitHash,
-        repositoryId,
-        baseMode,
-      );
-    setThreads(loadedThreads);
-    setHasLoadedComments(true);
-  }, [
-    baseCommitish,
-    targetCommitish,
-    currentCommitHash,
-    repositoryId,
-    baseMode,
-    loadDiffContextData,
-  ]);
-
-  const saveThreads = useCallback(
-    (newThreads: DiffCommentThread[]) => {
-      if (!baseCommitish || !targetCommitish) return;
-
-      storageService.saveCommentThreads(
-        baseCommitish,
-        targetCommitish,
-        newThreads,
-        currentCommitHash,
-        repositoryId,
-        baseMode,
-      );
-      setThreads(newThreads);
-      setHasLoadedComments(true);
-    },
-    [baseCommitish, targetCommitish, currentCommitHash, repositoryId, baseMode],
-  );
-
-  const replaceThreads = useCallback(
-    (newThreads: DiffCommentThread[]) => {
-      saveThreads(newThreads);
-    },
-    [saveThreads],
-  );
 
   const addThread = useCallback(
     (params: AddThreadParams): DiffCommentThread => {
@@ -136,10 +61,10 @@ export function useDiffComments(
       };
 
       const newThreads = [...threads, newThread];
-      saveThreads(newThreads);
+      setThreads(newThreads);
       return newThread;
     },
-    [saveThreads, threads],
+    [threads],
   );
 
   const replyToThread = useCallback(
@@ -163,17 +88,17 @@ export function useDiffComments(
             }
           : thread,
       );
-      saveThreads(newThreads);
+      setThreads(newThreads);
     },
-    [saveThreads, threads],
+    [threads],
   );
 
   const removeThread = useCallback(
     (threadId: string) => {
       const newThreads = threads.filter((thread) => thread.id !== threadId);
-      saveThreads(newThreads);
+      setThreads(newThreads);
     },
-    [saveThreads, threads],
+    [threads],
   );
 
   const removeMessage = useCallback(
@@ -201,9 +126,9 @@ export function useDiffComments(
             }
           : item,
       );
-      saveThreads(newThreads);
+      setThreads(newThreads);
     },
-    [removeThread, saveThreads, threads],
+    [removeThread, threads],
   );
 
   const updateMessage = useCallback(
@@ -220,24 +145,18 @@ export function useDiffComments(
             }
           : thread,
       );
-      saveThreads(newThreads);
+      setThreads(newThreads);
     },
-    [saveThreads, threads],
+    [threads],
   );
 
-  const clearAllComments = useCallback(() => {
-    saveThreads([]);
-  }, [saveThreads]);
-
   return {
-    hasLoadedComments,
     threads,
-    replaceThreads,
+    replaceThreads: setThreads,
     addThread,
     replyToThread,
     removeThread,
     removeMessage,
     updateMessage,
-    clearAllComments,
   };
 }
