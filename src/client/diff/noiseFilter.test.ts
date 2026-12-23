@@ -67,7 +67,7 @@ describe('matchesAnyPattern', () => {
 describe('filterNoise', () => {
   it('returns the diff untouched when nothing is hidden', () => {
     const input = diff(file('a.ts', importHunk));
-    expect(filterNoise(input, { hideImports: false, hiddenPaths: {} }).diff).toBe(input);
+    expect(filterNoise(input, { hideImports: false, hidden: [] }).diff).toBe(input);
   });
 
   it('hides matching files and import-only hunks, and counts them', () => {
@@ -77,7 +77,7 @@ describe('filterNoise', () => {
         file('A.java', importHunk, codeHunk),
         file('B.java', importHunk),
       ),
-      { hideImports: true, hiddenPaths: { repo: ['pnpm-lock.yaml'] } },
+      { hideImports: true, hidden: ['pnpm-lock.yaml'] },
     );
     expect(result.diff?.files.map((f) => [f.path, f.chunks.length])).toEqual([['A.java', 1]]);
     expect(result.hiddenFiles).toBe(2);

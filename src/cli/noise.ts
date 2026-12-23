@@ -1,5 +1,7 @@
 import { Command } from 'commander';
 
+import type { ReviewContents } from '../review/model.js';
+
 import { failCommand, callReview, reviewOption } from './reviewClient.js';
 
 export function createNoiseCommand(): Command {
@@ -7,18 +9,15 @@ export function createNoiseCommand(): Command {
 
   noise
     .command('hide')
-    .description("Hide files matching globs in the review's repo")
+    .description('Hide files matching globs in this review')
     .argument('<globs...>', 'file globs, like "**/*.generated.ts"')
     .addOption(reviewOption())
     .action(async (globs: string[], opts: { review: string }) => {
       try {
-        const { patterns = [] } = await callReview<{ patterns?: string[] }>(
-          opts.review,
-          '/api/noise/hidden-paths',
-          'POST',
-          { patterns: globs },
-        );
-        console.log(JSON.stringify({ success: true, hidden: patterns }));
+        const { hidden } = await callReview<ReviewContents>(opts.review, '/api/hidden', 'POST', {
+          globs,
+        });
+        console.log(JSON.stringify({ success: true, hidden }));
       } catch (error) {
         failCommand(error);
       }

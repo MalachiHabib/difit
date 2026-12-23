@@ -44,6 +44,7 @@ export function fromOldFormat(old: OldReview): SavedReview {
       };
     }),
     looks: (old.looks ?? []).map(({ threadId, ...look }) => ({ ...look, commentId: threadId })),
+    hidden: [],
     sends: Math.max(old.sends ?? 0, rounds.at(-1)?.send ?? 0),
   };
 }

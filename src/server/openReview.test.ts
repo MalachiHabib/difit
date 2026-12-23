@@ -7,7 +7,6 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 process.env.VITEST_SERVER_TEST = 'true';
 
 import { serveReview } from './testReview.js';
-import { readUserConfig } from '../utils/user-config.js';
 
 const { fetch } = await import('undici');
 globalThis.fetch = fetch as any;
@@ -19,7 +18,13 @@ vi.mock('../review/reviewStore.js', () => {
     ReviewStore: class {
       read(key: string) {
         return (
-          structuredClone(reviews.get(key)) ?? { threads: [], rounds: [], threadSnapshots: {} }
+          structuredClone(reviews.get(key)) ?? {
+            comments: [],
+            rounds: [],
+            looks: [],
+            hidden: [],
+            sends: 0,
+          }
         );
       }
       write() {}
@@ -368,44 +373,21 @@ describe('Server Integration Tests', () => {
       expect(data).toHaveProperty('error', 'File path outside repository');
     });
 
-    describe('user settings API', () => {
-      const originalConfigDir = process.env.REINS_CONFIG_DIR;
-      let configDir: string;
+    it('adds globs to the hidden list, or replaces it, and refuses anything else', async () => {
+      const call = (method: string, globs: unknown) =>
+        fetch(`http://localhost:${port}/api/hidden`, {
+          method,
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ globs }),
+        });
 
-      beforeEach(async () => {
-        configDir = await fs.mkdtemp(join(tmpdir(), 'reins-user-settings-'));
-        process.env.REINS_CONFIG_DIR = configDir;
-      });
+      expect((await call('POST', ['**/*.lock'])).ok).toBe(true);
+      const added = await call('POST', ['**/*.lock', ' src/gen/** ']);
+      expect(await added.json()).toMatchObject({ hidden: ['**/*.lock', 'src/gen/**'] });
 
-      afterEach(async () => {
-        if (originalConfigDir === undefined) {
-          delete process.env.REINS_CONFIG_DIR;
-        } else {
-          process.env.REINS_CONFIG_DIR = originalConfigDir;
-        }
-        await fs.rm(configDir, { recursive: true, force: true });
-      });
-
-      it('POST /api/noise/hidden-paths adds globs to this repo once each', async () => {
-        const hide = (patterns: unknown) =>
-          fetch(`http://localhost:${port}/api/noise/hidden-paths`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ patterns }),
-          });
-
-        expect((await hide(['**/*.lock'])).ok).toBe(true);
-        const second = await hide(['**/*.lock', ' src/gen/** ']);
-        expect(await second.json()).toEqual({ patterns: ['**/*.lock', 'src/gen/**'] });
-
-        const { noise } = (await readUserConfig()).client as {
-          noise: { hiddenPaths: Record<string, string[]> };
-        };
-        expect(Object.values(noise.hiddenPaths)).toEqual([['**/*.lock', 'src/gen/**']]);
-
-        expect((await hide([])).status).toBe(400);
-        expect((await hide(['ok', 3])).status).toBe(400);
-      });
+      expect((await call('POST', [])).status).toBe(400);
+      expect((await call('POST', ['ok', 3])).status).toBe(400);
+      expect(await (await call('PUT', [])).json()).toMatchObject({ hidden: [] });
     });
 
     it('GET /api/generated-status/* returns 400 for stdin diff', async () => {

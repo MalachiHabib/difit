@@ -25,7 +25,7 @@ export class Review {
   readonly agent = new AgentPresence();
   readonly commit: CommitFlow;
   version = 0;
-  private saved: ReviewContents = { comments: [], rounds: [], looks: [] };
+  private saved: ReviewContents = { comments: [], rounds: [], looks: [], hidden: [] };
   private key: string;
   private readonly takenQuestions = new Set<string>();
 
@@ -205,6 +205,15 @@ export class Review {
     if (this.commit.isCommitting()) this.save();
     else this.load();
     this.touch();
+  }
+
+  hide(globs: string[]): void {
+    if (globs.length === 0) throw new ReviewError('invalid', 'Expected at least one glob');
+    this.setHidden([...this.saved.hidden, ...globs]);
+  }
+
+  setHidden(globs: string[]): void {
+    this.change({ hidden: [...new Set(globs)] });
   }
 
   touch(): void {

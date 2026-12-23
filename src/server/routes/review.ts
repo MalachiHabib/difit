@@ -16,6 +16,15 @@ function text(req: Request, name: string): string {
   return typeof value === 'string' ? value.trim() : '';
 }
 
+function globs(req: Request): string[] {
+  const raw = (req.body as { globs?: unknown } | undefined)?.globs;
+  const isGlob = (glob: unknown): glob is string => typeof glob === 'string' && glob.trim() !== '';
+  if (!Array.isArray(raw) || !raw.every(isGlob)) {
+    throw new ReviewError('invalid', 'Expected a list of globs');
+  }
+  return raw.map((glob) => glob.trim());
+}
+
 export function reviewRoutes({ review, changes, diff }: Options): Router {
   const router = Router();
   const contents = () => ({ version: review.version, ...review.contents });
@@ -92,6 +101,15 @@ export function reviewRoutes({ review, changes, diff }: Options): Router {
   });
   router.delete('/api/looks/:id', (req, res) => {
     review.drop(req.params.id);
+    res.json(contents());
+  });
+
+  router.post('/api/hidden', (req, res) => {
+    review.hide(globs(req));
+    res.json(contents());
+  });
+  router.put('/api/hidden', (req, res) => {
+    review.setHidden(globs(req));
     res.json(contents());
   });
 

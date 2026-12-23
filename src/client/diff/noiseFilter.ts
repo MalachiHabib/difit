@@ -1,17 +1,12 @@
 import type { DiffChunk, DiffResponse } from '../../types/diff';
 
-export type NoiseSettings = {
-  hideImports: boolean;
-  hiddenPaths: Record<string, string[]>;
-};
+export type NoiseSettings = { hideImports: boolean; hidden: string[] };
 
 export type NoiseFilterResult = {
   diff: DiffResponse | null;
   hiddenFiles: number;
   hiddenHunks: number;
 };
-
-export const DEFAULT_NOISE_SETTINGS: NoiseSettings = { hideImports: false, hiddenPaths: {} };
 
 const IMPORT_LINE_PATTERNS = [
   /^\s*import\b/,
@@ -66,22 +61,24 @@ export function matchesAnyPattern(path: string, patterns: string[]): boolean {
   return patterns.some((pattern) => pattern.trim() && globToRegExp(pattern.trim()).test(path));
 }
 
-export function filterNoise(diff: DiffResponse | null, settings: NoiseSettings): NoiseFilterResult {
+export function filterNoise(
+  diff: DiffResponse | null,
+  { hideImports, hidden }: NoiseSettings,
+): NoiseFilterResult {
   if (!diff) return { diff, hiddenFiles: 0, hiddenHunks: 0 };
 
-  const patterns = settings.hiddenPaths[diff.sharedRepositoryId ?? diff.repositoryId ?? ''] ?? [];
-  if (!settings.hideImports && patterns.length === 0) {
+  if (!hideImports && hidden.length === 0) {
     return { diff, hiddenFiles: 0, hiddenHunks: 0 };
   }
 
   let hiddenFiles = 0;
   let hiddenHunks = 0;
   const files = diff.files.flatMap((file) => {
-    if (matchesAnyPattern(file.path, patterns)) {
+    if (matchesAnyPattern(file.path, hidden)) {
       hiddenFiles++;
       return [];
     }
-    if (!settings.hideImports) return [file];
+    if (!hideImports) return [file];
 
     const chunks = file.chunks.filter((chunk) => !isImportOnlyHunk(chunk));
     if (chunks.length === file.chunks.length) return [file];

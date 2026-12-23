@@ -43,7 +43,12 @@ export type Look = LookSpot & {
   commentId?: string;
 };
 
-export type ReviewContents = { comments: Comment[]; rounds: Round[]; looks: Look[] };
+export type ReviewContents = {
+  comments: Comment[];
+  rounds: Round[];
+  looks: Look[];
+  hidden: string[];
+};
 
 export class ReviewError extends Error {
   constructor(

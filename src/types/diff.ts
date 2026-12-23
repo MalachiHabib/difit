@@ -56,7 +56,6 @@ export interface DiffResponse {
   requestedBaseMode?: BaseMode;
   clearComments?: boolean;
   repositoryId?: string;
-  sharedRepositoryId?: string;
   title?: string;
   description?: string;
   repoName?: string;

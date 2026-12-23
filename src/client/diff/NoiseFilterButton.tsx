@@ -10,9 +10,11 @@ export function NoiseFilterButton({
   noise,
   ignoreWhitespace,
   onIgnoreWhitespaceChange,
+  onHide,
   onDescribe,
 }: {
   noise: NoiseFilter;
+  onHide: (globs: string[]) => void;
   ignoreWhitespace: boolean;
   onIgnoreWhitespaceChange: (ignore: boolean) => void;
   onDescribe?: (description: string) => void;
@@ -32,7 +34,7 @@ export function NoiseFilterButton({
 
   const hiddenCount = noise.hiddenFiles + noise.hiddenHunks;
   const open = () => {
-    setDraft(noise.hiddenPaths.join('\n'));
+    setDraft(noise.hidden.join('\n'));
     setIsSent(false);
     setIsOpen(true);
   };
@@ -41,7 +43,7 @@ export function NoiseFilterButton({
       .split('\n')
       .map((line) => line.trim())
       .filter(Boolean);
-    if (patterns.join('\n') !== noise.hiddenPaths.join('\n')) noise.setHiddenPaths(patterns);
+    if (patterns.join('\n') !== noise.hidden.join('\n')) onHide(patterns);
   };
   const close = () => {
     savePatterns();
@@ -49,7 +51,7 @@ export function NoiseFilterButton({
   };
   useClickOutside(ref, close, isOpen);
 
-  const savedPatterns = noise.hiddenPaths.join('\n');
+  const savedPatterns = noise.hidden.join('\n');
   useEffect(() => {
     setDraft(savedPatterns);
   }, [savedPatterns]);
@@ -86,7 +88,7 @@ export function NoiseFilterButton({
             title="Hide hunks that only change imports or package lines"
           />
           <label className="block space-y-1 text-xs text-github-text-primary">
-            <span>Hidden files</span>
+            <span>Hidden files in this review</span>
             <textarea
               value={draft}
               onChange={(event) => setDraft(event.target.value)}

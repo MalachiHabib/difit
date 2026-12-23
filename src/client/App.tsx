@@ -70,7 +70,8 @@ function App() {
   } = useDiffData(codeVersion);
   const { diffMode, changeDiffMode, sidebarWidth, isResizingSidebar, startSidebarResize } =
     useLayoutSettings();
-  const noise = useNoiseFilter(rawDiffData, talk);
+  const review = useReview(talk);
+  const noise = useNoiseFilter(rawDiffData, review.hidden, talk);
   const diffData = noise.diff;
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [planFocus, setPlanFocus] = useState<PlanFocus | null>(null);
@@ -108,7 +109,6 @@ function App() {
 
     return `${diffData?.repositoryId ?? 'default'}:${resolvedSelectionKey}`;
   }, [diffData?.repositoryId, resolvedSelectionKey]);
-  const review = useReview(talk);
   const { comments, rounds, addThread, replyToThread, updateMessage, removeThread, removeMessage } =
     review;
   const [hasFailedToSave, setHasFailedToSave] = useState(false);
@@ -629,9 +629,10 @@ function App() {
                         fileCount={diffData.files.length}
                       >
                         <CodeViewTabs view={codeView.view} onChange={codeView.setView} />
-                        {(noise.hideImports || noise.hiddenPaths.length > 0) && (
+                        {(noise.hideImports || noise.hidden.length > 0) && (
                           <NoiseFilterButton
                             noise={noise}
+                            onHide={(globs) => report(review.setHidden(globs))}
                             ignoreWhitespace={ignoreWhitespace}
                             onIgnoreWhitespaceChange={setIgnoreWhitespace}
                             onDescribe={handleDescribeNoise}

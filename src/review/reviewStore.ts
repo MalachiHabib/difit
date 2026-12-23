@@ -12,7 +12,13 @@ export type SavedReview = ReviewContents & {
   sends: number;
 };
 
-const nothingSaved = (): SavedReview => ({ comments: [], rounds: [], looks: [], sends: 0 });
+const nothingSaved = (): SavedReview => ({
+  comments: [],
+  rounds: [],
+  looks: [],
+  hidden: [],
+  sends: 0,
+});
 
 export class ReviewStore {
   private readonly dir: string | undefined;

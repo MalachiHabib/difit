@@ -17,10 +17,10 @@ describe('Review', () => {
   );
   const git = (...args: string[]) =>
     execFileSync('git', args, { cwd: repoPath, env, stdio: 'pipe' });
-  const open = () =>
+  const open = (key = 'key') =>
     new Review({
       store: new ReviewStore(repoPath),
-      key: 'key',
+      key,
       repoPath,
       isWorkingTree: true,
       readDiagrams: () => [],
@@ -53,6 +53,13 @@ describe('Review', () => {
   });
   afterEach(() => {
     rmSync(repoPath, { recursive: true, force: true });
+  });
+
+  it('hides files in this review only, and still does after a relaunch', () => {
+    review.hide(['*.lock']);
+    review.hide(['*.lock', 'gen/**']);
+    expect(open().contents.hidden).toEqual(['*.lock', 'gen/**']);
+    expect(open('another review').contents.hidden).toEqual([]);
   });
 
   it('puts what was written in the round it is sent in, and answers in the round they answer', () => {

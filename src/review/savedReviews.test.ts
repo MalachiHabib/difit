@@ -28,7 +28,7 @@ describe('saved reviews', () => {
   };
   const saveReview = (repo: string) => {
     const store = new ReviewStore(repo);
-    store.write('key', { comments: [], rounds: [], looks: [], sends: 0 });
+    store.write('key', { comments: [], rounds: [], looks: [], hidden: [], sends: 0 });
     store.snapshot('key', 1);
     rememberRepo(repo);
   };
@@ -67,7 +67,13 @@ describe('saved reviews', () => {
 
   it('finds the repo it is run in, even if it was never noted', () => {
     const repo = makeRepo('old');
-    new ReviewStore(repo).write('key', { comments: [], rounds: [], looks: [], sends: 0 });
+    new ReviewStore(repo).write('key', {
+      comments: [],
+      rounds: [],
+      looks: [],
+      hidden: [],
+      sends: 0,
+    });
 
     expect(findSavedReviews(repo)).toHaveLength(1);
   });

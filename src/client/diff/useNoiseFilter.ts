@@ -2,67 +2,36 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import type { DiffResponse } from '../../types/diff';
 import { saveClientSettings, useClientSettings } from '../settings/userSettings';
-import {
-  DEFAULT_NOISE_SETTINGS,
-  filterNoise,
-  type NoiseFilterResult,
-  type NoiseSettings,
-} from './noiseFilter';
+import { filterNoise, type NoiseFilterResult } from './noiseFilter';
 
 export type NoiseFilter = NoiseFilterResult & {
   hideImports: boolean;
-  hiddenPaths: string[];
   setHideImports: (hide: boolean) => void;
-  setHiddenPaths: (patterns: string[]) => void;
+  hidden: string[];
 };
 
-function parseNoiseSettings(value: unknown): NoiseSettings {
-  if (typeof value !== 'object' || value === null) return DEFAULT_NOISE_SETTINGS;
-  const { hideImports, hiddenPaths } = value as Partial<NoiseSettings>;
-  return {
-    hideImports: hideImports === true,
-    hiddenPaths: typeof hiddenPaths === 'object' && hiddenPaths !== null ? hiddenPaths : {},
-  };
-}
+const hidesImports = (noise: unknown) =>
+  (noise as { hideImports?: unknown } | undefined)?.hideImports === true;
 
-export function useNoiseFilter(rawDiff: DiffResponse | null, version: unknown): NoiseFilter {
-  const [settings, setSettings] = useState<NoiseSettings>(DEFAULT_NOISE_SETTINGS);
-  const repositoryId = rawDiff?.sharedRepositoryId ?? rawDiff?.repositoryId ?? '';
-
+export function useNoiseFilter(
+  rawDiff: DiffResponse | null,
+  hidden: string[],
+  version: unknown,
+): NoiseFilter {
+  const [hideImports, setHideImports] = useState(false);
   const client = useClientSettings(version);
   useEffect(() => {
-    if (client) setSettings(parseNoiseSettings(client.noise));
+    if (client) setHideImports(hidesImports(client.noise));
   }, [client]);
 
-  const update = useCallback((next: (current: NoiseSettings) => NoiseSettings) => {
-    setSettings((current) => {
-      const updated = next(current);
-      saveClientSettings({ noise: updated });
-      return updated;
-    });
+  const changeHideImports = useCallback((hide: boolean) => {
+    setHideImports(hide);
+    saveClientSettings({ noise: { hideImports: hide } });
   }, []);
 
-  const setHideImports = useCallback(
-    (hideImports: boolean) => update((current) => ({ ...current, hideImports })),
-    [update],
+  const result = useMemo(
+    () => filterNoise(rawDiff, { hideImports, hidden }),
+    [rawDiff, hideImports, hidden],
   );
-
-  const setHiddenPaths = useCallback(
-    (patterns: string[]) =>
-      update((current) => ({
-        ...current,
-        hiddenPaths: { ...current.hiddenPaths, [repositoryId]: patterns },
-      })),
-    [update, repositoryId],
-  );
-
-  const result = useMemo(() => filterNoise(rawDiff, settings), [rawDiff, settings]);
-
-  return {
-    ...result,
-    hideImports: settings.hideImports,
-    hiddenPaths: settings.hiddenPaths[repositoryId] ?? [],
-    setHideImports,
-    setHiddenPaths,
-  };
+  return { ...result, hideImports, setHideImports: changeHideImports, hidden };
 }

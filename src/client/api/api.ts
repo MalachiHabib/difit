@@ -14,9 +14,7 @@ export const api = {
   getBlob: async (path: string) => (await http.get<Blob>(path, { responseType: 'blob' })).data,
   post: async <T>(path: string, body?: unknown) => (await http.post<T>(path, body)).data,
   patch: async <T>(path: string, body?: unknown) => (await http.patch<T>(path, body)).data,
-  put: async (path: string, body?: unknown) => {
-    await http.put(path, body);
-  },
+  put: async <T>(path: string, body?: unknown) => (await http.put<T>(path, body)).data,
   delete: async <T>(path: string) => (await http.delete<T>(path)).data,
   beacon: (path: string) => navigator.sendBeacon(path),
 };

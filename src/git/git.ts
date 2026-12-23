@@ -1,5 +1,4 @@
 import { execFileSync } from 'node:child_process';
-import { basename, dirname } from 'node:path';
 
 const cleanEnv = Object.fromEntries(
   Object.entries(process.env).filter(
@@ -27,9 +26,3 @@ export function tryGit(repoPath: string, args: string[]): string | undefined {
 
 export const sharedGitDir = (repoPath: string): string | undefined =>
   tryGit(repoPath, ['rev-parse', '--path-format=absolute', '--git-common-dir']);
-
-export function mainWorktreePath(repoPath: string): string {
-  const gitDir = sharedGitDir(repoPath);
-  if (!gitDir) return repoPath;
-  return basename(gitDir) === '.git' ? dirname(gitDir) : gitDir;
-}

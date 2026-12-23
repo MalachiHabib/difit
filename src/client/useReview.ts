@@ -7,7 +7,7 @@ import { reviewService, type SavedReview } from './api/reviewService';
 import { sendService } from './api/sendService';
 import { useReviewAddress } from './page/ReviewAddressContext';
 
-const NOTHING_YET: SavedReview = { version: -1, comments: [], rounds: [], looks: [] };
+const NOTHING_YET: SavedReview = { version: -1, comments: [], rounds: [], looks: [], hidden: [] };
 const REVIEW_KEY = ['review'];
 
 const keepNewest = (shown: unknown, next: unknown) =>
@@ -47,6 +47,7 @@ export function useReview(version: number | undefined) {
   const ask = useAction(lookService.ask);
   const build = useAction(lookService.build);
   const drop = useAction(lookService.drop);
+  const hide = useAction(reviewService.setHidden);
 
   const actions = useMemo(
     () => ({
@@ -73,8 +74,11 @@ export function useReview(version: number | undefined) {
       dropLook: async (id: string) => {
         await drop([id]);
       },
+      setHidden: async (globs: string[]) => {
+        await hide([globs]);
+      },
     }),
-    [add, reply, edit, removeMessage, remove, send, ask, build, drop],
+    [add, reply, edit, removeMessage, remove, send, ask, build, drop, hide],
   );
 
   return { ...saved, ...actions };

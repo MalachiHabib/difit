@@ -17,7 +17,13 @@ vi.mock('./shared/useViewport', () => ({
 
 const mockSend = vi.fn(() => Promise.resolve());
 vi.mock('./useReview', () => ({
-  useReview: vi.fn(() => ({ comments: mockComments, rounds: [], looks: [], send: mockSend })),
+  useReview: vi.fn(() => ({
+    comments: mockComments,
+    rounds: [],
+    looks: [],
+    hidden: [],
+    send: mockSend,
+  })),
 }));
 
 const mockClearViewedFiles = vi.fn();

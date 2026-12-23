@@ -4,7 +4,7 @@ import { basename, resolve } from 'node:path';
 import express, { type Router } from 'express';
 
 import { FileWatcherService } from '../git/file-watcher.js';
-import { mainWorktreePath, tryGit } from '../git/git.js';
+import { tryGit } from '../git/git.js';
 import { isWorkingTreeTarget, ReviewedDiff } from '../git/reviewedDiff.js';
 import { AGENT_HEADER, getAgentState } from '../review/agentStatus.js';
 import { parseComments } from '../review/commentInput.js';
@@ -19,7 +19,7 @@ import { getDiffSelectionKey } from '../utils/diffSelection.js';
 import { diffRoutes } from './routes/diff.js';
 import { fileRoutes } from './routes/files.js';
 import { reviewRoutes } from './routes/review.js';
-import { settingsRoutes } from './routes/settings.js';
+import { widgetRoutes } from './routes/widgets.js';
 
 export type ServedReview = {
   router: Router;
@@ -42,7 +42,6 @@ export async function openReview(options: ReviewOptions, hue: number): Promise<S
   const diff = await ReviewedDiff.open(options, repoPath);
   const { isStdin, selection } = diff;
   const repositoryId = hashOf(repoPath);
-  const sharedRepositoryId = isStdin ? repositoryId : hashOf(mainWorktreePath(repoPath));
   const repoName = isStdin ? undefined : basename(repoPath);
   const readBranch = () => (isStdin ? undefined : branchLabel(repoPath, selection.targetCommitish));
 
@@ -95,7 +94,6 @@ export async function openReview(options: ReviewOptions, hue: number): Promise<S
         return {
           clearComments: options.clearComments,
           repositoryId,
-          sharedRepositoryId,
           title: options.title,
           description: options.description,
           view: options.view,
@@ -109,13 +107,7 @@ export async function openReview(options: ReviewOptions, hue: number): Promise<S
   );
   router.use(fileRoutes({ diff, repoPath }));
   router.use(reviewRoutes({ review, changes, diff }));
-  router.use(
-    settingsRoutes({
-      widgetFiles,
-      sharedRepositoryId,
-      onNoiseChanged: () => review.touch(),
-    }),
-  );
+  router.use(widgetRoutes(widgetFiles));
 
   const stopWatchingWidgets = widgetFiles.watch(onCodeChange);
 
