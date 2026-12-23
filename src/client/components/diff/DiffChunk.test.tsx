@@ -55,7 +55,7 @@ describe('DiffChunk range comments', () => {
         onRemoveThread={noop}
         onReplyToThread={asyncNoop}
         onRemoveMessage={noop}
-        onUpdateMessage={noop}
+        onUpdateMessage={asyncNoop}
         filename="src/example.ts"
       />,
     );
@@ -90,7 +90,7 @@ describe('DiffChunk range comments', () => {
         onRemoveThread={noop}
         onReplyToThread={asyncNoop}
         onRemoveMessage={noop}
-        onUpdateMessage={noop}
+        onUpdateMessage={asyncNoop}
         filename="src/example.ts"
       />,
     );
@@ -126,7 +126,7 @@ describe('DiffChunk range comments', () => {
         onRemoveThread={noop}
         onReplyToThread={asyncNoop}
         onRemoveMessage={noop}
-        onUpdateMessage={noop}
+        onUpdateMessage={asyncNoop}
         filename="src/example.ts"
       />,
     );
@@ -156,7 +156,7 @@ describe('DiffChunk range comments', () => {
         onRemoveThread={noop}
         onReplyToThread={asyncNoop}
         onRemoveMessage={noop}
-        onUpdateMessage={noop}
+        onUpdateMessage={asyncNoop}
         filename="src/example.ts"
       />,
     );
@@ -194,7 +194,7 @@ describe('DiffChunk range comments', () => {
         onRemoveThread={noop}
         onReplyToThread={asyncNoop}
         onRemoveMessage={noop}
-        onUpdateMessage={noop}
+        onUpdateMessage={asyncNoop}
         filename="src/example.ts"
       />,
     );
@@ -233,7 +233,7 @@ describe.each(['unified', 'split'] as const)('DiffChunk in the %s layout', (mode
         onRemoveThread={noop}
         onReplyToThread={asyncNoop}
         onRemoveMessage={noop}
-        onUpdateMessage={noop}
+        onUpdateMessage={asyncNoop}
         filename="src/example.ts"
         mode={mode}
         {...props}
@@ -307,7 +307,7 @@ describe('DiffChunk whole file', () => {
         onRemoveThread={noop}
         onReplyToThread={asyncNoop}
         onRemoveMessage={noop}
-        onUpdateMessage={noop}
+        onUpdateMessage={asyncNoop}
         filename="docs/guide.md"
       />,
     );

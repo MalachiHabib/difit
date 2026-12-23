@@ -41,7 +41,7 @@ interface DiffViewerProps {
   onRemoveThread: (threadId: string) => void;
   onReplyToThread: (threadId: string, body: string) => Promise<void>;
   onRemoveMessage: (threadId: string, messageId: string) => void;
-  onUpdateMessage: (threadId: string, messageId: string, newBody: string) => void;
+  onUpdateMessage: (threadId: string, messageId: string, newBody: string) => Promise<void>;
   syntaxTheme?: AppearanceSettings['syntaxTheme'];
   baseCommitish?: string;
   targetCommitish?: string;
@@ -268,13 +268,8 @@ export const DiffViewer = memo(function DiffViewer({
   }, [isVisible, isCollapsed, canExpandHiddenLines, file, prefetchFileContent]);
 
   const handleAddComment = useCallback(
-    async (line: LineNumber, body: string, codeContent?: string, side?: DiffSide) => {
-      try {
-        await onAddComment(file.path, line, body, codeContent, side);
-      } catch (error) {
-        console.error('Failed to add comment:', error);
-      }
-    },
+    (line: LineNumber, body: string, codeContent?: string, side?: DiffSide) =>
+      onAddComment(file.path, line, body, codeContent, side),
     [file.path, onAddComment],
   );
 

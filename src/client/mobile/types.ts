@@ -36,9 +36,9 @@ export type MobileReviewProps = {
     body: string,
     code: string,
     side: 'old' | 'new',
-  ) => string;
-  onWholeComment: (body: string) => void;
-  onReply: (threadId: string, body: string) => void;
+  ) => Promise<string>;
+  onWholeComment: (body: string) => Promise<void>;
+  onReply: (threadId: string, body: string) => Promise<void>;
   onRemoveMessage: (threadId: string, messageId: string) => void;
   onSend: () => Promise<void>;
   /** Design conversations still open. */

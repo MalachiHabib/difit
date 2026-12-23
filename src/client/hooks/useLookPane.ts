@@ -5,14 +5,16 @@ import type { LookSpot } from '../../types/look';
 import { getAgentState, type ReviewSubmissions } from '../../utils/agentStatus';
 import { buildComment, isOpenLook } from '../../utils/looks';
 import type { LookPaneProps } from '../components/LookPane';
-import type { useDiffComments } from './useDiffComments';
+import type { useComments } from './useComments';
 import { useLooks } from './useLooks';
 
 interface UseLookPaneOptions {
   getCommentApiUrl: (path: string) => string;
   lookChanges: number;
   threads: DiffCommentThread[];
-  addThread: ReturnType<typeof useDiffComments>['addThread'];
+  addThread: ReturnType<typeof useComments>['addThread'];
+  /** Says so on the page if saving fails. */
+  report: (action: Promise<unknown>) => void;
 }
 
 /** The spot the reviewer is looking closer at, and its conversation once there is one. */
@@ -21,6 +23,7 @@ export function useLookPane({
   lookChanges,
   threads,
   addThread,
+  report,
 }: UseLookPaneOptions) {
   const [lookAt, setLookAt] = useState<(LookSpot & { id?: string }) | null>(null);
   const { looks, ask: askLook, settle, drop } = useLooks(getCommentApiUrl, lookChanges);
@@ -73,14 +76,17 @@ export function useLookPane({
       onBuild: (answerId, note) => {
         if (!activeLook) return;
         const { id, file, start, end } = activeLook;
-        const thread = addThread({
-          filePath: file,
-          body: buildComment(activeLook, answerId, note),
-          side: 'new',
-          line: start === end ? start : { start, end },
-        });
-        void settle(id, thread.id);
-        setLookAt(null);
+        const build = async () => {
+          const threadId = await addThread({
+            filePath: file,
+            body: buildComment(activeLook, answerId, note),
+            side: 'new',
+            line: start === end ? start : { start, end },
+          });
+          setLookAt(null);
+          await settle(id, threadId);
+        };
+        report(build());
       },
       onDrop: () => {
         if (activeLook) void drop(activeLook.id);

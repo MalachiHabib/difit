@@ -55,7 +55,7 @@ type Props = {
   focus: string | null;
   onFocused: () => void;
   /** Adds a comment on a line and gives its id. */
-  onLineComment: (file: string, line: number, body: string, code: string) => string;
+  onLineComment: (file: string, line: number, body: string, code: string) => Promise<string>;
   onStep: (n: number | null) => void;
   /** Opens an ask in another round. */
   onOpenAsk: (n: number, threadId: string) => void;
@@ -392,8 +392,8 @@ export function RoundAsks(props: Props) {
                 body: d.sent.at(-1)?.body ?? '',
               }))}
             syntaxTheme={props.syntaxTheme}
-            onComment={(line, body, code) => {
-              const id = props.onLineComment(peekFile, line, body, code);
+            onComment={async (line, body, code) => {
+              const id = await props.onLineComment(peekFile, line, body, code);
               if (peekAsk) linkComment(id, n, peekAsk.part.thread.id);
             }}
             onClose={() => setPeek(null)}

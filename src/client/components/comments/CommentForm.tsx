@@ -36,6 +36,7 @@ export function CommentForm({
 }: CommentFormProps) {
   const [body, setBody] = useState(initialValue);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [hasFailed, setHasFailed] = useState(false);
   const [mode, setMode] = useState<CommentFormMode>('edit');
   const hasSuggestion = hasSuggestionInBody(body);
   const effectiveMode: CommentFormMode = hasSuggestion ? mode : 'edit';
@@ -46,12 +47,14 @@ export function CommentForm({
     if (!body.trim()) return;
 
     setIsSubmitting(true);
+    setHasFailed(false);
     try {
       await onSubmit(body.trim());
       setBody('');
       setMode('edit');
     } catch (error) {
       console.error('Failed to submit comment:', error);
+      setHasFailed(true);
     } finally {
       setIsSubmitting(false);
     }
@@ -128,6 +131,12 @@ export function CommentForm({
           autoFocus
           disabled={isSubmitting}
         />
+      )}
+
+      {hasFailed && (
+        <p role="alert" className="mb-2 text-xs text-github-danger">
+          That didn't save. Your text is still here: check that reins is running, then try again.
+        </p>
       )}
 
       <div className="flex gap-2 justify-end">

@@ -31,19 +31,19 @@ import { HelpModal } from './components/HelpModal';
 import { NoiseFilterButton } from './components/NoiseFilterButton';
 import { ReviewBanner } from './components/ReviewBanner';
 import { SendBar } from './components/rounds/SendBar';
+import { SaveFailed } from './components/SaveFailed';
 import { SettingsModal } from './components/SettingsModal';
 import { WordHighlightProvider } from './contexts/WordHighlightContext';
 import { useAppearanceSettings } from './hooks/useAppearanceSettings';
 import { useNoiseFilter } from './hooks/useNoiseFilter';
 import { useCollapsedFiles } from './hooks/useCollapsedFiles';
-import { useCommentSync } from './hooks/useCommentSync';
 import { useDiffData } from './hooks/useDiffData';
 import { useFileChunks, useRevealedThreads } from './hooks/useFileChunks';
 import { useLayoutSettings } from './hooks/useLayoutSettings';
 import { useLookPane } from './hooks/useLookPane';
 import { useReviewSubmissions } from './hooks/useReviewSubmissions';
 import { useReviewThreads } from './hooks/useReviewThreads';
-import { useDiffComments } from './hooks/useDiffComments';
+import { useComments } from './hooks/useComments';
 import { useFileWatch } from './hooks/useFileWatch';
 import { useKeyboardNavigation } from './hooks/useKeyboardNavigation';
 import { useLazyDiffRendering } from './hooks/useLazyDiffRendering';
@@ -118,16 +118,6 @@ function App() {
   });
   const { isMobile } = useViewport();
 
-  const {
-    threads,
-    replaceThreads,
-    addThread,
-    replyToThread,
-    removeThread,
-    removeMessage,
-    updateMessage,
-  } = useDiffComments();
-
   const commentsContextKey = useMemo(() => {
     if (!resolvedSelectionKey) {
       return null;
@@ -157,6 +147,32 @@ function App() {
     },
     [commentSessionQueryString, reviewUrl],
   );
+  const {
+    threads,
+    reload: reloadComments,
+    addThread,
+    replyToThread,
+    updateMessage,
+    removeThread,
+    removeMessage,
+  } = useComments(getCommentApiUrl, commentsContextKey !== null);
+  // For what has no form to say it in. A form keeps what you typed and says so itself.
+  const [hasFailedToSave, setHasFailedToSave] = useState(false);
+  const report = useCallback((action: Promise<unknown>) => {
+    setHasFailedToSave(false);
+    action.catch((saveError: unknown) => {
+      console.error('Failed to save:', saveError);
+      setHasFailedToSave(true);
+    });
+  }, []);
+  const handleRemoveThread = useCallback(
+    (threadId: string) => report(removeThread(threadId)),
+    [removeThread, report],
+  );
+  const handleRemoveMessage = useCallback(
+    (threadId: string, messageId: string) => report(removeMessage(threadId, messageId)),
+    [removeMessage, report],
+  );
   // Each send is a round; what the agent changed after the latest one is marked in the diff.
   const { rounds, latestChanges } = useRounds(
     getCommentApiUrl,
@@ -169,6 +185,7 @@ function App() {
     lookChanges,
     threads,
     addThread,
+    report,
   });
   // Each comment's history, from saved copies of the code: where its lines are now and what changed near them.
   const threadHistories = useThreadHistories(
@@ -208,14 +225,14 @@ function App() {
     resolvedSelection?.baseMode,
   );
 
-  const { syncThreadsToServer, handleCommentsChanged } = useCommentSync({
-    getCommentApiUrl,
-    commentsContextKey,
-    threads,
-    replaceThreads,
-    shouldClear: diffData?.clearComments,
-    clearViewedFiles,
-  });
+  // The server has already cleared the comments for --clean. Viewed files are only kept here.
+  const hasCleanedRef = useRef(false);
+  const shouldClear = diffData?.clearComments;
+  useEffect(() => {
+    if (!shouldClear || hasCleanedRef.current) return;
+    hasCleanedRef.current = true;
+    clearViewedFiles();
+  }, [shouldClear, clearViewedFiles]);
 
   const {
     renderedFilePaths,
@@ -291,13 +308,10 @@ function App() {
     chunkIndex: number;
     lineIndex: number;
   } | null>(null);
-  // The latest threads, so a send right after a new message includes it.
-  const threadsRef = useRef(threads);
-  threadsRef.current = threads;
   // File watch for reload functionality - initialize with callback
   const { shouldReload, reload } = useFileWatch({
     onReload: fetchDiffData,
-    onCommentsChanged: handleCommentsChanged,
+    onCommentsChanged: reloadComments,
     onNoiseChanged: noise.reload,
     onCommitChanged: () => setCommitChanges((count) => count + 1),
     onLooksChanged: () => setLookChanges((count) => count + 1),
@@ -392,61 +406,38 @@ function App() {
   }, [setCommentTrigger]);
 
   const handleAddComment = useCallback(
-    (
+    async (
       file: string,
       line: LineNumber,
       body: string,
       codeContent?: string,
       side?: DiffSide,
     ): Promise<void> => {
-      addThread({
+      await addThread({
         filePath: file,
         body,
         side: side || 'new',
         line: typeof line === 'number' ? line : { start: line[0], end: line[1] },
-        codeSnapshot:
-          codeContent !== undefined
-            ? {
-                content: codeContent,
-                language: undefined,
-              }
-            : undefined,
+        codeSnapshot: codeContent === undefined ? undefined : { content: codeContent },
       });
-      return Promise.resolve();
     },
     [addThread],
   );
 
+  const sendToAgent = async () => {
+    const response = await fetch(reviewUrl('/api/review-submissions'), { method: 'POST' });
+    if (!response.ok) throw new Error(`${response.status} ${response.statusText}`);
+    setSubmissions((await response.json()) as ReviewSubmissions);
+  };
   const handleSendToAgent = async () => {
-    try {
-      await syncThreadsToServer(threadsRef.current);
-      const response = await fetch(reviewUrl('/api/review-submissions'), { method: 'POST' });
-      if (!response.ok) throw new Error(`${response.status} ${response.statusText}`);
-      const data = (await response.json().catch(() => null)) as Partial<ReviewSubmissions> | null;
-      if (typeof data?.count === 'number') setSubmissions(data as ReviewSubmissions);
-    } catch (error) {
-      console.error('Failed to send comments to the agent:', error);
-    }
+    const sending = sendToAgent();
+    report(sending);
+    await sending.catch(() => {});
   };
 
   // Asks the agent to hide what the reviewer described. It waits in the bar like any comment.
-  const handleDescribeNoise = async (description: string) => {
-    await handleAddComment(
-      GENERAL_THREAD_PATH,
-      1,
-      `${NOISE_REQUEST_PREFIX} ${description}`,
-      undefined,
-      'new',
-    );
-  };
-
-  const handleReplyToThread = useCallback(
-    (threadId: string, body: string): Promise<void> => {
-      replyToThread({ threadId, body });
-      return Promise.resolve();
-    },
-    [replyToThread],
-  );
+  const handleDescribeNoise = (description: string) =>
+    report(handleAddComment(GENERAL_THREAD_PATH, 1, `${NOISE_REQUEST_PREFIX} ${description}`));
 
   const handleNavigateToComment = (thread: CommentThread) => {
     if (!diffData) return;
@@ -546,9 +537,9 @@ function App() {
     showAuthorBadges,
     syntaxTheme: settings.syntaxTheme,
     onAddComment: handleAddComment,
-    onRemoveThread: removeThread,
-    onReplyToThread: handleReplyToThread,
-    onRemoveMessage: removeMessage,
+    onRemoveThread: handleRemoveThread,
+    onReplyToThread: replyToThread,
+    onRemoveMessage: handleRemoveMessage,
     onUpdateMessage: updateMessage,
   };
 
@@ -558,9 +549,9 @@ function App() {
       thread={thread}
       location={thread.file === GENERAL_THREAD_PATH ? 'Whole change' : undefined}
       showAuthorBadges={showAuthorBadges}
-      onRemoveThread={removeThread}
-      onReplyToThread={handleReplyToThread}
-      onRemoveMessage={removeMessage}
+      onRemoveThread={handleRemoveThread}
+      onReplyToThread={replyToThread}
+      onRemoveMessage={handleRemoveMessage}
       onUpdateMessage={updateMessage}
       syntaxTheme={settings.syntaxTheme}
     />
@@ -612,6 +603,7 @@ function App() {
                 onOpen={openInRound}
               />
             )}
+            {hasFailedToSave && <SaveFailed onDismiss={() => setHasFailedToSave(false)} />}
             {isMobile ? (
               <MobileReview
                 key={viewRound ?? 'whole'}
@@ -631,13 +623,11 @@ function App() {
                 reviewKey={commentsContextKey ?? 'review'}
                 syntaxTheme={settings.syntaxTheme}
                 onLineComment={(filePath, line, body, content, side) =>
-                  addThread({ filePath, body, side, line, codeSnapshot: { content } }).id
+                  addThread({ filePath, body, side, line, codeSnapshot: { content } })
                 }
-                onWholeComment={(body) =>
-                  void handleAddComment(GENERAL_THREAD_PATH, 1, body, undefined, 'new')
-                }
-                onReply={(threadId, body) => void handleReplyToThread(threadId, body)}
-                onRemoveMessage={removeMessage}
+                onWholeComment={(body) => handleAddComment(GENERAL_THREAD_PATH, 1, body)}
+                onReply={replyToThread}
+                onRemoveMessage={handleRemoveMessage}
                 onSend={handleSendToAgent}
                 looks={openLooks}
                 onOpenLook={setLookAt}
@@ -722,8 +712,8 @@ function App() {
                         syntaxTheme={settings.syntaxTheme}
                         reviewKey={commentsContextKey ?? 'review'}
                         roundDiffUrl={(n) => getCommentApiUrl(`/api/rounds/${n}/diff`)}
-                        onReply={handleReplyToThread}
-                        onRemoveMessage={removeMessage}
+                        onReply={replyToThread}
+                        onRemoveMessage={handleRemoveMessage}
                         renderThread={threadCard}
                         onLineComment={(filePath, line, body, content) =>
                           addThread({
@@ -732,7 +722,7 @@ function App() {
                             side: 'new',
                             line,
                             codeSnapshot: { content },
-                          }).id
+                          })
                         }
                         focus={askFocus}
                         onFocused={clearAskFocus}
@@ -755,7 +745,7 @@ function App() {
                             noise={noise}
                             ignoreWhitespace={ignoreWhitespace}
                             onIgnoreWhitespaceChange={setIgnoreWhitespace}
-                            onDescribe={(description) => void handleDescribeNoise(description)}
+                            onDescribe={handleDescribeNoise}
                           />
                         )}
                       </MainTabs>
@@ -789,9 +779,9 @@ function App() {
                           onToggleCollapsed={toggleFileCollapsed}
                           onToggleAllCollapsed={toggleAllFilesCollapsed}
                           onAddComment={handleAddComment}
-                          onRemoveThread={removeThread}
-                          onReplyToThread={handleReplyToThread}
-                          onRemoveMessage={removeMessage}
+                          onRemoveThread={handleRemoveThread}
+                          onReplyToThread={replyToThread}
+                          onRemoveMessage={handleRemoveMessage}
                           onUpdateMessage={updateMessage}
                           syntaxTheme={settings.syntaxTheme}
                           baseCommitish={diffData.baseCommitish}
@@ -853,7 +843,7 @@ function App() {
                     handleAddComment(GENERAL_THREAD_PATH, 1, body, undefined, 'new')
                   }
                   onJump={handleJumpToDraft}
-                  onRemove={removeMessage}
+                  onRemove={handleRemoveMessage}
                   onSend={handleSendToAgent}
                   looks={openLooks}
                   onLook={setLookAt}

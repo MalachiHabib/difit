@@ -101,7 +101,6 @@ export async function createReview(options: ReviewOptions, hue: number): Promise
 
   const router = express.Router();
   router.use(express.json());
-  router.use(express.text()); // For sendBeacon text/plain requests
 
   // Every CLI call an agent makes carries its name, so a comment or a commit proposal also shows
   // the agent is at work, and no call for a while means it has stopped. This has to come before

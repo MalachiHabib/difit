@@ -1,65 +1,5 @@
 import { getFileExtension, getFileName } from '../../utils/fileUtils';
 
-// Diff metadata: use generic language names (e.g. tsx -> typescript) for snapshots/comments.
-const DIFF_EXTENSION_LANGUAGE_MAP: Record<string, string> = {
-  js: 'javascript',
-  mjs: 'javascript',
-  cjs: 'javascript',
-  jsx: 'javascript',
-  ts: 'typescript',
-  mts: 'typescript',
-  cts: 'typescript',
-  tsx: 'typescript',
-  py: 'python',
-  rb: 'ruby',
-  go: 'go',
-  rs: 'rust',
-  java: 'java',
-  cpp: 'cpp',
-  c: 'c',
-  cs: 'csharp',
-  php: 'php',
-  swift: 'swift',
-  kt: 'kotlin',
-  scala: 'scala',
-  r: 'r',
-  sql: 'sql',
-  sh: 'bash',
-  bash: 'bash',
-  zsh: 'bash',
-  fish: 'bash',
-  yml: 'yaml',
-  yaml: 'yaml',
-  json: 'json',
-  xml: 'xml',
-  html: 'html',
-  vue: 'html',
-  css: 'css',
-  scss: 'scss',
-  sass: 'sass',
-  less: 'less',
-  md: 'markdown',
-  markdown: 'markdown',
-  tex: 'latex',
-  vim: 'vim',
-  ex: 'elixir',
-  exs: 'elixir',
-  heex: 'elixir',
-  nix: 'nix',
-  hs: 'haskell',
-  lhs: 'haskell',
-  clj: 'clojure',
-  cljs: 'clojure',
-  cljc: 'clojure',
-  edn: 'clojure',
-  gd: 'gdscript',
-  groovy: 'groovy',
-  gvy: 'groovy',
-  gy: 'groovy',
-  gsh: 'groovy',
-  gradle: 'groovy',
-};
-
 // Prism syntax highlighting: use Prism language IDs (e.g. tsx -> tsx, scss -> css).
 const PRISM_EXTENSION_LANGUAGE_MAP: Record<string, string> = {
   ts: 'typescript',
@@ -151,10 +91,6 @@ function getLanguageFromExtension(
 ): string | undefined {
   if (!extension) return undefined;
   return map[extension.toLowerCase()];
-}
-
-export function getLanguageFromPath(filePath: string): string | undefined {
-  return getLanguageFromExtension(getFileExtension(filePath), DIFF_EXTENSION_LANGUAGE_MAP);
 }
 
 export function getPrismLanguageFromFilename(filename: string): string {

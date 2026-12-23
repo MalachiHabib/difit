@@ -110,24 +110,13 @@ describe('looking closer', () => {
 
   it('is settled by its comment, and gone once that comment is sent', async () => {
     const { id } = await ask('why two?');
-    const thread = {
-      id: 't1',
+    const added = await post('/api/comments', {
       filePath: 'a.ts',
       position: { side: 'new', line: 2 },
-      createdAt: '2026-01-01T00:00:00.000Z',
-      updatedAt: '2026-01-01T00:00:00.000Z',
-      messages: [
-        {
-          id: 'm1',
-          body: 'Build this',
-          author: 'User',
-          createdAt: '2026-01-01T00:00:00.000Z',
-          updatedAt: '2026-01-01T00:00:00.000Z',
-        },
-      ],
-    };
-    await post('/api/comments', { threads: [thread] });
-    await post(`/api/looks/${id}/settle`, { threadId: 't1' });
+      body: 'Build this',
+    });
+    const { id: threadId } = added.data as { id: string };
+    await post(`/api/looks/${id}/settle`, { threadId });
     expect((await submissions()).questions).toBe(0);
     await post('/api/review-submissions');
     expect(await output()).not.toContain('Still being designed');

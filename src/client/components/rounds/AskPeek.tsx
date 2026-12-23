@@ -32,7 +32,7 @@ type Props = {
   drafts: PeekDraft[];
   syntaxTheme?: AppearanceSettings['syntaxTheme'];
   /** Adds a comment on a line of the code as it is now. */
-  onComment: (line: number, body: string, code: string) => void;
+  onComment: (line: number, body: string, code: string) => Promise<void>;
   onClose: () => void;
 };
 
@@ -227,10 +227,9 @@ export function AskPeek(props: Props) {
                           title={`Line ${n}`}
                           submitLabel="Add comment"
                           placeholder="What should change here?"
-                          onSubmit={(text) => {
-                            onComment(target, text, row.content);
+                          onSubmit={async (text) => {
+                            await onComment(target, text, row.content);
                             setComposing(null);
-                            return Promise.resolve();
                           }}
                           onCancel={() => setComposing(null)}
                           onLook={

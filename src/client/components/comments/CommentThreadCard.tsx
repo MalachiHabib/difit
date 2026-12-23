@@ -18,7 +18,7 @@ interface ThreadMessageItemProps {
   syntaxTheme?: AppearanceSettings['syntaxTheme'];
   filename?: string;
   originalCode?: string;
-  onUpdate: (newBody: string) => void;
+  onUpdate: (newBody: string) => Promise<void>;
   onDelete?: () => void;
   onClick?: (e: React.MouseEvent) => void;
 }
@@ -47,12 +47,9 @@ function ThreadMessageItem({
     setIsEditing(false);
   };
 
-  const handleSaveEdit = (nextBody: string) => {
-    if (nextBody !== message.body) {
-      onUpdate(nextBody);
-    }
+  const handleSaveEdit = async (nextBody: string) => {
+    if (nextBody !== message.body) await onUpdate(nextBody);
     setIsEditing(false);
-    return Promise.resolve();
   };
 
   return (
@@ -125,7 +122,7 @@ interface CommentThreadCardProps {
   onRemoveThread: (threadId: string) => void;
   onReplyToThread: (threadId: string, body: string) => Promise<void>;
   onRemoveMessage: (threadId: string, messageId: string) => void;
-  onUpdateMessage: (threadId: string, messageId: string, newBody: string) => void;
+  onUpdateMessage: (threadId: string, messageId: string, newBody: string) => Promise<void>;
   onClick?: (e: React.MouseEvent) => void;
   /** Replaces the file and line shown in the header. */
   location?: string;
@@ -151,6 +148,7 @@ export function CommentThreadCard({
   const footer = useContext(ThreadFooterContext)(thread);
   const [isReplying, setIsReplying] = useState(false);
   const [isWritingOther, setIsWritingOther] = useState(false);
+  const [hasPickFailed, setHasPickFailed] = useState(false);
   // A comment the agent answered starts as one line: its round holds the whole exchange.
   const [isCollapsed, setIsCollapsed] = useState(() => {
     const last = thread.messages.at(-1);
@@ -334,7 +332,11 @@ export function CommentThreadCard({
                 onPick={(letter) => {
                   setIsWritingOther(false);
                   setIsReplying(false);
-                  pickOption(thread, answer, letter, onReplyToThread, onUpdateMessage);
+                  if (answer.chosen?.letter === letter && answer.isPending) return;
+                  setHasPickFailed(false);
+                  answerThread(thread, answer, letter, onReplyToThread, onUpdateMessage).catch(() =>
+                    setHasPickFailed(true),
+                  );
                 }}
                 onOther={() => {
                   setIsWritingOther(true);
@@ -342,6 +344,11 @@ export function CommentThreadCard({
                 }}
                 isWritingOther={isWritingOther}
               />
+              {hasPickFailed && (
+                <p role="alert" className="mt-1 text-xs text-github-danger">
+                  Your answer didn't save. Try again.
+                </p>
+              )}
             </div>
           )}
 
@@ -392,29 +399,16 @@ export function CommentThreadCard({
   );
 }
 
-/** Answers a thread's options with a letter. If the reviewer already picked one, changes that answer. */
-function pickOption(
-  thread: CommentThread,
-  answer: OptionAnswer,
-  letter: string,
-  onReplyToThread: (threadId: string, body: string) => Promise<void>,
-  onUpdateMessage: (threadId: string, messageId: string, newBody: string) => void,
-) {
-  if (answer.chosen?.letter === letter && answer.isPending) return;
-  void answerThread(thread, answer, letter, onReplyToThread, onUpdateMessage);
-}
-
 /** Answers a thread's options, changing the unsent answer if there is one. */
 function answerThread(
   thread: CommentThread,
   answer: OptionAnswer,
   body: string,
   onReplyToThread: (threadId: string, body: string) => Promise<void>,
-  onUpdateMessage: (threadId: string, messageId: string, newBody: string) => void,
+  onUpdateMessage: (threadId: string, messageId: string, newBody: string) => Promise<void>,
 ): Promise<void> {
   if (answer.answerId && answer.isPending) {
-    onUpdateMessage(thread.id, answer.answerId, body);
-    return Promise.resolve();
+    return onUpdateMessage(thread.id, answer.answerId, body);
   }
   return onReplyToThread(thread.id, body);
 }

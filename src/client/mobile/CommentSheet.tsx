@@ -25,12 +25,22 @@ export function CommentSheet({
   file?: string;
   syntaxTheme?: SyntaxTheme;
   onClose: () => void;
-  onAdd: (body: string) => void;
+  onAdd: (body: string) => Promise<void>;
   /** Looks closer instead, with what you typed as the first question. */
   onLook?: (question?: string) => void;
 }) {
   const [text, setText] = useState('');
+  const [state, setState] = useState<'writing' | 'saving' | 'failed'>('writing');
   const body = text.trim();
+  const add = async () => {
+    setState('saving');
+    try {
+      await onAdd(body);
+      onClose();
+    } catch {
+      setState('failed');
+    }
+  };
   return (
     <Sheet label="Comment" onClose={onClose}>
       {line && <CodeLines lines={[line]} file={file} syntaxTheme={syntaxTheme} />}
@@ -40,14 +50,12 @@ export function CommentSheet({
         placeholder="What should change?"
         onChange={(event) => setText(event.target.value)}
       />
-      <BigButton
-        tone="main"
-        disabled={!body}
-        onClick={() => {
-          onAdd(body);
-          onClose();
-        }}
-      >
+      {state === 'failed' && (
+        <p role="alert" className="text-sm text-github-danger">
+          Didn't save. Try again.
+        </p>
+      )}
+      <BigButton tone="main" disabled={!body || state === 'saving'} onClick={() => void add()}>
         Add comment
       </BigButton>
       {onLook && (

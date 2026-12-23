@@ -94,211 +94,105 @@ vi.mock('./git-diff.js', () => {
   return { GitDiffParser: GitDiffParserMock };
 });
 
-function toThread(
-  comment: { file: string; line: number | number[]; side?: string; body: string },
-  index: number,
-) {
-  const { file, line, side = 'new', body } = comment;
-  const at = '2024-01-01T00:00:00Z';
-  return {
-    id: `thread-${index}`,
-    filePath: file,
-    createdAt: at,
-    updatedAt: at,
-    position: { side, line: Array.isArray(line) ? { start: line[0], end: line[1] } : line },
-    messages: [{ id: `thread-${index}`, body, createdAt: at, updatedAt: at }],
-  };
+type TestComment = { file: string; line: number | number[]; side?: string; body: string };
+
+/** Adds comments the way the page does, one call each. */
+async function addComments(port: number, comments: TestComment[]) {
+  const answers = [];
+  for (const { file, line, side = 'new', body } of comments) {
+    const response = await fetch(`http://localhost:${port}/api/comments`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        filePath: file,
+        position: { side, line: Array.isArray(line) ? { start: line[0], end: line[1] } : line },
+        body,
+      }),
+    });
+    expect(response.status).toBe(200);
+    answers.push((await response.json()) as { id: string; version: number; threads: any[] });
+  }
+  return answers;
 }
 
 describe('Server Integration Tests', () => {
   describe('Comments API', () => {
-    it('should accept properly formatted comments', async () => {
+    let port: number;
+    let server: any;
+    beforeEach(async () => {
       const result = await serveReview({});
+      ({ port, server } = result);
+    });
+    afterEach(() => new Promise<void>((resolve) => server.close(() => resolve())));
 
-      try {
-        const comments = [
-          {
-            id: '1',
-            file: 'src/App.tsx',
-            line: 10,
-            body: 'Test comment',
-            timestamp: '2024-01-01T00:00:00Z',
-          },
-          {
-            id: '2',
-            file: 'src/utils/helper.ts',
-            line: [20, 30],
-            body: 'Another comment',
-            timestamp: '2024-01-01T00:01:00Z',
-          },
-        ];
+    const call = async (method: string, path: string, body?: unknown) => {
+      const response = await fetch(`http://localhost:${port}/api/comments${path}`, {
+        method,
+        headers: { 'Content-Type': 'application/json' },
+        body: body === undefined ? undefined : JSON.stringify(body),
+      });
+      return { status: response.status, data: (await response.json()) as any };
+    };
+    const bodies = (threads: any[]) =>
+      threads.map(({ messages }) => messages.map(({ body }: { body: string }) => body));
 
-        const response = await fetch(`http://localhost:${result.port}/api/comments`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ threads: comments.map(toThread) }),
-        });
+    it('adds, answers, rewrites and removes a comment, one call each', async () => {
+      const [first, second] = await addComments(port, [
+        { file: 'a.ts', line: 10, body: 'One' },
+        { file: 'b.ts', line: [20, 30], body: 'Two' },
+      ]);
+      expect(second?.threads.map(({ id }) => id)).toEqual([first?.id, second?.id]);
+      expect(second?.version).toBe((first?.version ?? 0) + 1);
 
-        expect(response.status).toBe(200);
-        const apiResult = (await response.json()) as {
-          success: boolean;
-          merged: boolean;
-          version: number;
-        };
-        expect(apiResult).toMatchObject({ success: true, merged: false });
-        expect(typeof apiResult.version).toBe('number');
+      const replied = await call('POST', `/${first?.id}/messages`, { body: ' And this ' });
+      expect(bodies(replied.data.threads)).toEqual([['One', 'And this'], ['Two']]);
+      const [root, reply] = replied.data.threads[0].messages;
+      expect(reply.author).toBe('User');
 
-        // Verify the formatted output
-        const outputResponse = await fetch(`http://localhost:${result.port}/api/comments-output`);
-        const output = await outputResponse.text();
+      const edited = await call('PATCH', `/${first?.id}/messages/${root.id}`, { body: 'Uno' });
+      expect(bodies(edited.data.threads)).toEqual([['Uno', 'And this'], ['Two']]);
 
-        expect(output).toContain('src/App.tsx:L10');
-        expect(output).toContain('Test comment');
-        expect(output).toContain('src/utils/helper.ts:L20-L30');
-        expect(output).toContain('Another comment');
-        expect(output).not.toContain('undefined');
-      } finally {
-        if (result.server) {
-          await new Promise<void>((resolve) => {
-            result.server!.close(() => resolve());
-          });
-        }
-      }
+      const shorter = await call('DELETE', `/${first?.id}/messages/${reply.id}`);
+      expect(bodies(shorter.data.threads)).toEqual([['Uno'], ['Two']]);
+
+      // Without its first message there's no comment left.
+      const gone = await call('DELETE', `/${first?.id}/messages/${root.id}`);
+      expect(bodies(gone.data.threads)).toEqual([['Two']]);
+      expect((await call('DELETE', `/${second?.id}`)).data.threads).toEqual([]);
     });
 
-    const isoNow = '2024-01-01T00:00:00Z';
-    const makeThread = (id: string, filePath: string, line: number, body: string) => ({
-      id,
-      filePath,
-      createdAt: isoNow,
-      updatedAt: isoNow,
-      position: { side: 'new' as const, line },
-      messages: [{ id, body, createdAt: isoNow, updatedAt: isoNow }],
-    });
-
-    const postThreads = (port: number, threads: unknown[], baseVersion?: number) =>
-      fetch(`http://localhost:${port}/api/comments`, {
+    it("keeps an agent's comment when the reviewer, who hasn't seen it, adds one", async () => {
+      await addComments(port, [{ file: 'a.ts', line: 1, body: 'Mine' }]);
+      await fetch(`http://localhost:${port}/api/comment-imports`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ threads, baseVersion }),
-      });
-
-    const getSession = async (port: number) => {
-      const res = await fetch(`http://localhost:${port}/api/comments-json`);
-      return (await res.json()) as {
-        version: number;
-        threads: Array<{ id: string; filePath: string }>;
-      };
-    };
-
-    it('merges concurrent agent additions instead of clobbering on a stale push', async () => {
-      const result = await serveReview({});
-
-      try {
-        // Browser establishes a thread; it now knows version 1.
-        await postThreads(result.port, [makeThread('t1', 'src/a.ts', 10, 'human thread')]);
-        const afterFirst = await getSession(result.port);
-        expect(afterFirst.version).toBe(1);
-
-        // An agent adds a second thread out of band (e.g. `reins comment add`).
-        const agentImport: CommentImport[] = [
+        body: JSON.stringify([
           {
-            type: 'thread',
-            id: 'agent-1',
-            filePath: 'src/b.ts',
-            position: { side: 'new', line: 20 },
-            body: 'agent finding',
+            type: 'reply',
+            filePath: 'a.ts',
+            position: { side: 'new', line: 1 },
+            body: 'Agent here',
             author: 'Agent',
           },
-        ];
-        await fetch(`http://localhost:${result.port}/api/comment-imports`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(agentImport),
-        });
+        ] satisfies CommentImport[]),
+      });
 
-        // The browser, unaware of the agent's thread, pushes its stale set
-        // tagged with the version it last observed (1).
-        const staleResponse = await postThreads(
-          result.port,
-          [makeThread('t1', 'src/a.ts', 10, 'human thread')],
-          1,
-        );
-        const staleResult = (await staleResponse.json()) as { merged: boolean };
-        expect(staleResult.merged).toBe(true);
+      const [answer] = await addComments(port, [{ file: 'a.ts', line: 2, body: 'Mine too' }]);
 
-        // The agent's thread must survive the stale push.
-        const final = await getSession(result.port);
-        expect(final.threads).toHaveLength(2);
-        expect(final.threads.some((thread) => thread.id === 't1')).toBe(true);
-        expect(final.threads.some((thread) => thread.id === 'agent-1')).toBe(true);
-      } finally {
-        if (result.server) {
-          await new Promise<void>((resolve) => {
-            result.server!.close(() => resolve());
-          });
-        }
-      }
+      expect(bodies(answer?.threads ?? [])).toEqual([['Mine', 'Agent here'], ['Mine too']]);
+      expect(answer?.version).toBe(3);
     });
 
-    it('replaces (honoring deletions) when the push version matches', async () => {
-      const result = await serveReview({});
+    it('turns away a comment with no text or place, and an edit to nothing', async () => {
+      const [comment] = await addComments(port, [{ file: 'a.ts', line: 1, body: 'One' }]);
 
-      try {
-        await postThreads(result.port, [makeThread('t1', 'src/a.ts', 10, 'human thread')]);
-        const afterFirst = await getSession(result.port);
-        expect(afterFirst.version).toBe(1);
-        expect(afterFirst.threads).toHaveLength(1);
-
-        // Same version means no concurrent writer, so an empty set is a real
-        // deletion and must be honored (not merged back).
-        const response = await postThreads(result.port, [], afterFirst.version);
-        const body = (await response.json()) as { merged: boolean };
-        expect(body.merged).toBe(false);
-
-        const final = await getSession(result.port);
-        expect(final.threads).toHaveLength(0);
-      } finally {
-        if (result.server) {
-          await new Promise<void>((resolve) => {
-            result.server!.close(() => resolve());
-          });
-        }
-      }
-    });
-
-    it('bumps the version when a reply is imported (so the change is broadcast)', async () => {
-      const result = await serveReview({});
-
-      try {
-        await postThreads(result.port, [makeThread('t1', 'src/a.ts', 10, 'human thread')]);
-        const before = await getSession(result.port);
-
-        // A reply via comment-imports must register as a change — otherwise the
-        // server skips the commentsChanged broadcast and open browsers go stale.
-        await fetch(`http://localhost:${result.port}/api/comment-imports`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify([
-            {
-              type: 'reply',
-              filePath: 'src/a.ts',
-              position: { side: 'new', line: 10 },
-              body: 'agent reply',
-              author: 'Agent',
-            },
-          ] satisfies CommentImport[]),
-        });
-
-        const after = await getSession(result.port);
-        expect(after.version).toBeGreaterThan(before.version);
-      } finally {
-        if (result.server) {
-          await new Promise<void>((resolve) => {
-            result.server!.close(() => resolve());
-          });
-        }
-      }
+      expect((await call('POST', '', { filePath: 'a.ts', body: 'x' })).status).toBe(400);
+      expect((await call('POST', `/${comment?.id}/messages`, { body: ' ' })).status).toBe(400);
+      expect((await call('POST', '/nope/messages', { body: 'x' })).status).toBe(404);
+      expect((await call('PATCH', `/${comment?.id}/messages/nope`, { body: 'x' })).status).toBe(
+        404,
+      );
+      expect((await call('DELETE', `/${comment?.id}/messages/nope`)).status).toBe(404);
     });
   });
 
@@ -598,51 +492,6 @@ describe('Server Integration Tests', () => {
       expect(data).toHaveProperty('error', 'File path outside repository');
     });
 
-    it('POST /api/comments accepts comment data', async () => {
-      const comments = [{ file: 'test.js', line: 10, body: 'This is a test comment' }];
-
-      const response = await fetch(`http://localhost:${port}/api/comments`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ threads: comments.map(toThread) }),
-      });
-
-      const data = await response.json();
-      expect(response.ok).toBe(true);
-      expect(data).toHaveProperty('success', true);
-    });
-
-    it('POST /api/comments accepts multi-line comment data', async () => {
-      const comments = [
-        { file: 'test.js', line: 10, body: 'Single line comment' },
-        { file: 'test.js', line: [20, 30], body: 'Multi-line comment' },
-      ];
-
-      const response = await fetch(`http://localhost:${port}/api/comments`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ threads: comments.map(toThread) }),
-      });
-
-      const data = await response.json();
-      expect(response.ok).toBe(true);
-      expect(data).toHaveProperty('success', true);
-    });
-
-    it('POST /api/comments handles text/plain content type', async () => {
-      const comments = [{ file: 'test.js', line: 10, body: 'This is a test comment' }];
-
-      const response = await fetch(`http://localhost:${port}/api/comments`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'text/plain' },
-        body: JSON.stringify({ threads: comments.map(toThread) }),
-      });
-
-      const data = await response.json();
-      expect(response.ok).toBe(true);
-      expect(data).toHaveProperty('success', true);
-    });
-
     it('GET /api/comments-output returns formatted comments', async () => {
       // First post some comments
       const comments = [
@@ -650,11 +499,7 @@ describe('Server Integration Tests', () => {
         { file: 'test.js', line: 20, side: 'new', body: 'Second comment' },
       ];
 
-      await fetch(`http://localhost:${port}/api/comments`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ threads: comments.map(toThread) }),
-      });
+      await addComments(port, comments);
 
       // Then get the output
       const response = await fetch(`http://localhost:${port}/api/comments-output`);
@@ -833,11 +678,7 @@ describe('Server Integration Tests', () => {
         { file: 'test.js', line: [15, 25], body: 'Multi-line comment' },
       ];
 
-      await fetch(`http://localhost:${port}/api/comments`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ threads: comments.map(toThread) }),
-      });
+      await addComments(port, comments);
 
       // Then get the output
       const response = await fetch(`http://localhost:${port}/api/comments-output`);
@@ -918,11 +759,7 @@ describe('Server Integration Tests', () => {
     it('GET /api/comments-json returns threads after posting comments', async () => {
       const comments = [{ file: 'test.js', line: 10, body: 'JSON test comment' }];
 
-      await fetch(`http://localhost:${port}/api/comments`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ threads: comments.map(toThread) }),
-      });
+      await addComments(port, comments);
 
       const response = await fetch(`http://localhost:${port}/api/comments-json`);
 
@@ -1050,10 +887,6 @@ describe('Server Integration Tests', () => {
       const deleteData = (await deleteResponse.json()) as any;
 
       expect(deleteResponse.ok).toBe(true);
-      expect(deleteData).toMatchObject({
-        success: true,
-        threadId: 'delete-me',
-      });
       expect(deleteData.version).toBe(before.version + 1);
 
       const afterResponse = await fetch(`http://localhost:${port}/api/comments-json`);
@@ -1069,7 +902,6 @@ describe('Server Integration Tests', () => {
       expect(response.status).toBe(404);
       const data = (await response.json()) as any;
       expect(data).toHaveProperty('error');
-      expect(data.error).toContain('does-not-exist');
     });
 
     describe('user settings API', () => {
@@ -1195,30 +1027,6 @@ describe('Server Integration Tests', () => {
 
       expect(response.status).toBe(400);
       expect(data).toHaveProperty('error', 'Generated status is not available for stdin diff');
-    });
-  });
-
-  describe('Error handling', () => {
-    it('handles malformed comment data', async () => {
-      const result = await serveReview({
-        selection: { targetCommitish: 'HEAD', baseCommitish: 'HEAD^' },
-      });
-      servers.push(result.server);
-
-      const response = await fetch(`http://localhost:${result.port}/api/comments`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: 'invalid json',
-      });
-
-      expect(response.status).toBe(400);
-      if (response.headers.get('content-type')?.includes('application/json')) {
-        const data = await response.json();
-        expect(data).toHaveProperty('error', 'Invalid comment data');
-      } else {
-        // If not JSON, just check status
-        expect(response.ok).toBe(false);
-      }
     });
   });
 

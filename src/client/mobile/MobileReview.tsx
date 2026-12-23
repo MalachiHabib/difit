@@ -183,20 +183,20 @@ export function MobileReview(props: MobileReviewProps) {
       : step?.kind === 'agent'
         ? undefined
         : step?.path;
-  const addComment = (body: string) => {
+  const addComment = async (body: string) => {
     // Answering settles an ask, but you stay on it until you say Next.
     setAt(here);
     const line = comment?.line;
     const path = comment?.path ?? stepPath;
-    if (comment?.threadId) props.onReply(comment.threadId, body);
+    if (comment?.threadId) await props.onReply(comment.threadId, body);
     else if (line && path) {
       const { side, number } = placeOf(line);
       if (number === undefined) return;
-      const id = props.onLineComment(path, number, body, line.content, side);
+      const id = await props.onLineComment(path, number, body, line.content, side);
       // Like on the desktop, a comment in an ask's code follows up on the ask.
       if (step?.kind === 'ask') linkComment(id, step.content.round.n, step.ask.part.thread.id);
-    } else if (step?.kind === 'ask') props.onReply(step.ask.part.thread.id, body);
-    else props.onWholeComment(path ? `\`${path}\`: ${body}` : body);
+    } else if (step?.kind === 'ask') await props.onReply(step.ask.part.thread.id, body);
+    else await props.onWholeComment(path ? `\`${path}\`: ${body}` : body);
   };
   const heading = commit.state && commitHeading(commit.state);
 
