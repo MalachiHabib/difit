@@ -53,7 +53,6 @@ export interface DiffResponse {
   files: DiffFile[];
   ignoreWhitespace?: boolean;
   isEmpty?: boolean;
-  openInEditorAvailable?: boolean;
   baseCommitish?: string;
   targetCommitish?: string;
   requestedBaseCommitish?: string;

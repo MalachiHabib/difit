@@ -5,7 +5,6 @@ import { type DiffSegment } from '../utils/wordLevelDiff';
 
 import { CommentButton } from './CommentButton';
 import { DiffCodeLine } from './DiffCodeLine';
-import { OpenInEditorButton } from './OpenInEditorButton';
 import type { AppearanceSettings } from './SettingsModal';
 
 interface DiffLineRowProps {
@@ -19,7 +18,6 @@ interface DiffLineRowProps {
   onMouseLeave: () => void;
   onMouseMove: () => void;
   onCommentButtonMouseDown: (e: React.MouseEvent<HTMLButtonElement>) => void;
-  onOpenInEditor?: () => void;
   syntaxTheme?: AppearanceSettings['syntaxTheme'];
   onClick?: (e: React.MouseEvent<HTMLTableRowElement>) => void;
   filename?: string;
@@ -59,7 +57,6 @@ export const DiffLineRow: React.FC<DiffLineRowProps> = React.memo(
     onMouseLeave,
     onMouseMove,
     onCommentButtonMouseDown,
-    onOpenInEditor,
     syntaxTheme,
     onClick,
     filename,
@@ -95,12 +92,7 @@ export const DiffLineRow: React.FC<DiffLineRowProps> = React.memo(
           ))}
           {gutterMarker}
           <span className="relative">{line.newLineNumber || ''}</span>
-          {showLineActions && (
-            <>
-              {onOpenInEditor && <OpenInEditorButton onClick={onOpenInEditor} />}
-              <CommentButton onMouseDown={onCommentButtonMouseDown} />
-            </>
-          )}
+          {showLineActions && <CommentButton onMouseDown={onCommentButtonMouseDown} />}
         </td>
         <td className="p-0 w-full relative align-top">
           <DiffCodeLine

@@ -36,11 +36,6 @@ const DARK_THEME_VALUES = {
   '--color-yellow-btn-hover-border': '#d97706',
   '--color-yellow-path-bg': 'rgba(180, 83, 9, 0.3)',
   '--color-yellow-path-text': '#fbbf24',
-  '--color-editor-btn-bg': 'rgba(248, 250, 252, 0.1)',
-  '--color-editor-btn-border': 'rgba(248, 250, 252, 0.3)',
-  '--color-editor-btn-text': '#f0f6fc',
-  '--color-editor-btn-hover-bg': 'rgba(248, 250, 252, 0.2)',
-  '--color-editor-btn-hover-border': 'rgba(248, 250, 252, 0.45)',
 };
 
 const LIGHT_THEME_VALUES = {
@@ -69,11 +64,6 @@ const LIGHT_THEME_VALUES = {
   '--color-yellow-btn-hover-border': '#d97706',
   '--color-yellow-path-bg': '#fde68a',
   '--color-yellow-path-text': '#92400e',
-  '--color-editor-btn-bg': 'rgba(248, 250, 252, 0.1)',
-  '--color-editor-btn-border': 'rgba(31, 41, 55, 0.35)',
-  '--color-editor-btn-text': '#1f2937',
-  '--color-editor-btn-hover-bg': 'rgba(248, 250, 252, 0.2)',
-  '--color-editor-btn-hover-border': 'rgba(31, 41, 55, 0.5)',
 };
 
 const THEME_VALUES: Record<ResolvedTheme, Record<string, string>> = {
