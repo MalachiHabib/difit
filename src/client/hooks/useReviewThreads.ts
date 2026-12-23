@@ -82,8 +82,6 @@ export function useReviewThreads({
               ? undefined
               : askPlace(thread.filePath, pinned, pinned.removedIn).text,
           messages: thread.messages,
-          category: thread.category,
-          tags: thread.tags,
         };
       }),
     [threads, threadHistories, fileLineIndexByPath, widgetFilePaths, lastSubmittedAt],

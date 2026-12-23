@@ -1,5 +1,4 @@
 import type {
-  CommentCategory,
   CommentImport,
   DiffCommentPosition,
   DiffCommentThread,
@@ -96,28 +95,6 @@ function normalizeCodeSnapshot(value: unknown): DiffCommentCodeSnapshot | undefi
   };
 }
 
-/** Checks a thread's category. If it is missing, returns undefined. */
-function normalizeCategory(value: unknown): CommentCategory | undefined {
-  if (value === undefined) {
-    return undefined;
-  }
-  if (value !== 'good' && value !== 'problem' && value !== 'general') {
-    throw new Error('Invalid comment import field: category');
-  }
-  return value;
-}
-
-/** Checks a thread's tags and trims them. If they are missing, returns undefined. */
-function normalizeTags(value: unknown): string[] | undefined {
-  if (value === undefined) {
-    return undefined;
-  }
-  if (!Array.isArray(value) || value.some((tag) => typeof tag !== 'string' || !tag.trim())) {
-    throw new Error('Invalid comment import field: tags');
-  }
-  return value.map((tag: string) => tag.trim());
-}
-
 function normalizeOptionalString(value: unknown, fieldName: string): string | undefined {
   if (value === undefined) {
     return undefined;
@@ -168,8 +145,6 @@ function normalizeCommentImportEntry(value: unknown): CommentImport {
     createdAt,
     updatedAt,
     codeSnapshot: normalizeCodeSnapshot(value.codeSnapshot),
-    category: normalizeCategory(value.category),
-    tags: normalizeTags(value.tags),
   };
 
   return normalized as CommentImport;
@@ -285,8 +260,6 @@ function createImportedThread(commentImport: ThreadCommentImport, now: string): 
     updatedAt,
     position: commentImport.position,
     codeSnapshot: commentImport.codeSnapshot,
-    category: commentImport.category,
-    tags: commentImport.tags,
     messages: [
       {
         id: commentImport.id ?? threadId,
@@ -361,8 +334,6 @@ function cloneThread(thread: DiffCommentThread): DiffCommentThread {
     position: clonePosition(thread.position),
     codeSnapshot: cloneCodeSnapshot(thread.codeSnapshot),
     messages: thread.messages.map(cloneMessage),
-    category: thread.category,
-    tags: thread.tags ? [...thread.tags] : undefined,
   };
 }
 
@@ -395,8 +366,6 @@ export function serializeCommentImports(commentImports: CommentImport[]): string
             language: commentImport.codeSnapshot.language,
           }
         : undefined,
-      category: commentImport.type === 'thread' ? commentImport.category : undefined,
-      tags: commentImport.type === 'thread' ? commentImport.tags : undefined,
     })),
   );
 }
@@ -417,9 +386,6 @@ export function mergeCommentImports(
     if (commentImport.type === 'thread') {
       const duplicate = threads.find((thread) => rootThreadMatchesImport(thread, commentImport));
       if (duplicate) {
-        // Importing a thread again fills in a category and tags it was first imported without.
-        duplicate.category ??= commentImport.category;
-        duplicate.tags ??= commentImport.tags;
         continue;
       }
 
