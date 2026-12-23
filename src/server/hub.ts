@@ -40,11 +40,7 @@ function reviewId({ stdinDiff, repoPath, selection }: ReviewOptions): string {
   return createHash('sha256').update(source).digest('hex').slice(0, 8);
 }
 
-export function startHub(
-  port: number,
-  host: string,
-  pageCloseGraceMs = PAGE_CLOSE_GRACE_MS,
-): Promise<Server> {
+export function startHub(port: number, host: string): Promise<Server> {
   const app = express();
   const reviews = new Map<string, OpenReview>();
   const pages = new Set<string>();
@@ -147,7 +143,7 @@ export function startHub(
 
   app.post('/api/pages/:page/leave', (req, res) => {
     pages.delete(req.params.page);
-    setTimeout(closeReviewsLeftBehind, pageCloseGraceMs).unref();
+    setTimeout(closeReviewsLeftBehind, PAGE_CLOSE_GRACE_MS).unref();
     res.end();
   });
 

@@ -1,9 +1,14 @@
 import '@testing-library/jest-dom';
-import { cleanup } from '@testing-library/react';
-import { afterEach, vi } from 'vitest';
+import { vi } from 'vitest';
+import { Agent, setGlobalDispatcher } from 'undici';
 
-// Testing Library adds this once per worker, which only covers the first file in it.
-afterEach(cleanup);
+setGlobalDispatcher(new Agent({ pipelining: 0 }));
+
+if (!process.env.VITEST_SERVER_TEST) {
+  global.fetch = vi.fn();
+}
+
+global.console.error = vi.fn();
 
 Object.defineProperty(window, 'getComputedStyle', {
   value: () => ({
