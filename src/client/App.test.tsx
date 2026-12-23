@@ -21,22 +21,14 @@ vi.mock('./hooks/useViewport', () => ({
 vi.mock('./hooks/useDiffComments', () => ({
   useDiffComments: vi.fn(() => ({
     hasLoadedComments: true,
-    comments: [],
     threads: mockComments,
     replaceThreads: mockReplaceThreads,
-    addComment: vi.fn(),
     addThread: vi.fn(),
-    removeComment: vi.fn(),
     removeThread: vi.fn(),
     removeMessage: vi.fn(),
     replyToThread: vi.fn(),
-    updateComment: vi.fn(),
     updateMessage: vi.fn(),
     clearAllComments: mockClearAllComments,
-    applyCommentImports: mockApplyCommentImports,
-    generatePrompt: vi.fn(),
-    generateThreadPrompt: vi.fn(),
-    generateAllCommentsPrompt: vi.fn(),
   })),
 }));
 
@@ -122,7 +114,6 @@ Object.defineProperty(window, 'EventSource', {
 let mockComments: DiffCommentThread[] = [];
 const mockReplaceThreads = vi.fn();
 const mockClearAllComments = vi.fn();
-const mockApplyCommentImports = vi.fn(() => []);
 
 function createMockThread({
   id,
@@ -197,8 +188,6 @@ describe('App Component - Clear Comments Functionality', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockComments = [];
-    mockApplyCommentImports.mockReset();
-    mockApplyCommentImports.mockReturnValue([]);
     mockConfirm.mockReturnValue(false);
     mockFetch(mockDiffResponse);
   });
@@ -252,9 +241,7 @@ describe('App Component - Clear Comments Functionality', () => {
       renderApp();
 
       await waitFor(() => {
-        expect(mockClearAllComments).toHaveBeenCalledWith({
-          resetAppliedCommentImportIds: true,
-        });
+        expect(mockClearAllComments).toHaveBeenCalledWith();
       });
     });
 
@@ -351,13 +338,6 @@ describe('App Component - Clear Comments Functionality', () => {
           } as Response);
         }
 
-        if (url === '/api/revisions') {
-          return Promise.resolve({
-            ok: true,
-            json: async () => null,
-          } as Response);
-        }
-
         return Promise.resolve({
           ok: true,
           json: async () => mockDiffResponse,
@@ -415,13 +395,6 @@ describe('App Component - Clear Comments Functionality', () => {
           } as Response);
         }
 
-        if (url === '/api/revisions') {
-          return Promise.resolve({
-            ok: true,
-            json: async () => null,
-          } as Response);
-        }
-
         return Promise.resolve({
           ok: true,
           json: async () => responseWithClearFlag,
@@ -432,9 +405,7 @@ describe('App Component - Clear Comments Functionality', () => {
       renderApp();
 
       await waitFor(() => {
-        expect(mockClearAllComments).toHaveBeenCalledWith({
-          resetAppliedCommentImportIds: true,
-        });
+        expect(mockClearAllComments).toHaveBeenCalledWith();
       });
 
       await waitFor(() => {
@@ -680,7 +651,6 @@ describe('App Component - Merge-base selection', () => {
         'abc123',
         undefined,
         undefined,
-        undefined,
       );
     });
 
@@ -688,7 +658,6 @@ describe('App Component - Merge-base selection', () => {
       '1234567',
       '98664e1',
       'abc123',
-      undefined,
       response.files,
       undefined,
       [],

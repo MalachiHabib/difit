@@ -99,33 +99,9 @@ export interface GeneratedStatusResponse {
 
 export type LineNumber = number | [number, number];
 
-export interface Comment {
-  id: string;
-  file: string;
-  line: LineNumber;
-  body: string;
-  timestamp: string;
-  author?: string;
-  codeContent?: string; // The actual code content for this line
-  side?: DiffSide; // Which side the comment is on
-}
-
 export interface LineSelection {
   side: DiffSide;
   lineNumber: number;
-}
-
-export interface LegacyDiffComment {
-  id: string;
-  filePath: string;
-  body: string;
-  author?: string;
-  createdAt: string; // ISO 8601 format
-  updatedAt: string; // ISO 8601 format
-
-  position: DiffCommentPosition;
-
-  codeSnapshot?: DiffCommentCodeSnapshot;
 }
 
 export interface DiffCommentMessage {
@@ -200,17 +176,6 @@ export interface ViewedHashIndex {
   entries: ViewedHashIndexEntry[];
 }
 
-export interface LegacyDiffContextStorage {
-  version: 1; // Schema version
-  baseCommitish: string;
-  targetCommitish: string;
-  createdAt: string; // ISO 8601 format
-  lastModifiedAt: string; // ISO 8601 format
-
-  comments: LegacyDiffComment[];
-  viewedFiles: ViewedFileRecord[];
-}
-
 export interface DiffContextStorage {
   version: 2; // Schema version
   baseCommitish: string;
@@ -221,7 +186,6 @@ export interface DiffContextStorage {
 
   threads: DiffCommentThread[];
   viewedFiles: ViewedFileRecord[];
-  appliedCommentImportIds: string[];
 }
 
 export interface CommentThread {
@@ -244,32 +208,6 @@ export interface CommentThread {
   messages: DiffCommentMessage[];
   category?: CommentCategory;
   tags?: string[];
-}
-
-// Revision selector types
-interface RevisionOption {
-  value: string;
-  label: string;
-}
-
-interface BranchInfo {
-  name: string;
-  current: boolean;
-}
-
-interface CommitInfo {
-  hash: string;
-  shortHash: string;
-  message: string;
-}
-
-export interface RevisionsResponse {
-  specialOptions: RevisionOption[];
-  branches: BranchInfo[];
-  commits: CommitInfo[];
-  originDefaultBranch?: string;
-  resolvedBase?: string;
-  resolvedTarget?: string;
 }
 
 // Expanded lines types for showing more context in diffs

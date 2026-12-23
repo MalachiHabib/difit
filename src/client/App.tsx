@@ -207,8 +207,7 @@ function App() {
   } = useDiffComments(
     resolvedSelection?.baseCommitish,
     resolvedSelection?.targetCommitish,
-    diffData?.commit, // Using commit as currentCommitHash
-    undefined, // branchToHash map - could be populated from server data
+    diffData?.commit,
     diffData?.repositoryId, // Repository identifier for storage isolation
     resolvedSelection?.baseMode,
   );
@@ -366,7 +365,6 @@ function App() {
     resolvedSelection?.baseCommitish,
     resolvedSelection?.targetCommitish,
     diffData?.commit,
-    undefined,
     diffData?.files,
     diffData?.repositoryId, // Repository identifier for storage isolation
     settings.autoViewedPatterns,
@@ -989,7 +987,7 @@ function App() {
     if (diffData?.clearComments && !hasCleanedRef.current) {
       hasCleanedRef.current = true;
       pendingBootstrapAfterLocalResetRef.current = true;
-      clearAllComments({ resetAppliedCommentImportIds: true });
+      clearAllComments();
       clearViewedFiles();
       console.log(
         '✅ All existing comments and viewed files cleared as requested via --clean flag',

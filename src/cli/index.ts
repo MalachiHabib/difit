@@ -116,7 +116,7 @@ const program = new Command();
 
 program
   .name('difit')
-  .description('A lightweight Git diff viewer with GitHub-like interface')
+  .description(pkg.description)
   .version(pkg.version, '-v, --version', 'output the version number')
   .enablePositionalOptions()
   .addCommand(createCommentCommand())
@@ -388,7 +388,7 @@ program
       } else if (options.open) {
         console.log('🌐 Opening browser...\n');
       } else {
-        console.log('💡 Use --open to automatically open browser\n');
+        console.log('💡 Leave out --no-open to open the browser\n');
       }
 
       process.on('SIGINT', async () => {

@@ -47,11 +47,3 @@ export function getAgentState(
   if (submissions.working) return 'working';
   return submissions.agentListening ? 'listening' : 'away';
 }
-
-/** Formats how long ago an ISO time was, like "45s", "3m" or "2h". */
-export function formatElapsed(iso: string, now: number = Date.now()): string {
-  const seconds = Math.max(0, Math.round((now - new Date(iso).getTime()) / 1000));
-  if (seconds < 60) return `${seconds}s`;
-  const minutes = Math.round(seconds / 60);
-  return minutes < 60 ? `${minutes}m` : `${Math.round(minutes / 60)}h`;
-}

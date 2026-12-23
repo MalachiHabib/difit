@@ -44,7 +44,6 @@ export interface UseKeyboardNavigationProps {
   /** Opens design mode on a line of the code as it is now. */
   onLook?: (file: string, line: number) => void;
   onRefresh?: () => void;
-  isModalOpen?: boolean;
   getHoveredFileIndex?: () => number | null;
   /** Turns every key off, as while a round takes over the page. */
   enabled?: boolean;

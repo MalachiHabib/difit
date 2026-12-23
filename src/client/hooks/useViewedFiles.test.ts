@@ -122,7 +122,7 @@ describe('useViewedFiles', () => {
       ];
 
       const { result } = renderHook(() =>
-        useViewedFiles('main', 'feature-branch', 'abc123', undefined, initialFiles),
+        useViewedFiles('main', 'feature-branch', 'abc123', initialFiles),
       );
 
       await waitFor(() => {
@@ -140,7 +140,7 @@ describe('useViewedFiles', () => {
       ];
 
       const { result } = renderHook(() =>
-        useViewedFiles('main', 'feature-branch', 'abc123', undefined, initialFiles),
+        useViewedFiles('main', 'feature-branch', 'abc123', initialFiles),
       );
 
       await waitFor(() => {
@@ -158,9 +158,7 @@ describe('useViewedFiles', () => {
       ];
 
       const { result } = renderHook(() =>
-        useViewedFiles('main', 'feature-branch', 'abc123', undefined, initialFiles, undefined, [
-          '*.test.ts',
-        ]),
+        useViewedFiles('main', 'feature-branch', 'abc123', initialFiles, undefined, ['*.test.ts']),
       );
 
       await waitFor(() => {
@@ -179,7 +177,7 @@ describe('useViewedFiles', () => {
       ];
 
       const { result } = renderHook(() =>
-        useViewedFiles('main', 'feature-branch', 'abc123', undefined, initialFiles),
+        useViewedFiles('main', 'feature-branch', 'abc123', initialFiles),
       );
 
       await waitFor(() => {
@@ -207,7 +205,7 @@ describe('useViewedFiles', () => {
       ];
 
       const { result } = renderHook(() =>
-        useViewedFiles('main', 'feature-branch', 'abc123', undefined, initialFiles),
+        useViewedFiles('main', 'feature-branch', 'abc123', initialFiles),
       );
 
       await waitFor(() => {
@@ -265,7 +263,7 @@ describe('useViewedFiles', () => {
     it('marks multiple files as viewed at once', async () => {
       const files = [createMockDiffFile('src/dir/a.ts'), createMockDiffFile('src/dir/b.ts')];
       const { result } = renderHook(() =>
-        useViewedFiles('main', 'feature-branch', 'abc', undefined, files, 'repo-1'),
+        useViewedFiles('main', 'feature-branch', 'abc', files, 'repo-1'),
       );
 
       await waitFor(() => {
@@ -293,7 +291,7 @@ describe('useViewedFiles', () => {
         },
       ]);
       const { result } = renderHook(() =>
-        useViewedFiles('main', 'feature-branch', 'abc', undefined, files, 'repo-1'),
+        useViewedFiles('main', 'feature-branch', 'abc', files, 'repo-1'),
       );
 
       await waitFor(() => {
@@ -330,7 +328,7 @@ describe('useViewedFiles', () => {
         },
       ]);
       const { result } = renderHook(() =>
-        useViewedFiles('main', 'feature-branch', 'abc', undefined, files, 'repo-1'),
+        useViewedFiles('main', 'feature-branch', 'abc', files, 'repo-1'),
       );
 
       await waitFor(() => {
@@ -351,7 +349,7 @@ describe('useViewedFiles', () => {
     it('does nothing when unmarking files that are not viewed', async () => {
       const files = [createMockDiffFile('src/dir/a.ts')];
       const { result } = renderHook(() =>
-        useViewedFiles('main', 'feature-branch', 'abc', undefined, files, 'repo-1'),
+        useViewedFiles('main', 'feature-branch', 'abc', files, 'repo-1'),
       );
 
       await waitFor(() => {
@@ -478,7 +476,6 @@ describe('useViewedFiles', () => {
         undefined,
         undefined,
         undefined,
-        undefined,
       );
     });
   });
@@ -517,7 +514,7 @@ describe('useViewedFiles', () => {
       });
 
       const { result } = renderHook(() =>
-        useViewedFiles('main', 'HEAD', 'newhead', undefined, initialFiles, 'repo-1', [], undefined),
+        useViewedFiles('main', 'HEAD', 'newhead', initialFiles, 'repo-1', [], undefined),
       );
 
       await waitFor(() => {
@@ -550,7 +547,7 @@ describe('useViewedFiles', () => {
       });
 
       const { result } = renderHook(() =>
-        useViewedFiles('main', 'HEAD', 'newhead', undefined, initialFiles, 'repo-1', [], undefined),
+        useViewedFiles('main', 'HEAD', 'newhead', initialFiles, 'repo-1', [], undefined),
       );
 
       await waitFor(() => {
@@ -574,7 +571,7 @@ describe('useViewedFiles', () => {
       });
 
       const { result } = renderHook(() =>
-        useViewedFiles('main', 'HEAD', 'newhead', undefined, initialFiles, 'repo-1', [], undefined),
+        useViewedFiles('main', 'HEAD', 'newhead', initialFiles, 'repo-1', [], undefined),
       );
 
       await waitFor(() => {
@@ -600,7 +597,7 @@ describe('useViewedFiles', () => {
       });
 
       const { result } = renderHook(() =>
-        useViewedFiles('main', 'HEAD', 'newhead', undefined, initialFiles, 'repo-1', [], undefined),
+        useViewedFiles('main', 'HEAD', 'newhead', initialFiles, 'repo-1', [], undefined),
       );
 
       await waitFor(() => {
@@ -612,7 +609,7 @@ describe('useViewedFiles', () => {
     it('writes to the index when toggling a file viewed', async () => {
       const file = createMockDiffFile('src/foo.ts', 'modified', false);
       const { result } = renderHook(() =>
-        useViewedFiles('main', 'HEAD', 'abc', undefined, [file], 'repo-1', [], undefined),
+        useViewedFiles('main', 'HEAD', 'abc', [file], 'repo-1', [], undefined),
       );
 
       await waitFor(() => {
@@ -645,7 +642,7 @@ describe('useViewedFiles', () => {
       ]);
 
       const { result } = renderHook(() =>
-        useViewedFiles('main', 'HEAD', 'abc', undefined, [file], 'repo-1', [], undefined),
+        useViewedFiles('main', 'HEAD', 'abc', [file], 'repo-1', [], undefined),
       );
 
       await waitFor(() => {
@@ -689,7 +686,7 @@ describe('useViewedFiles', () => {
       });
 
       const { result } = renderHook(() =>
-        useViewedFiles('main', 'HEAD', 'newhead', undefined, initialFiles, 'repo-1', [], undefined),
+        useViewedFiles('main', 'HEAD', 'newhead', initialFiles, 'repo-1', [], undefined),
       );
 
       await waitFor(() => {
@@ -703,7 +700,7 @@ describe('useViewedFiles', () => {
 
     it('clearViewedFiles also clears the per-repo index', async () => {
       const { result } = renderHook(() =>
-        useViewedFiles('main', 'HEAD', 'abc', undefined, [], 'repo-1', [], undefined),
+        useViewedFiles('main', 'HEAD', 'abc', [], 'repo-1', [], undefined),
       );
 
       await waitFor(() => {

@@ -62,10 +62,17 @@ describe('StorageService - Repository Isolation', () => {
         {
           id: 'comment-1',
           filePath: 'test.ts',
-          body: 'Comment in repo 1',
           createdAt: '2024-01-01T00:00:00Z',
           updatedAt: '2024-01-01T00:00:00Z',
           position: { side: 'new' as const, line: 10 },
+          messages: [
+            {
+              id: 'message',
+              body: 'Comment in repo 1',
+              createdAt: '2024-01-01T00:00:00Z',
+              updatedAt: '2024-01-01T00:00:00Z',
+            },
+          ],
         },
       ];
 
@@ -73,32 +80,27 @@ describe('StorageService - Repository Isolation', () => {
         {
           id: 'comment-2',
           filePath: 'test.ts',
-          body: 'Comment in repo 2',
           createdAt: '2024-01-01T00:00:00Z',
           updatedAt: '2024-01-01T00:00:00Z',
           position: { side: 'new' as const, line: 10 },
+          messages: [
+            {
+              id: 'message',
+              body: 'Comment in repo 2',
+              createdAt: '2024-01-01T00:00:00Z',
+              updatedAt: '2024-01-01T00:00:00Z',
+            },
+          ],
         },
       ];
 
       // Save comments to different repositories
-      service.saveComments('base', 'target', comments1, undefined, undefined, 'repo-1');
-      service.saveComments('base', 'target', comments2, undefined, undefined, 'repo-2');
+      service.saveCommentThreads('base', 'target', comments1, undefined, 'repo-1');
+      service.saveCommentThreads('base', 'target', comments2, undefined, 'repo-2');
 
       // Retrieve comments for each repository
-      const retrievedComments1 = service.getComments(
-        'base',
-        'target',
-        undefined,
-        undefined,
-        'repo-1',
-      );
-      const retrievedComments2 = service.getComments(
-        'base',
-        'target',
-        undefined,
-        undefined,
-        'repo-2',
-      );
+      const retrievedComments1 = service.getCommentThreads('base', 'target', undefined, 'repo-1');
+      const retrievedComments2 = service.getCommentThreads('base', 'target', undefined, 'repo-2');
 
       // Each repository should only see its own comments
       expect(retrievedComments1.length).toBe(1);
@@ -125,24 +127,12 @@ describe('StorageService - Repository Isolation', () => {
       ];
 
       // Save viewed files to different repositories
-      service.saveViewedFiles('base', 'target', viewedFiles1, undefined, undefined, 'repo-1');
-      service.saveViewedFiles('base', 'target', viewedFiles2, undefined, undefined, 'repo-2');
+      service.saveViewedFiles('base', 'target', viewedFiles1, undefined, 'repo-1');
+      service.saveViewedFiles('base', 'target', viewedFiles2, undefined, 'repo-2');
 
       // Retrieve viewed files for each repository
-      const retrievedFiles1 = service.getViewedFiles(
-        'base',
-        'target',
-        undefined,
-        undefined,
-        'repo-1',
-      );
-      const retrievedFiles2 = service.getViewedFiles(
-        'base',
-        'target',
-        undefined,
-        undefined,
-        'repo-2',
-      );
+      const retrievedFiles1 = service.getViewedFiles('base', 'target', undefined, 'repo-1');
+      const retrievedFiles2 = service.getViewedFiles('base', 'target', undefined, 'repo-2');
 
       // Each repository should only see its own viewed files
       expect(retrievedFiles1.length).toBe(1);
@@ -156,18 +146,25 @@ describe('StorageService - Repository Isolation', () => {
         {
           id: 'comment-1',
           filePath: 'test.ts',
-          body: 'Test comment',
           createdAt: '2024-01-01T00:00:00Z',
           updatedAt: '2024-01-01T00:00:00Z',
           position: { side: 'new' as const, line: 10 },
+          messages: [
+            {
+              id: 'message',
+              body: 'Test comment',
+              createdAt: '2024-01-01T00:00:00Z',
+              updatedAt: '2024-01-01T00:00:00Z',
+            },
+          ],
         },
       ];
 
       // Save without repositoryId
-      service.saveComments('base', 'target', comments);
+      service.saveCommentThreads('base', 'target', comments);
 
       // Should be able to retrieve without repositoryId
-      const retrieved = service.getComments('base', 'target');
+      const retrieved = service.getCommentThreads('base', 'target');
       expect(retrieved.length).toBe(1);
       expect(retrieved[0]?.id).toBe('comment-1');
     });
@@ -177,48 +174,31 @@ describe('StorageService - Repository Isolation', () => {
         {
           id: 'working-comment',
           filePath: 'test.ts',
-          body: 'Working diff comment',
           createdAt: '2024-01-01T00:00:00Z',
           updatedAt: '2024-01-01T00:00:00Z',
           position: { side: 'new' as const, line: 10 },
+          messages: [
+            {
+              id: 'message',
+              body: 'Working diff comment',
+              createdAt: '2024-01-01T00:00:00Z',
+              updatedAt: '2024-01-01T00:00:00Z',
+            },
+          ],
         },
       ];
 
       // Save comments for working diff in repo 1
-      service.saveComments('HEAD', 'working', comments, 'abc123', undefined, 'repo-1');
+      service.saveCommentThreads('HEAD', 'working', comments, 'abc123', 'repo-1');
 
       // Try to retrieve from repo 2 - should get empty array
-      const retrieved = service.getComments('HEAD', 'working', 'abc123', undefined, 'repo-2');
+      const retrieved = service.getCommentThreads('HEAD', 'working', 'abc123', 'repo-2');
       expect(retrieved.length).toBe(0);
 
       // Retrieve from repo 1 - should get the comment
-      const retrieved1 = service.getComments('HEAD', 'working', 'abc123', undefined, 'repo-1');
+      const retrieved1 = service.getCommentThreads('HEAD', 'working', 'abc123', 'repo-1');
       expect(retrieved1.length).toBe(1);
       expect(retrieved1[0]?.id).toBe('working-comment');
-    });
-
-    it('preserves applied import ids when saving viewed files', () => {
-      service.saveDiffContextData('base', 'target', {
-        version: 2,
-        baseCommitish: 'base',
-        targetCommitish: 'target',
-        createdAt: '2024-01-01T00:00:00Z',
-        lastModifiedAt: '2024-01-01T00:00:00Z',
-        threads: [],
-        viewedFiles: [],
-        appliedCommentImportIds: ['import-bundle-1'],
-      });
-
-      service.saveViewedFiles('base', 'target', [
-        {
-          filePath: 'file.ts',
-          viewedAt: '2024-01-01T00:00:00Z',
-          diffContentHash: 'hash',
-        },
-      ]);
-
-      const data = service.getDiffContextData('base', 'target');
-      expect(data?.appliedCommentImportIds).toEqual(['import-bundle-1']);
     });
 
     it('separates direct and merge-base diff contexts', () => {
@@ -226,39 +206,52 @@ describe('StorageService - Repository Isolation', () => {
         {
           id: 'direct-comment',
           filePath: 'test.ts',
-          body: 'Direct diff comment',
           createdAt: '2024-01-01T00:00:00Z',
           updatedAt: '2024-01-01T00:00:00Z',
           position: { side: 'new' as const, line: 10 },
+          messages: [
+            {
+              id: 'message',
+              body: 'Direct diff comment',
+              createdAt: '2024-01-01T00:00:00Z',
+              updatedAt: '2024-01-01T00:00:00Z',
+            },
+          ],
         },
       ];
       const mergeBaseComments = [
         {
           id: 'merge-base-comment',
           filePath: 'test.ts',
-          body: 'Merge-base diff comment',
           createdAt: '2024-01-01T00:00:00Z',
           updatedAt: '2024-01-01T00:00:00Z',
           position: { side: 'new' as const, line: 12 },
+          messages: [
+            {
+              id: 'message',
+              body: 'Merge-base diff comment',
+              createdAt: '2024-01-01T00:00:00Z',
+              updatedAt: '2024-01-01T00:00:00Z',
+            },
+          ],
         },
       ];
 
-      service.saveComments('origin/main', '.', directComments, 'abc123', undefined, 'repo-1');
-      service.saveComments(
+      service.saveCommentThreads('origin/main', '.', directComments, 'abc123', 'repo-1');
+      service.saveCommentThreads(
         'origin/main',
         '.',
         mergeBaseComments,
         'abc123',
-        undefined,
         'repo-1',
         'merge-base',
       );
 
-      expect(service.getComments('origin/main', '.', 'abc123', undefined, 'repo-1')).toEqual(
+      expect(service.getCommentThreads('origin/main', '.', 'abc123', 'repo-1')).toEqual(
         directComments,
       );
       expect(
-        service.getComments('origin/main', '.', 'abc123', undefined, 'repo-1', 'merge-base'),
+        service.getCommentThreads('origin/main', '.', 'abc123', 'repo-1', 'merge-base'),
       ).toEqual(mergeBaseComments);
 
       const keys = (localStorage as any)._keys;
@@ -380,19 +373,5 @@ describe('StorageService - Viewed Hash Index', () => {
       expect(paths.has(`file-${i}.ts`)).toBe(false);
     }
     expect(paths.has('file-5004.ts')).toBe(true);
-  });
-
-  it('cleanupOldData removes stale index entries alongside context entries', () => {
-    service.recordViewedHashes('repo-1', [
-      { filePath: 'a.ts', diffContentHash: 'h1', hashVersion: 1, viewedAt: '2020-01-01T00:00:00Z' },
-    ]);
-    // Force the index's lastModifiedAt to look ancient.
-    const key = 'difit-viewed-index-v1/repo-1';
-    const raw = JSON.parse(localStorage.getItem(key) ?? '{}');
-    raw.lastModifiedAt = '2020-01-01T00:00:00Z';
-    localStorage.setItem(key, JSON.stringify(raw));
-
-    service.cleanupOldData(30);
-    expect(localStorage.getItem(key)).toBeNull();
   });
 });
