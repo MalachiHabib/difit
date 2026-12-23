@@ -1,7 +1,7 @@
 import type { Event } from '@parcel/watcher';
 import { type Response } from 'express';
 import { resolve } from 'path';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { DiffMode } from '../types/watch.js';
 
@@ -32,6 +32,7 @@ describe('FileWatcherService', () => {
   let mockSubscription: { unsubscribe: () => Promise<void> };
 
   beforeEach(() => {
+    vi.useFakeTimers();
     vi.clearAllMocks();
     fileWatcher = new FileWatcherService();
 
@@ -46,6 +47,10 @@ describe('FileWatcherService', () => {
     };
 
     vi.mocked(subscribe).mockResolvedValue(mockSubscription);
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   describe('start', () => {
@@ -205,7 +210,7 @@ describe('FileWatcherService', () => {
       await callback(null, mockEvents);
 
       // Wait for debounce period
-      await new Promise((resolve) => setTimeout(resolve, 350));
+      await vi.advanceTimersByTimeAsync(350);
 
       // Should only broadcast for HEAD file in DEFAULT mode
       expect(mockResponse.write).toHaveBeenCalledWith(expect.stringContaining('"type":"reload"'));
@@ -238,13 +243,13 @@ describe('FileWatcherService', () => {
         .at(-1)?.[1];
 
       await working?.(null, [{ path: `${TEST_REPO_PATH}/.git/reins.lock`, type: 'create' }]);
-      await new Promise((resolve) => setTimeout(resolve, 350));
+      await vi.advanceTimersByTimeAsync(350);
       expect(mockResponse.write).not.toHaveBeenCalledWith(
         expect.stringContaining('"type":"reload"'),
       );
 
       await working?.(null, [{ path: `${TEST_REPO_PATH}/src/a.ts`, type: 'update' }]);
-      await new Promise((resolve) => setTimeout(resolve, 350));
+      await vi.advanceTimersByTimeAsync(350);
       expect(mockResponse.write).toHaveBeenCalledWith(expect.stringContaining('"type":"reload"'));
     });
   });
@@ -272,7 +277,7 @@ describe('FileWatcherService', () => {
       await callback(null, mockEvents);
 
       // Wait for debounce period
-      await new Promise((resolve) => setTimeout(resolve, 150));
+      await vi.advanceTimersByTimeAsync(150);
 
       // Should only send one reload event due to debouncing
       const reloadCalls = vi
@@ -311,7 +316,7 @@ describe('FileWatcherService', () => {
 
           await callback(null, mockEvents);
 
-          await new Promise((resolve) => setTimeout(resolve, 350)); // Wait for debounce
+          await vi.advanceTimersByTimeAsync(350); // Wait for debounce
 
           expect(mockClient.write).toHaveBeenCalledWith(
             expect.stringContaining(`"changeType":"${expectedType}"`),
