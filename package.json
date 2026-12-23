@@ -1,6 +1,6 @@
 {
   "name": "difit",
-  "version": "5.0.12",
+  "version": "1.0.0",
   "private": true,
   "description": "A local diff viewer for reviewing changes with a coding agent: comment on lines, answer its questions, and watch every review from one hub",
   "license": "MIT",
