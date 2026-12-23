@@ -1,6 +1,6 @@
 ---
 name: peer-review
-description: Review someone else's branch in reins (a local GitHub-style diff viewer). You read the branch and leave a few comments on the lines worth raising with the author; the user talks them through and decides what to suggest. Read-only: it never edits the branch. Use when the user asks to review a teammate's or someone else's branch or PR, or runs /peer-review <branch>. For the user's own work use steer-review.
+description: Review someone else's branch in reins (a local GitHub-style diff viewer). You read the branch and leave a few comments on the lines worth raising with the author; the user talks them through and decides what to suggest. Read-only, so it never edits the branch. Use when the user asks to review a teammate's or someone else's branch or PR, or runs /peer-review <branch>. For the user's own work use steer-review.
 ---
 
 # Peer review

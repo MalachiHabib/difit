@@ -10,7 +10,8 @@ npm link
 ```
 
 Then give your agent the skills that teach it to run a review:
-(or create your own...)
+
+> (or create your own...)
 
 ```sh
 npx skills add MalachiHabib/reins
