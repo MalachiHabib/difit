@@ -2,7 +2,7 @@ import { LikeC4ModelProvider, ReactLikeC4 } from '@likec4/diagram';
 import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 
-import { CommentForm } from '../components/CommentForm';
+import { CommentForm } from '../components/comments/CommentForm';
 import { FloatingWindow } from '../components/FloatingWindow';
 import { onOpenDiagram, type OpenDiagramRequest } from '../utils/diagramEvents';
 

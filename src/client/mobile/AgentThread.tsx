@@ -1,6 +1,6 @@
 import type { CommentThread } from '../../types/diff';
 import { isReviewer } from '../../utils/reviewProtocol';
-import { CommentBodyRenderer } from '../components/CommentBodyRenderer';
+import { CommentBodyRenderer } from '../components/comments/CommentBodyRenderer';
 import { DeleteButton } from '../components/DeleteButton';
 
 import { BigButton, Block, type SyntaxTheme } from './ui';

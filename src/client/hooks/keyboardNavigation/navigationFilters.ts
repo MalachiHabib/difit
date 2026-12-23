@@ -1,6 +1,6 @@
 import type { DiffFile } from '../../../types/diff';
-import { getCommentKey } from '../../utils/navigation/domHelpers';
-import { hasContentOnSide } from '../../utils/navigation/lineHelpers';
+import { getCommentKey } from './domHelpers';
+import { hasContentOnSide } from './lineHelpers';
 
 import type { CommentNavigationItem, CursorPosition, ViewMode } from './types';
 

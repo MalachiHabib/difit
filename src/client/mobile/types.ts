@@ -2,7 +2,7 @@ import type { RefObject } from 'react';
 
 import type { CommentThread } from '../../types/diff';
 import type { Look } from '../../types/look';
-import type { WholeChangeProps } from '../components/DesktopWholeChange';
+import type { WholeChangeProps } from '../components/diff/DesktopWholeChange';
 import type { LookPaneProps } from '../components/LookPane';
 import type { AlsoChangedFile, Round, ThreadHistory } from '../hooks/useRounds';
 

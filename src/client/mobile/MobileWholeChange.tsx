@@ -1,7 +1,7 @@
 import { Check, ChevronDown, ChevronRight, UnfoldVertical } from 'lucide-react';
 
 import type { CommentThread, DiffLine } from '../../types/diff';
-import type { WholeChangeProps } from '../components/DesktopWholeChange';
+import type { WholeChangeProps } from '../components/diff/DesktopWholeChange';
 import { getFileElementId } from '../utils/domUtils';
 
 import { FileStep } from './FileStep';

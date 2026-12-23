@@ -7,9 +7,9 @@ import { isWaiting } from '../../utils/looks';
 import { LookContext, type OpenLook } from '../contexts/LookContext';
 import { useLookView, type LookView } from '../hooks/useLooks';
 
-import { AskCode } from './AskCode';
-import { codeChunk } from './CodeSnippet';
-import { CommentBodyRenderer } from './CommentBodyRenderer';
+import { AskCode } from './rounds/AskCode';
+import { codeChunk } from './comments/CodeSnippet';
+import { CommentBodyRenderer } from './comments/CommentBodyRenderer';
 import type { AppearanceSettings } from '../utils/appearanceSettings';
 
 export type LookPaneProps = {

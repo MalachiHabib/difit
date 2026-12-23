@@ -1,10 +1,10 @@
 import { lazy, Suspense } from 'react';
 
 import type { DiffCommentMessage, DiffLine } from '../../types/diff';
-import { CommentBodyRenderer } from '../components/CommentBodyRenderer';
+import { CommentBodyRenderer } from '../components/comments/CommentBodyRenderer';
 import { DeleteButton } from '../components/DeleteButton';
 import { useAskChunks } from '../hooks/useAskChunks';
-import { viewIdsOf } from '../components/RoundParts';
+import { viewIdsOf } from '../components/rounds/RoundParts';
 import type { RoundContent, ThreadHistory } from '../hooks/useRounds';
 import { viewsNamed, type Ask, type FollowUp } from '../utils/askReview';
 import { isAgentStarted } from '../utils/threadTurn';

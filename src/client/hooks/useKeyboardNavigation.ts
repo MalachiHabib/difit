@@ -2,10 +2,10 @@ import { useState, useCallback, useEffect, useMemo, useRef } from 'react';
 import { useHotkeys } from 'react-hotkeys-hook';
 
 import { DEFAULT_DIFF_VIEW_MODE } from '../utils/diffMode';
-import { NAVIGATION_SELECTORS } from '../constants/navigation';
-import { type CursorLine, cursorLineAt, findCursorLine } from '../utils/navigation/cursorLine';
-import { getElementId, getCommentKey } from '../utils/navigation/domHelpers';
-import { fixSide, hasContentOnSide } from '../utils/navigation/lineHelpers';
+import { NAVIGATION_SELECTORS } from './keyboardNavigation/selectors';
+import { type CursorLine, cursorLineAt, findCursorLine } from './keyboardNavigation/cursorLine';
+import { getElementId, getCommentKey } from './keyboardNavigation/domHelpers';
+import { fixSide, hasContentOnSide } from './keyboardNavigation/lineHelpers';
 
 import {
   type CursorPosition,

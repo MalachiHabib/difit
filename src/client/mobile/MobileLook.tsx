@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 import type { LookPlace } from '../../types/look';
 import { isWaiting } from '../../utils/looks';
-import { CommentBodyRenderer } from '../components/CommentBodyRenderer';
+import { CommentBodyRenderer } from '../components/comments/CommentBodyRenderer';
 import type { LookPaneProps } from '../components/LookPane';
 import { LookContext, type OpenLook } from '../contexts/LookContext';
 import { useLookView } from '../hooks/useLooks';

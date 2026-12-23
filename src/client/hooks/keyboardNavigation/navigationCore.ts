@@ -1,6 +1,6 @@
 import type { DiffFile } from '../../../types/diff';
-import { getElementId } from '../../utils/navigation/domHelpers';
-import { fixSide } from '../../utils/navigation/lineHelpers';
+import { getElementId } from './domHelpers';
+import { fixSide } from './lineHelpers';
 
 import type {
   CursorPosition,
