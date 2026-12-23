@@ -8,30 +8,14 @@ export enum DiffMode {
   SPECIFIC = 'specific', // commit vs commit (no watching)
 }
 
-type WatchChangeType = 'file' | 'commit' | 'staging';
-
 interface ConnectedWatchEvent {
   type: 'connected';
-  diffMode: DiffMode;
-  changeType: WatchChangeType;
   timestamp: string;
-  message?: string;
 }
 
 interface ReloadWatchEvent {
   type: 'reload';
-  diffMode: DiffMode;
-  changeType: WatchChangeType;
   timestamp: string;
-  message?: string;
-}
-
-interface ErrorWatchEvent {
-  type: 'error';
-  diffMode: DiffMode;
-  changeType: WatchChangeType;
-  timestamp: string;
-  message?: string;
 }
 
 interface CommentsChangedWatchEvent {
@@ -75,7 +59,6 @@ export type ServerEvent = AppearanceChangedEvent | ReviewsChangedEvent;
 export type WatchEvent =
   | ConnectedWatchEvent
   | ReloadWatchEvent
-  | ErrorWatchEvent
   | CommentsChangedWatchEvent
   | NoiseChangedWatchEvent
   | CommitChangedWatchEvent

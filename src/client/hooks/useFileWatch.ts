@@ -30,9 +30,6 @@ export function useFileWatch(handlers: FileWatchHandlers): {
       case 'reload':
         setShouldReload(true);
         break;
-      case 'error':
-        console.error('File watch error:', event.message);
-        break;
       case 'commentsChanged':
         void handlers.onCommentsChanged();
         break;

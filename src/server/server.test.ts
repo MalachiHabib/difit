@@ -384,7 +384,7 @@ describe('Server Integration Tests', () => {
       expect(data).toHaveProperty('title', 'DEV-1234 review');
     });
 
-    it('GET /api/diff includes launch widgets only for the launched selection', async () => {
+    it('GET /api/diff includes launch widgets', async () => {
       const widgets = [{ type: 'mermaid', title: 'Flow', source: 'graph LR; A-->B' }];
       const result = await serveReview({
         selection: { targetCommitish: 'HEAD', baseCommitish: 'HEAD^' },
@@ -396,11 +396,6 @@ describe('Server Integration Tests', () => {
         await fetch(`http://localhost:${result.port}/api/diff`)
       ).json()) as any;
       expect(launched.widgets).toEqual(widgets);
-
-      const other = (await (
-        await fetch(`http://localhost:${result.port}/api/diff?base=HEAD~2&target=HEAD`)
-      ).json()) as any;
-      expect(other.widgets).toBeUndefined();
     });
 
     it('GET /api/diff reads widget files again on each load', async () => {
@@ -456,10 +451,10 @@ describe('Server Integration Tests', () => {
       const parser = parserInstances.at(-1);
       parser?.parseDiff.mockClear();
       parser?.parseDiff.mockRejectedValueOnce(
-        new Error('Failed to parse diff for nonexistent vs HEAD: unknown revision'),
+        new Error('Failed to parse diff for HEAD vs HEAD^: unknown revision'),
       );
 
-      const errorResponse = await fetch(`http://localhost:${port}/api/diff?target=nonexistent`);
+      const errorResponse = await fetch(`http://localhost:${port}/api/diff?ignoreWhitespace=true`);
       expect(errorResponse.status).toBe(500);
       expect(errorResponse.headers.get('content-type')).toContain('application/json');
       const errorBody = (await errorResponse.json()) as any;
@@ -485,7 +480,7 @@ describe('Server Integration Tests', () => {
       expect(data).toHaveProperty('ignoreWhitespace', true);
     });
 
-    it('GET /api/diff preserves context lines when recalculating revisions', async () => {
+    it('GET /api/diff preserves context lines when ignoring whitespace', async () => {
       const result = await serveReview({
         selection: { targetCommitish: 'HEAD', baseCommitish: 'HEAD^' },
         contextLines: 2,
@@ -496,18 +491,26 @@ describe('Server Integration Tests', () => {
       parser?.parseDiff.mockClear();
 
       const response = await fetch(
-        `http://localhost:${result.port}/api/diff?base=main&target=feature&ignoreWhitespace=true`,
+        `http://localhost:${result.port}/api/diff?ignoreWhitespace=true`,
       );
 
       expect(response.ok).toBe(true);
       expect(parser?.parseDiff).toHaveBeenCalledWith(
-        { targetCommitish: 'feature', baseCommitish: 'main' },
+        { targetCommitish: 'HEAD', baseCommitish: 'HEAD^' },
         true,
         2,
       );
     });
 
     it('GET /api/diff passes baseMode through to the parser', async () => {
+      const result = await serveReview({
+        selection: {
+          targetCommitish: '.',
+          baseCommitish: 'origin/main',
+          baseMode: 'merge-base',
+        },
+      });
+      servers.push(result.server);
       const parser = parserInstances.at(-1);
       parser?.parseDiff.mockClear();
       parser?.parseDiff.mockResolvedValueOnce({
@@ -523,7 +526,7 @@ describe('Server Integration Tests', () => {
       });
 
       const response = await fetch(
-        `http://localhost:${port}/api/diff?base=origin%2Fmain&target=.&baseMode=merge-base`,
+        `http://localhost:${result.port}/api/diff?ignoreWhitespace=true`,
       );
       const data = (await response.json()) as any;
 
@@ -534,7 +537,7 @@ describe('Server Integration Tests', () => {
           baseCommitish: 'origin/main',
           baseMode: 'merge-base',
         },
-        false,
+        true,
         undefined,
       );
       expect(data.requestedBaseMode).toBe('merge-base');
@@ -542,154 +545,22 @@ describe('Server Integration Tests', () => {
       expect(data.requestedBaseCommitish).toBe('origin/main');
     });
 
-    it('GET /api/diff caches results per revision pair instead of reusing the last request', async () => {
-      const result = await serveReview({
-        selection: { targetCommitish: 'HEAD', baseCommitish: 'HEAD^' },
-      });
-      servers.push(result.server);
-
+    it('GET /api/diff caches the diff with and without whitespace changes', async () => {
       const parser = parserInstances.at(-1);
       parser?.parseDiff.mockClear();
 
-      const firstResponse = await fetch(
-        `http://localhost:${result.port}/api/diff?base=main&target=feature`,
-      );
-      expect(firstResponse.ok).toBe(true);
-
-      const secondResponse = await fetch(
-        `http://localhost:${result.port}/api/diff?base=HEAD%5E&target=HEAD`,
-      );
-      expect(secondResponse.ok).toBe(true);
-
-      const thirdResponse = await fetch(
-        `http://localhost:${result.port}/api/diff?base=main&target=feature`,
-      );
-      expect(thirdResponse.ok).toBe(true);
-
-      expect(parser?.parseDiff).toHaveBeenCalledTimes(1);
-      expect(parser?.parseDiff).toHaveBeenNthCalledWith(
-        1,
-        { targetCommitish: 'feature', baseCommitish: 'main' },
-        false,
-        undefined,
-      );
-    });
-
-    it('GET /api/diff evicts least recently used cached diff responses', async () => {
-      const result = await serveReview({
-        selection: { targetCommitish: 'HEAD', baseCommitish: 'HEAD^' },
-      });
-      servers.push(result.server);
-
-      const parser = parserInstances.at(-1);
-      parser?.parseDiff.mockClear();
-
-      const revisionPairs = [
-        ['base-a', 'target-a'],
-        ['base-b', 'target-b'],
-        ['base-c', 'target-c'],
-        ['base-d', 'target-d'],
-        ['base-e', 'target-e'],
-        ['base-f', 'target-f'],
-        ['base-g', 'target-g'],
-        ['base-h', 'target-h'],
-        ['base-i', 'target-i'],
-      ] as const;
-
-      for (const [base, target] of revisionPairs) {
-        const response = await fetch(
-          `http://localhost:${result.port}/api/diff?base=${base}&target=${target}`,
-        );
+      for (const query of ['', '?ignoreWhitespace=true', '', '?ignoreWhitespace=true']) {
+        const response = await fetch(`http://localhost:${port}/api/diff${query}`);
         expect(response.ok).toBe(true);
       }
 
-      const revisitedResponse = await fetch(
-        `http://localhost:${result.port}/api/diff?base=base-a&target=target-a`,
-      );
-      expect(revisitedResponse.ok).toBe(true);
-
-      expect(parser?.parseDiff).toHaveBeenCalledTimes(10);
-      expect(parser?.parseDiff).toHaveBeenLastCalledWith(
-        { targetCommitish: 'target-a', baseCommitish: 'base-a' },
-        false,
+      // The launch already parsed the one that keeps whitespace changes.
+      expect(parser?.parseDiff).toHaveBeenCalledTimes(1);
+      expect(parser?.parseDiff).toHaveBeenCalledWith(
+        { targetCommitish: 'HEAD', baseCommitish: 'HEAD^' },
+        true,
         undefined,
       );
-    });
-
-    it('GET /api/diff returns comment import payload when configured', async () => {
-      const importedComments: CommentImport[] = [
-        {
-          type: 'thread',
-          filePath: 'test.js',
-          position: { side: 'new', line: 10 },
-          body: 'Imported comment',
-        },
-      ];
-
-      const importServer = await serveReview({
-        selection: { targetCommitish: 'HEAD', baseCommitish: 'HEAD^' },
-        commentImports: importedComments,
-      });
-      servers.push(importServer.server);
-
-      const response = await fetch(`http://localhost:${importServer.port}/api/diff`);
-      const data = (await response.json()) as any;
-
-      expect(response.ok).toBe(true);
-      expect(data.commentImports).toEqual(importedComments);
-      expect(data.commentImportId).toEqual(expect.any(String));
-    });
-
-    it('GET /api/diff returns clearComments together with comment import payload', async () => {
-      const importedComments: CommentImport[] = [
-        {
-          type: 'thread',
-          filePath: 'test.js',
-          position: { side: 'new', line: 10 },
-          body: 'Imported comment',
-        },
-      ];
-
-      const importServer = await serveReview({
-        selection: { targetCommitish: 'HEAD', baseCommitish: 'HEAD^' },
-        clearComments: true,
-        commentImports: importedComments,
-      });
-      servers.push(importServer.server);
-
-      const response = await fetch(`http://localhost:${importServer.port}/api/diff`);
-      const data = (await response.json()) as any;
-
-      expect(response.ok).toBe(true);
-      expect(data.clearComments).toBe(true);
-      expect(data.commentImports).toEqual(importedComments);
-      expect(data.commentImportId).toEqual(expect.any(String));
-    });
-
-    it('GET /api/diff omits comment import payload after revision changes', async () => {
-      const importedComments: CommentImport[] = [
-        {
-          type: 'thread',
-          filePath: 'test.js',
-          position: { side: 'new', line: 10 },
-          body: 'Imported comment',
-        },
-      ];
-
-      const importServer = await serveReview({
-        selection: { targetCommitish: 'HEAD', baseCommitish: 'HEAD^' },
-        commentImports: importedComments,
-      });
-      servers.push(importServer.server);
-
-      const response = await fetch(
-        `http://localhost:${importServer.port}/api/diff?base=main&target=feature`,
-      );
-      const data = (await response.json()) as any;
-
-      expect(response.ok).toBe(true);
-      expect(data.commentImports).toBeUndefined();
-      expect(data.commentImportId).toBeUndefined();
     });
 
     it('GET /api/generated-status/* returns generated status', async () => {
@@ -1255,29 +1126,7 @@ describe('Server Integration Tests', () => {
       });
       servers.push(importServer.server);
 
-      const parser = parserInstances.at(-1);
-      parser?.parseDiff.mockImplementation(async (selection: any) => ({
-        targetCommit: 'abc123',
-        baseCommit: 'def456',
-        baseCommitish: selection.baseCommitish === 'HEAD^' ? 'def4567' : selection.baseCommitish,
-        targetCommitish:
-          selection.targetCommitish === 'HEAD' ? 'abc1234' : selection.targetCommitish,
-        requestedBaseCommitish: selection.baseCommitish,
-        requestedTargetCommitish: selection.targetCommitish,
-        requestedBaseMode: selection.baseMode,
-        targetMessage: 'Test commit',
-        baseMessage: 'Previous commit',
-        files: [
-          {
-            path: 'src/cli/comment.test.ts',
-            additions: 10,
-            deletions: 5,
-            chunks: [],
-          },
-        ],
-        stats: { additions: 10, deletions: 5 },
-        isEmpty: false,
-      }));
+      const other = 'base=main&target=feature';
 
       await fetch(`http://localhost:${importServer.port}/api/comment-imports`, {
         method: 'POST',
@@ -1297,15 +1146,11 @@ describe('Server Integration Tests', () => {
       expect(output).toContain('Startup comment');
       expect(output).toContain('API comment');
 
-      await fetch(
-        `http://localhost:${importServer.port}/api/diff?base=feat%2F292-comment-read-write&target=codex%2Fcomment-session-state`,
-      );
-
-      response = await fetch(`http://localhost:${importServer.port}/api/comments-output`);
+      response = await fetch(`http://localhost:${importServer.port}/api/comments-output?${other}`);
       output = await response.text();
       expect(output).toBe('');
 
-      await fetch(`http://localhost:${importServer.port}/api/comment-imports`, {
+      await fetch(`http://localhost:${importServer.port}/api/comment-imports?${other}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify([
@@ -1318,13 +1163,11 @@ describe('Server Integration Tests', () => {
         ]),
       });
 
-      response = await fetch(`http://localhost:${importServer.port}/api/comments-output`);
+      response = await fetch(`http://localhost:${importServer.port}/api/comments-output?${other}`);
       output = await response.text();
       expect(output).toContain('Other diff comment');
       expect(output).not.toContain('Startup comment');
       expect(output).not.toContain('API comment');
-
-      await fetch(`http://localhost:${importServer.port}/api/diff?base=HEAD%5E&target=HEAD`);
 
       response = await fetch(`http://localhost:${importServer.port}/api/comments-output`);
       output = await response.text();

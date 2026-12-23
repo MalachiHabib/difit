@@ -511,7 +511,7 @@ export class GitDiffParser {
       additions,
       deletions,
       chunks,
-      isGenerated: isGeneratedFile(path).isGenerated,
+      isGenerated: isGeneratedFile(path),
     };
   }
 
@@ -712,8 +712,7 @@ export class GitDiffParser {
     filepath: string,
     ref: string,
   ): Promise<{ isGenerated: boolean; source: 'path' | 'content' }> {
-    const pathResult = isGeneratedFile(filepath);
-    if (pathResult.isGenerated) {
+    if (isGeneratedFile(filepath)) {
       return { isGenerated: true, source: 'path' };
     }
 
@@ -725,8 +724,7 @@ export class GitDiffParser {
     try {
       const buffer = await this.getBlobContent(filepath, ref);
       const lines = this.extractHeaderLines(buffer);
-      const result = isGeneratedFile(filepath, () => lines);
-      return { isGenerated: result.isGenerated, source: 'content' };
+      return { isGenerated: isGeneratedFile(filepath, () => lines), source: 'content' };
     } catch {
       return { isGenerated: false, source: 'path' };
     }

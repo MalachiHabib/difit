@@ -9,7 +9,6 @@ export type ReviewOptions = {
   stdinDiff?: string;
   repoPath?: string;
   diffMode?: DiffMode;
-  ignoreWhitespace?: boolean;
   clearComments?: boolean;
   commentImports?: CommentImport[];
   contextLines?: number;

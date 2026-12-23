@@ -178,14 +178,7 @@ export class FileWatcherService {
   }
 
   private shouldIgnoreEvent(filePath: string, ignorePatterns: string[]): boolean {
-    return ignorePatterns.some((pattern) => {
-      // Handle negation patterns (e.g., "!.git/index")
-      if (pattern.startsWith('!')) {
-        const positivePattern = pattern.slice(1);
-        return !this.matchesPattern(filePath, positivePattern);
-      }
-      return this.matchesPattern(filePath, pattern);
-    });
+    return ignorePatterns.some((pattern) => this.matchesPattern(filePath, pattern));
   }
 
   private matchesPattern(filePath: string, pattern: string): boolean {
@@ -253,10 +246,7 @@ export class FileWatcherService {
     // Send initial connection event
     this.sendToClient(res, {
       type: 'connected',
-      diffMode: this.config?.diffMode || DiffMode.DEFAULT,
-      changeType: 'file',
       timestamp: new Date().toISOString(),
-      message: `Connected to file watcher (${this.config?.diffMode} mode)`,
     });
   }
 
@@ -277,44 +267,16 @@ export class FileWatcherService {
   }
 
   private broadcastChange(): void {
-    if (this.clients.length === 0 || !this.config) {
-      return;
-    }
-
-    const changeType = this.determineChangeType();
-    const event: WatchEvent = {
-      type: 'reload' as const,
-      diffMode: this.config.diffMode,
-      changeType,
-      timestamp: new Date().toISOString(),
-      message: `Changes detected in ${this.config.diffMode} mode`,
-    };
-
-    this.broadcast(event);
+    if (!this.config) return;
+    this.broadcast({ type: 'reload', timestamp: new Date().toISOString() });
   }
 
-  private sendToClient(client: EventClient, event: unknown): void {
+  private sendToClient(client: EventClient, event: WatchEvent): void {
     try {
       client.write(`data: ${JSON.stringify(event)}\n\n`);
     } catch (error) {
       console.error('Failed to send event to client:', error);
       this.removeClient(client);
-    }
-  }
-
-  private determineChangeType(): 'file' | 'commit' | 'staging' {
-    if (!this.config) return 'file';
-
-    switch (this.config.diffMode) {
-      case DiffMode.DEFAULT:
-      case DiffMode.DOT:
-        return 'commit'; // .git/HEAD changes indicate new commits
-      case DiffMode.STAGED:
-        return 'staging'; // .git/index changes
-      case DiffMode.WORKING:
-        return 'file'; // Both file and staging changes, default to file
-      default:
-        return 'file';
     }
   }
 

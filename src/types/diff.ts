@@ -62,8 +62,6 @@ export interface DiffResponse {
   repositoryId?: string;
   /** Same for every worktree of a repo, so hidden files carry across worktrees. */
   sharedRepositoryId?: string;
-  commentImports?: CommentImport[];
-  commentImportId?: string;
   title?: string;
   /** A short summary of the change, shown in the review banner. */
   description?: string;

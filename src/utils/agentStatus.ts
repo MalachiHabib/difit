@@ -34,9 +34,9 @@ export function detectAgentName(
   return undefined;
 }
 
-/** Headers marking a CLI call as an agent's, named with `name` or this process's agent. */
-export function agentHeaders(name?: string): Record<string, string> {
-  const agent = name?.trim() || detectAgentName();
+/** Headers marking a CLI call as an agent's, named with this process's agent. */
+export function agentHeaders(): Record<string, string> {
+  const agent = detectAgentName();
   return agent ? { [AGENT_HEADER]: agent } : {};
 }
 

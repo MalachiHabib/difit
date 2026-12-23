@@ -290,48 +290,6 @@ describe('FileWatcherService', () => {
     });
   });
 
-  describe('change type determination', () => {
-    it('should determine correct change type for each mode', async () => {
-      const modes = [
-        { mode: DiffMode.DEFAULT, expectedType: 'commit' },
-        { mode: DiffMode.DOT, expectedType: 'commit' },
-        { mode: DiffMode.STAGED, expectedType: 'staging' },
-        { mode: DiffMode.WORKING, expectedType: 'file' },
-      ];
-
-      for (const { mode, expectedType } of modes) {
-        const mockGit = {
-          checkIgnore: vi.fn().mockRejectedValue(new Error('No ignored files')),
-          revparse: vi.fn().mockResolvedValue('.git'),
-        };
-        vi.mocked(simpleGit).mockReturnValue(mockGit as any);
-
-        await fileWatcher.start(mode, TEST_REPO_PATH, 300);
-        const mockClient = { write: vi.fn() } as unknown as Response;
-        fileWatcher.addClient(mockClient);
-
-        const subscribeCall = vi
-          .mocked(subscribe)
-          .mock.calls.find((call) => call[0].includes('.git'));
-        if (subscribeCall) {
-          const callback = subscribeCall[1];
-          const mockEvents: Event[] = [{ path: `${TEST_REPO_PATH}/.git/HEAD`, type: 'update' }];
-
-          await callback(null, mockEvents);
-
-          await new Promise((resolve) => setTimeout(resolve, 350)); // Wait for debounce
-
-          expect(mockClient.write).toHaveBeenCalledWith(
-            expect.stringContaining(`"changeType":"${expectedType}"`),
-          );
-        }
-
-        await fileWatcher.stop();
-        vi.clearAllMocks();
-      }
-    });
-  });
-
   describe('git worktree support', () => {
     it('should use resolved git directory for normal repository', async () => {
       const mockGit = {

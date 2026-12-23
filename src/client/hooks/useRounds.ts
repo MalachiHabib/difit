@@ -25,7 +25,7 @@ export type FileChange = {
 };
 
 /** What changed in the working tree after a send. */
-export type RoundChanges = { files: FileChange[]; patch: string };
+export type RoundChanges = { files: FileChange[] };
 
 /** What changed near a comment in one stretch: before it was sent (round 0), or after send n. */
 export type ThreadSegment = {
@@ -124,16 +124,9 @@ export function useThreadHistories(
   return histories;
 }
 
-/** Gets what changed after send `from`, up to send `to` or the working tree now. */
-async function fetchRoundChanges(
-  getApiUrl: (path: string) => string,
-  from: number,
-  to?: number,
-): Promise<RoundChanges | null> {
-  const url = new URL(getApiUrl(`/api/rounds/${from}/changes`), window.location.href);
-  if (to !== undefined) url.searchParams.set('to', String(to));
-  return getJson<RoundChanges | null>(url.toString(), null);
-}
+/** Gets what changed in the working tree since send `n`. */
+const fetchRoundChanges = (getApiUrl: (path: string) => string, n: number) =>
+  getJson<RoundChanges | null>(getApiUrl(`/api/rounds/${n}/changes`), null);
 
 /** Gets the send a reviewer message went out in. If it hasn't been sent yet, returns undefined. */
 function sentIn(message: DiffCommentMessage, rounds: Round[]): Round | undefined {

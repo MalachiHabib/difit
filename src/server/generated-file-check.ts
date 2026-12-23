@@ -1,13 +1,4 @@
-interface GeneratedCheckResult {
-  isGenerated: boolean;
-  reason?: 'path' | 'universal' | 'language-specific';
-  matchedPattern?: string;
-}
-
-interface PathMatcher {
-  description: string;
-  matches: (parsedPath: string, fileName: string) => boolean;
-}
+type PathMatcher = (parsedPath: string, fileName: string) => boolean;
 
 const EXACT_FILENAMES = new Set([
   'package-lock.json',
@@ -104,35 +95,14 @@ function hasGeneratedSuffix(fileName: string, marker: '.generated.' | '.gen.'): 
 
 // Layer 1: Path/Filename Patterns
 const PATH_MATCHERS: PathMatcher[] = [
-  {
-    description: 'exact-filename',
-    matches: (_parsedPath, fileName) => EXACT_FILENAMES.has(fileName),
-  },
-  {
-    description: 'minified-or-generated-suffix',
-    matches: (_parsedPath, fileName) => matchesAnySuffix(fileName, FILENAME_SUFFIXES),
-  },
-  {
-    description: 'generated-extension',
-    matches: (_parsedPath, fileName) =>
-      hasGeneratedSuffix(fileName, '.generated.') || hasGeneratedSuffix(fileName, '.gen.'),
-  },
-  {
-    description: 'mockgen-go',
-    matches: (_parsedPath, fileName) => fileName.startsWith('mock_') && fileName.endsWith('.go'),
-  },
-  {
-    description: 'mocks-go-directory',
-    matches: (parsedPath, fileName) => parsedPath.includes('mocks/') && fileName.endsWith('.go'),
-  },
-  {
-    description: 'root-generated-directory',
-    matches: (parsedPath) => ROOT_PATH_PREFIXES.some((prefix) => parsedPath.startsWith(prefix)),
-  },
-  {
-    description: 'generated-path-segment',
-    matches: (parsedPath) => PATH_SEGMENTS.some((segment) => parsedPath.includes(segment)),
-  },
+  (_parsedPath, fileName) => EXACT_FILENAMES.has(fileName),
+  (_parsedPath, fileName) => matchesAnySuffix(fileName, FILENAME_SUFFIXES),
+  (_parsedPath, fileName) =>
+    hasGeneratedSuffix(fileName, '.generated.') || hasGeneratedSuffix(fileName, '.gen.'),
+  (_parsedPath, fileName) => fileName.startsWith('mock_') && fileName.endsWith('.go'),
+  (parsedPath, fileName) => parsedPath.includes('mocks/') && fileName.endsWith('.go'),
+  (parsedPath) => ROOT_PATH_PREFIXES.some((prefix) => parsedPath.startsWith(prefix)),
+  (parsedPath) => PATH_SEGMENTS.some((segment) => parsedPath.includes(segment)),
 ];
 
 // Layer 2: Universal Header Patterns
@@ -259,34 +229,23 @@ const LANGUAGE_SPECIFIC: LanguagePattern[] = [
  * @param parsedPath The decoded git path of the file
  * @param getHeaderLines A function that lazily provides the first 20 lines of the file content
  */
-export function isGeneratedFile(
-  parsedPath: string,
-  getHeaderLines?: () => string[],
-): GeneratedCheckResult {
+export function isGeneratedFile(parsedPath: string, getHeaderLines?: () => string[]): boolean {
   // Layer 1: Path-based check (no file read)
   // We check if the filename matches any known generated patterns
   // or if the path is in a known generated directory
   const fileName = parsedPath.split('/').pop() || '';
 
-  for (const matcher of PATH_MATCHERS) {
-    if (matcher.matches(parsedPath, fileName)) {
-      return {
-        isGenerated: true,
-        reason: 'path',
-        matchedPattern: matcher.description,
-      };
-    }
-  }
+  if (PATH_MATCHERS.some((matches) => matches(parsedPath, fileName))) return true;
 
   // Optimization: Skip content checks for markdown files as they are documentation
   // and often contain examples of generated headers which trigger false positives.
   if (/\.(md|markdown)$/i.test(fileName)) {
-    return { isGenerated: false };
+    return false;
   }
 
   // If no content provider is available, we can't check further
   if (!getHeaderLines) {
-    return { isGenerated: false };
+    return false;
   }
 
   // Layer 2 & 3: Header-based check
@@ -294,15 +253,7 @@ export function isGeneratedFile(
   const header = lines.join('\n');
 
   // Universal patterns
-  for (const pattern of UNIVERSAL_PATTERNS) {
-    if (pattern.test(header)) {
-      return {
-        isGenerated: true,
-        reason: 'universal',
-        matchedPattern: pattern.source,
-      };
-    }
-  }
+  if (UNIVERSAL_PATTERNS.some((pattern) => pattern.test(header))) return true;
 
   // Language-specific patterns
   // Simple extension extraction
@@ -311,17 +262,5 @@ export function isGeneratedFile(
 
   const langPatterns = LANGUAGE_SPECIFIC.find((lang) => lang.extensions.includes(ext));
 
-  if (langPatterns) {
-    for (const pattern of langPatterns.patterns) {
-      if (pattern.test(header)) {
-        return {
-          isGenerated: true,
-          reason: 'language-specific',
-          matchedPattern: pattern.source,
-        };
-      }
-    }
-  }
-
-  return { isGenerated: false };
+  return langPatterns?.patterns.some((pattern) => pattern.test(header)) ?? false;
 }

@@ -5,7 +5,6 @@ import { basename, dirname, isAbsolute, resolve, sep } from 'path';
 import express, { type Router } from 'express';
 
 import type { ReviewOptions, ReviewSummary } from '../types/reviews.js';
-import { DiffMode } from '../types/watch.js';
 import { formatCommentsOutput, GENERAL_THREAD_PATH } from '../utils/commentFormatting.js';
 import {
   type CommitRequest,
@@ -29,7 +28,7 @@ import { WidgetFiles } from './widgetFiles.js';
 import { GitDiffParser } from './git-diff.js';
 import { ReviewStore, type ReviewRound } from './reviewStore.js';
 import { headCommit, readRepoState } from './repoState.js';
-import { parseChanges, patchBetween, snapshotWorkingTree } from './snapshot.js';
+import { parseChanges, patchBetween } from './snapshot.js';
 import {
   buildThreadHistory,
   hunksHolding,
@@ -110,41 +109,6 @@ const AGENT_LISTENING_GRACE_MS = 5000;
 const AGENT_WORKING_GRACE_MS = 3 * 60_000;
 
 const GENERATED_STATUS_CACHE_TTL_MS = 60_000;
-const MAX_DIFF_CACHE_ENTRIES = 8;
-
-function createDiffCacheKey(selection: DiffSelection, ignoreWhitespace: boolean) {
-  return `${getDiffSelectionKey(selection)}\u0000${ignoreWhitespace ? '1' : '0'}`;
-}
-
-function getCachedDiffResponse(
-  cache: Map<string, DiffResponse>,
-  key: string,
-): DiffResponse | undefined {
-  const cached = cache.get(key);
-  if (!cached) {
-    return undefined;
-  }
-
-  // Refresh insertion order to keep the most recently used entry.
-  cache.delete(key);
-  cache.set(key, cached);
-  return cached;
-}
-
-function setCachedDiffResponse(cache: Map<string, DiffResponse>, key: string, value: DiffResponse) {
-  if (cache.has(key)) {
-    cache.delete(key);
-  }
-  cache.set(key, value);
-
-  while (cache.size > MAX_DIFF_CACHE_ENTRIES) {
-    const oldestKey = cache.keys().next().value;
-    if (typeof oldestKey !== 'string') {
-      break;
-    }
-    cache.delete(oldestKey);
-  }
-}
 
 interface CommentSessionState {
   threads: DiffCommentThread[];
@@ -182,10 +146,6 @@ export async function createReview(options: ReviewOptions, hue: number): Promise
     : createHash('sha256').update(mainWorktreePath(repositoryPath)).digest('hex');
   const initialCommentImports = options.commentImports || [];
   const initialSelection = options.selection ?? createDiffSelection('', '');
-  const commentImportId =
-    initialCommentImports.length > 0
-      ? createHash('sha256').update(serializeCommentImports(initialCommentImports)).digest('hex')
-      : undefined;
   const parser = new GitDiffParser(repositoryPath);
   const fileWatcher = new FileWatcherService();
   const widgetFiles = new WidgetFiles(options.widgetFiles ?? []);
@@ -200,8 +160,8 @@ export async function createReview(options: ReviewOptions, hue: number): Promise
     string,
     { value: GeneratedStatusResponse; expiresAt: number }
   >();
-  const diffDataCache = new Map<string, DiffResponse>();
-  const initialIgnoreWhitespace = options.ignoreWhitespace || false;
+  // The parsed diff, with and without whitespace changes.
+  const diffDataCache = new Map<boolean, DiffResponse>();
   const parseBaseMode = (value: unknown): BaseMode | undefined => {
     if (value === 'merge-base') {
       return 'merge-base';
@@ -293,7 +253,7 @@ export async function createReview(options: ReviewOptions, hue: number): Promise
   const commitState = (): CommitState => ({
     request: commitRequest,
     repo:
-      !options.stdinDiff && WORKING_TREE_TARGETS.has(currentSelection.targetCommitish)
+      !options.stdinDiff && WORKING_TREE_TARGETS.has(initialSelection.targetCommitish)
         ? readRepoState(repositoryPath)
         : null,
   });
@@ -369,16 +329,8 @@ export async function createReview(options: ReviewOptions, hue: number): Promise
     // Parse stdin diff directly
     initialDiffData = parser.parseStdinDiff(options.stdinDiff);
   } else {
-    initialDiffData = await parser.parseDiff(
-      initialSelection,
-      initialIgnoreWhitespace,
-      options.contextLines,
-    );
-    setCachedDiffResponse(
-      diffDataCache,
-      createDiffCacheKey(initialSelection, initialIgnoreWhitespace),
-      initialDiffData,
-    );
+    initialDiffData = await parser.parseDiff(initialSelection, false, options.contextLines);
+    diffDataCache.set(false, initialDiffData);
   }
 
   // Function to invalidate cache when file changes are detected
@@ -387,8 +339,7 @@ export async function createReview(options: ReviewOptions, hue: number): Promise
     generatedStatusCache.clear();
   };
 
-  // Track current revisions for cache invalidation
-  let currentSelection = initialSelection;
+  // The commits the diff resolves to, which name the review. They move when its refs do.
   let currentCommentSelection = createResolvedCommentSelection(
     initialDiffData,
     initialSelection,
@@ -574,33 +525,16 @@ export async function createReview(options: ReviewOptions, hue: number): Promise
 
   app.get('/api/diff', async (req, res) => {
     const ignoreWhitespace = req.query.ignoreWhitespace === 'true';
-    const hasBase = typeof req.query.base === 'string';
-    const hasTarget = typeof req.query.target === 'string';
-    const hasBaseMode = typeof req.query.baseMode === 'string';
-    const requestedSelection = createDiffSelection(
-      hasBase ? (req.query.base as string) : currentSelection.baseCommitish,
-      hasTarget ? (req.query.target as string) : currentSelection.targetCommitish,
-      hasBaseMode
-        ? parseBaseMode(req.query.baseMode)
-        : hasBase || hasTarget
-          ? undefined
-          : currentSelection.baseMode,
-    );
-    // Launch-time comments and widgets describe the launched diff, so other revisions skip them.
-    const isLaunchSelection =
-      Boolean(options.stdinDiff) || diffSelectionsEqual(requestedSelection, initialSelection);
-    const shouldIncludeCommentImports = initialCommentImports.length > 0 && isLaunchSelection;
 
     let responseDiffData = initialDiffData;
     if (!options.stdinDiff) {
-      const cacheKey = createDiffCacheKey(requestedSelection, ignoreWhitespace);
-      const cached = getCachedDiffResponse(diffDataCache, cacheKey);
+      const cached = diffDataCache.get(ignoreWhitespace);
       if (cached) {
         responseDiffData = cached;
       } else {
         try {
           responseDiffData = await parser.parseDiff(
-            requestedSelection,
+            initialSelection,
             ignoreWhitespace,
             options.contextLines,
           );
@@ -611,21 +545,18 @@ export async function createReview(options: ReviewOptions, hue: number): Promise
           });
           return;
         }
-        setCachedDiffResponse(diffDataCache, cacheKey, responseDiffData);
+        diffDataCache.set(ignoreWhitespace, responseDiffData);
         generatedStatusCache.clear();
       }
     }
 
     const previous = currentCommentSelection;
-    const isSameReview = diffSelectionsEqual(currentSelection, requestedSelection);
-    currentSelection = requestedSelection;
-
     currentCommentSelection = createResolvedCommentSelection(
       responseDiffData,
-      requestedSelection,
+      initialSelection,
       Boolean(options.stdinDiff),
     );
-    if (isSameReview) keepReviewAfterCommit(previous, currentCommentSelection);
+    keepReviewAfterCommit(previous, currentCommentSelection);
 
     const baseCommitish =
       responseDiffData.baseCommitish ?? (options.stdinDiff ? 'stdin' : undefined);
@@ -633,11 +564,11 @@ export async function createReview(options: ReviewOptions, hue: number): Promise
       responseDiffData.targetCommitish ?? (options.stdinDiff ? 'stdin' : undefined);
     const requestedBaseCommitish =
       responseDiffData.requestedBaseCommitish ??
-      (requestedSelection.baseCommitish || (options.stdinDiff ? 'stdin' : undefined));
+      (initialSelection.baseCommitish || (options.stdinDiff ? 'stdin' : undefined));
     const requestedTargetCommitish =
       responseDiffData.requestedTargetCommitish ??
-      (requestedSelection.targetCommitish || (options.stdinDiff ? 'stdin' : undefined));
-    const requestedBaseMode = responseDiffData.requestedBaseMode ?? requestedSelection.baseMode;
+      (initialSelection.targetCommitish || (options.stdinDiff ? 'stdin' : undefined));
+    const requestedBaseMode = responseDiffData.requestedBaseMode ?? initialSelection.baseMode;
 
     res.json({
       ...responseDiffData,
@@ -656,9 +587,7 @@ export async function createReview(options: ReviewOptions, hue: number): Promise
       repoName: options.stdinDiff ? undefined : basename(repositoryPath),
       branch: options.stdinDiff ? undefined : branchLabel(repositoryPath, requestedTargetCommitish),
       hue,
-      commentImports: shouldIncludeCommentImports ? initialCommentImports : undefined,
-      commentImportId: shouldIncludeCommentImports ? commentImportId : undefined,
-      widgets: isLaunchSelection ? currentWidgets() : undefined,
+      widgets: currentWidgets(),
     });
   });
 
@@ -676,7 +605,7 @@ export async function createReview(options: ReviewOptions, hue: number): Promise
       }
       const normalizedFilepath = filepathResult.path;
 
-      const ref = (req.query.ref as string) || currentSelection.targetCommitish || 'HEAD';
+      const ref = (req.query.ref as string) || initialSelection.targetCommitish || 'HEAD';
       const cacheKey = `${ref}:${normalizedFilepath}`;
       const now = Date.now();
       const cached = generatedStatusCache.get(cacheKey);
@@ -1054,7 +983,7 @@ export async function createReview(options: ReviewOptions, hue: number): Promise
     res.json({ round: n, files });
   });
 
-  // What changed in the working tree since a send: the files, the new-side lines, and the patch.
+  // The files and new-side lines that changed in the working tree since a send.
   app.get('/api/rounds/:n/changes', (req, res) => {
     const session = getOrCreateCommentSession(
       getCommentSelectionFromQuery(req.query as Record<string, unknown>),
@@ -1064,16 +993,12 @@ export async function createReview(options: ReviewOptions, hue: number): Promise
       res.status(404).json({ error: `No snapshot for send ${req.params.n}` });
       return;
     }
-    // Up to a later send when ?to= names one, otherwise up to the working tree now.
-    const later = session.rounds.find((r) => r.n === Number(req.query.to));
-    const now = later?.snapshot ?? (reviewStore ? snapshotWorkingTree(repositoryPath) : undefined);
+    const now = reviewStore?.snapshotNow();
     if (!now) {
       res.status(500).json({ error: 'Could not read the working tree' });
       return;
     }
-    const paths = typeof req.query.path === 'string' ? [req.query.path] : [];
-    const patch = patchBetween(repositoryPath, round.snapshot, now, paths);
-    res.json({ round, files: parseChanges(patch), patch });
+    res.json({ files: parseChanges(patchBetween(repositoryPath, round.snapshot, now)) });
   });
 
   // A round's own diff: what changed between its send and the next one (or now), parsed like
@@ -1123,7 +1048,7 @@ export async function createReview(options: ReviewOptions, hue: number): Promise
 
   // The code under review as text: the working tree, or the commit being reviewed.
   const reviewedRef = () => {
-    const target = currentSelection.targetCommitish;
+    const target = initialSelection.targetCommitish;
     return WORKING_TREE_TARGETS.has(target) ? undefined : target;
   };
   const readReviewed = async (file: string) =>
@@ -1311,7 +1236,6 @@ export async function createReview(options: ReviewOptions, hue: number): Promise
     res.json(commitState());
   });
 
-  // Adds file globs to this repo's hidden files, and tells open pages to read the noise settings again.
   // Adds widget files to this review, so a diagram or a summary page doesn't need a relaunch.
   app.post('/api/widget-files', (req, res) => {
     const paths: unknown = (req.body as { paths?: unknown } | undefined)?.paths;
@@ -1331,6 +1255,7 @@ export async function createReview(options: ReviewOptions, hue: number): Promise
     }
   });
 
+  // Adds file globs to this repo's hidden files, and tells open pages to read the noise settings again.
   app.post('/api/noise/hidden-paths', async (req, res) => {
     const raw: unknown = (req.body as { patterns?: unknown } | undefined)?.patterns;
     const patterns = Array.isArray(raw)
@@ -1365,10 +1290,7 @@ export async function createReview(options: ReviewOptions, hue: number): Promise
   const stopWatchingWidgets = widgetFiles.watch(() => {
     fileWatcher.broadcast({
       type: 'reload',
-      diffMode: options.diffMode ?? DiffMode.SPECIFIC,
-      changeType: 'file',
       timestamp: new Date().toISOString(),
-      message: 'The widget files changed',
     });
   });
 

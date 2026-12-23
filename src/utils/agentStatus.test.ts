@@ -32,7 +32,12 @@ describe('detectAgentName', () => {
 
 describe('agentHeaders', () => {
   it('names the agent when one is running this process', () => {
-    expect(agentHeaders('pi')).toEqual({ 'x-reins-agent': 'pi' });
+    vi.stubEnv('AI_AGENT', 'pi');
+    try {
+      expect(agentHeaders()).toEqual({ 'x-reins-agent': 'pi' });
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 
   it('is empty when nothing identifies the agent', () => {
