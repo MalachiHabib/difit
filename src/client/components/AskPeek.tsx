@@ -10,6 +10,7 @@ import { CommentForm } from './CommentForm';
 import { EnhancedPrismSyntaxHighlighter } from './EnhancedPrismSyntaxHighlighter';
 import type { AppearanceSettings } from './SettingsModal';
 import { useReviewUrl } from '../contexts/ReviewUrlContext';
+import { blobPath } from '../utils/blobPath';
 
 const CODE =
   'min-w-0 flex-1 whitespace-pre-wrap break-all pr-3 [&_code]:!bg-transparent [&_pre]:m-0 [&_pre]:!bg-transparent [&_pre]:p-0';
@@ -41,9 +42,6 @@ type RoundFile = {
   /** Where each line is in the code as it is now, or undefined when it's gone since. */
   now: (line: number) => number | undefined;
 };
-
-const blobPath = (file: string, ref: string) =>
-  `/api/blob/${encodeURIComponent(file)}?ref=${encodeURIComponent(ref)}`;
 
 const readText = async (url: string): Promise<string | null> => {
   const response = await fetch(url);

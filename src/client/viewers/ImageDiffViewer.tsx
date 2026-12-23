@@ -4,6 +4,7 @@ import { DEFAULT_DIFF_VIEW_MODE } from '../../utils/diffMode';
 
 import type { DiffViewerBodyProps } from './types';
 import { useReviewUrl } from '../contexts/ReviewUrlContext';
+import { blobPath } from '../utils/blobPath';
 
 type ImageInfo = { width: number; height: number; size: number };
 
@@ -92,7 +93,7 @@ export function ImageDiffViewer({
   targetCommitish,
 }: DiffViewerBodyProps) {
   const reviewUrl = useReviewUrl();
-  const imageBlobUrl = (path: string, ref: string) => reviewUrl(`/api/blob/${path}?ref=${ref}`);
+  const imageBlobUrl = (path: string, ref: string) => reviewUrl(blobPath(path, ref));
   const isSplit = (diffMode ?? DEFAULT_DIFF_VIEW_MODE) === 'split';
   const oldPath = file.oldPath || file.path;
   const oldSrc = imageBlobUrl(oldPath, baseCommitish || 'HEAD~1');

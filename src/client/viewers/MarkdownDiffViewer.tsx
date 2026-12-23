@@ -19,6 +19,7 @@ import { PreviewModeTabs, type PreviewMode } from './PreviewModeTabs';
 import { TextDiffViewer } from './TextDiffViewer';
 import type { DiffViewerBodyProps } from './types';
 import { useReviewUrl } from '../contexts/ReviewUrlContext';
+import { blobPath } from '../utils/blobPath';
 
 type PreviewBlockType = 'add' | 'delete' | 'change' | 'context';
 
@@ -656,10 +657,7 @@ export function MarkdownDiffViewer(props: DiffViewerBodyProps) {
 
     const fetchBlob = async (source: PreviewSource): Promise<string | null> => {
       if (!source) return null;
-      const encodedPath = encodeURIComponent(source.path);
-      const response = await fetch(
-        reviewUrl(`/api/blob/${encodedPath}?ref=${encodeURIComponent(source.ref)}`),
-      );
+      const response = await fetch(reviewUrl(blobPath(source.path, source.ref)));
       if (!response.ok) {
         throw new Error(`Failed to fetch preview: ${response.statusText}`);
       }

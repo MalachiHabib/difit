@@ -6,6 +6,7 @@ import { getPrismLanguageFromFilename } from '../utils/languageDetection';
 import { loadPrismLanguage } from '../utils/languageLoader';
 import Prism from '../utils/prism';
 import { useReviewUrl } from '../contexts/ReviewUrlContext';
+import { blobPath } from '../utils/blobPath';
 
 type LineTokensGetter = (lineNumber: number) => Token[] | null;
 
@@ -93,8 +94,6 @@ export function useFileLevelTokens({
       return;
     }
     let cancelled = false;
-    const blobUrl = (path: string, ref: string) =>
-      reviewUrl(`/api/blob/${encodeURIComponent(path)}?ref=${encodeURIComponent(ref)}`);
     const needOld = file.status !== 'added' && !!baseCommitish;
     const needNew = file.status !== 'deleted' && !!targetCommitish;
     setOldContent(null);
@@ -102,12 +101,12 @@ export function useFileLevelTokens({
 
     if (needOld) {
       const oldPath = file.oldPath || file.path;
-      void fetchBlobText(blobUrl(oldPath, baseCommitish as string)).then((text) => {
+      void fetchBlobText(reviewUrl(blobPath(oldPath, baseCommitish as string))).then((text) => {
         if (!cancelled) setOldContent(text);
       });
     }
     if (needNew) {
-      void fetchBlobText(blobUrl(file.path, targetCommitish as string)).then((text) => {
+      void fetchBlobText(reviewUrl(blobPath(file.path, targetCommitish as string))).then((text) => {
         if (!cancelled) setNewContent(text);
       });
     }

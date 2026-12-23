@@ -63,6 +63,7 @@ import { DeleteButton } from './DeleteButton';
 import { plural, viewIdsOf } from './RoundParts';
 import type { AppearanceSettings } from './SettingsModal';
 import { useReviewUrl } from '../contexts/ReviewUrlContext';
+import { blobPath } from '../utils/blobPath';
 
 const InlineDiagram = lazy(() => import('../widgets/InlineDiagram'));
 
@@ -654,7 +655,7 @@ export function useAskChunks(ask: Ask, content: RoundContent, history: ThreadHis
   useEffect(() => {
     if (!needsText || start === undefined || end === undefined) return;
     let cancelled = false;
-    void fetch(reviewUrl(`/api/blob/${encodeURIComponent(file)}?ref=${encodeURIComponent(ref)}`))
+    void fetch(reviewUrl(blobPath(file, ref)))
       .then((response) => (response.ok ? response.text() : null))
       .then((text) => {
         if (!cancelled && text !== null) setStanding([contextChunk(text, { start, end })]);

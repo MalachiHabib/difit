@@ -8,6 +8,7 @@ import {
   type FileExpandedState,
 } from '../../types/diff';
 import { type ReviewUrl, useReviewUrl } from '../contexts/ReviewUrlContext';
+import { blobPath } from '../utils/blobPath';
 
 const DEFAULT_EXPAND_COUNT = 20;
 
@@ -50,10 +51,7 @@ async function fetchFileContent(
   filePath: string,
   commitish: string,
 ): Promise<{ lines: string[]; totalLines: number }> {
-  const encodedPath = encodeURIComponent(filePath);
-  const response = await fetch(
-    reviewUrl(`/api/blob/${encodedPath}?ref=${encodeURIComponent(commitish)}`),
-  );
+  const response = await fetch(reviewUrl(blobPath(filePath, commitish)));
 
   if (!response.ok) {
     throw new Error(`Failed to fetch file content: ${response.statusText}`);

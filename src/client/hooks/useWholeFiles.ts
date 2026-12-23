@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { DiffFile } from '../../types/diff';
 import { type WholeFile, wholeFileFromText } from '../utils/fileView';
 import { useReviewUrl } from '../contexts/ReviewUrlContext';
+import { blobPath } from '../utils/blobPath';
 
 interface UseWholeFilesOptions {
   targetCommitish?: string;
@@ -59,11 +60,7 @@ export function useWholeFiles({
         current.has(file.path) ? current : new Map(current).set(file.path, { status: 'loading' }),
       );
 
-      void fetchTargetText(
-        reviewUrl(
-          `/api/blob/${encodeURIComponent(file.path)}?ref=${encodeURIComponent(targetCommitish)}`,
-        ),
-      )
+      void fetchTargetText(reviewUrl(blobPath(file.path, targetCommitish)))
         .then(wholeFileFromText)
         .catch(
           (error: unknown): WholeFile => ({

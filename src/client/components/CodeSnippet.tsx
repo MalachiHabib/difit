@@ -11,6 +11,7 @@ import { CodeLines } from '../mobile/ui';
 import { AskCode } from './AskCode';
 import type { AppearanceSettings } from './SettingsModal';
 import { useReviewUrl } from '../contexts/ReviewUrlContext';
+import { blobPath } from '../utils/blobPath';
 
 /** Makes unchanged code into a chunk the code view draws, counting lines from `start`. */
 export function codeChunk(lines: string[], start: number): DiffChunk {
@@ -41,7 +42,7 @@ export function CodeSnippet({
   const [lines, setLines] = useState<string[] | null>(null);
   useEffect(() => {
     let cancelled = false;
-    void fetch(reviewUrl(`/api/blob/${encodeURIComponent(file)}?ref=working`))
+    void fetch(reviewUrl(blobPath(file, 'working')))
       .then((response) => (response.ok ? response.text() : ''))
       .catch(() => '')
       .then((text) => {

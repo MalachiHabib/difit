@@ -50,6 +50,21 @@ describe('ImageDiffViewer', () => {
       expect(screen.getByRole('img')).toHaveAttribute('src', '/api/blob/test.jpg?ref=HEAD~1');
     });
 
+    it('asks for the whole name of an image with a # in it', () => {
+      renderViewer({
+        path: 'icons/tab #1.png',
+        status: 'added',
+        additions: 1,
+        deletions: 0,
+        chunks: [],
+      });
+
+      expect(screen.getByRole('img')).toHaveAttribute(
+        'src',
+        '/api/blob/icons%2Ftab%20%231.png?ref=HEAD',
+      );
+    });
+
     it('renders added image correctly', () => {
       const addedFile: DiffFile = {
         path: 'test.jpg',
