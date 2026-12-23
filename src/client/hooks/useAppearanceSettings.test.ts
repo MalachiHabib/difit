@@ -93,6 +93,24 @@ describe('useAppearanceSettings', () => {
         syntaxTheme: 'github',
       });
     });
+
+    it('stays on the zed syntax themes when the OS theme changes', async () => {
+      localStorage.setItem(
+        APPEARANCE_STORAGE_KEY,
+        JSON.stringify({ theme: 'auto', palette: 'zed', syntaxTheme: 'zedGruvboxDark' }),
+      );
+      const matchMedia = setMatchMedia(true);
+
+      const { result } = renderHook(() => useAppearanceSettings());
+      act(() => {
+        matchMedia.setMatches(false);
+      });
+
+      await waitFor(() => {
+        expect(document.documentElement.getAttribute('data-palette')).toBe('zed');
+        expect(result.current.settings.syntaxTheme).toBe('zedGruvboxLight');
+      });
+    });
   });
 
   describe('server-persisted settings', () => {

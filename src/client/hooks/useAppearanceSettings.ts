@@ -12,15 +12,17 @@ import {
   applyResolvedTheme,
   resolveThemePreference,
   type ColorVisionMode,
+  type Palette,
   type ResolvedTheme,
 } from '../utils/appearanceTheme';
-import { getFallbackSyntaxTheme, isSyntaxThemeForResolvedTheme } from '../utils/themeLoader';
+import { getDefaultSyntaxTheme, isSyntaxThemeForResolvedTheme } from '../utils/themeLoader';
 
 const DEFAULT_SETTINGS: AppearanceSettings = {
   fontSize: 14,
   fontFamily:
     '-apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif',
   theme: 'light',
+  palette: 'github',
   syntaxTheme: 'github',
   colorVision: 'normal',
   autoViewedPatterns: [],
@@ -115,8 +117,8 @@ export function useAppearanceSettings(): UseAppearanceSettingsReturn {
   }, []);
 
   const applyTheme = useCallback(
-    (theme: 'light' | 'dark', colorVision: ColorVisionMode = 'normal') => {
-      applyResolvedTheme(theme, colorVision);
+    (theme: 'light' | 'dark', colorVision: ColorVisionMode, palette: Palette) => {
+      applyResolvedTheme(theme, colorVision, palette);
     },
     [],
   );
@@ -132,14 +134,9 @@ export function useAppearanceSettings(): UseAppearanceSettingsReturn {
         return currentSettings;
       }
 
-      const fallbackSyntaxTheme = getFallbackSyntaxTheme(resolvedTheme);
-      if (!fallbackSyntaxTheme) {
-        return currentSettings;
-      }
-
       return {
         ...currentSettings,
-        syntaxTheme: fallbackSyntaxTheme.id,
+        syntaxTheme: getDefaultSyntaxTheme(resolvedTheme, currentSettings.palette),
       };
     },
     [],
@@ -158,7 +155,7 @@ export function useAppearanceSettings(): UseAppearanceSettingsReturn {
     // Apply theme
     const colorVision = settings.colorVision ?? 'normal';
     const applyResolvedAppearance = (resolvedTheme: ResolvedTheme) => {
-      applyTheme(resolvedTheme, colorVision);
+      applyTheme(resolvedTheme, colorVision, settings.palette);
 
       const nextSettings = getSettingsForResolvedTheme(settings, resolvedTheme);
       if (nextSettings !== settings) {

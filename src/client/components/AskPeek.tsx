@@ -197,7 +197,7 @@ export function AskPeek(props: Props) {
                       </span>
                       <span
                         className={`w-4 shrink-0 select-none ${
-                          row.type === 'add' ? 'text-github-accent' : 'text-github-danger'
+                          row.type === 'add' ? 'text-diff-addition-text' : 'text-github-danger'
                         }`}
                       >
                         {row.type === 'add' ? '+' : row.type === 'delete' ? '−' : ' '}

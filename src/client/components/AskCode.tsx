@@ -155,7 +155,7 @@ function UnifiedRows({ lines, code, marked, still }: RowsProps & { still?: boole
             {!still && <Gutter n={line.oldLineNumber} />}
             <Gutter n={line.newLineNumber} marked={marked(line)} />
             <span
-              className={`w-4 shrink-0 select-none ${line.type === 'add' ? 'text-github-accent' : 'text-github-danger'}`}
+              className={`w-4 shrink-0 select-none ${line.type === 'add' ? 'text-diff-addition-text' : 'text-github-danger'}`}
             >
               {line.type === 'add' ? '+' : line.type === 'delete' ? '−' : ' '}
             </span>

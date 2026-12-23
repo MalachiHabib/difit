@@ -31,7 +31,7 @@ interface DiffViewerHeaderProps {
 const getFileIcon = (status: DiffFile['status']) => {
   switch (status) {
     case 'added':
-      return <FilePlus size={16} className="text-github-accent" />;
+      return <FilePlus size={16} className="text-diff-addition-text" />;
     case 'deleted':
       return <FileX size={16} className="text-github-danger" />;
     case 'renamed':
@@ -125,7 +125,7 @@ export const DiffViewerHeader = ({
           <CodeViewToggle isWholeFile={codeView.isWholeFile} onToggle={codeView.onToggle} />
         )}
         <div className="flex items-center gap-2 text-xs">
-          <span className="font-medium px-1 py-0.5 rounded text-github-accent bg-green-100/10">
+          <span className="font-medium px-1 py-0.5 rounded text-diff-addition-text bg-green-100/10">
             +{file.additions}
           </span>
           <span className="font-medium px-1 py-0.5 rounded text-github-danger bg-red-100/10">

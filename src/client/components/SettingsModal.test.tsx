@@ -22,6 +22,7 @@ const baseSettings = {
   fontFamily:
     '-apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif',
   theme: 'dark' as const,
+  palette: 'github' as const,
   syntaxTheme: 'vsDark',
   colorVision: 'normal' as const,
   autoViewedPatterns: [],
@@ -59,6 +60,30 @@ describe('SettingsModal', () => {
     expect(screen.getByText('Auto-Mark Viewed Patterns')).toBeInTheDocument();
     expect(screen.queryByText('Font Size')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: /^System/ })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('switches the syntax theme along with the palette', () => {
+    const onSettingsChange = vi.fn();
+
+    render(
+      <SettingsModal
+        isOpen={true}
+        onClose={vi.fn()}
+        settings={baseSettings}
+        onSettingsChange={onSettingsChange}
+        diffMode="split"
+        onDiffModeChange={vi.fn()}
+      />,
+      { wrapper },
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Zed Gruvbox' }));
+
+    expect(onSettingsChange).toHaveBeenCalledWith({
+      ...baseSettings,
+      palette: 'zed',
+      syntaxTheme: 'zedGruvboxDark',
+    });
   });
 
   it('calls onDiffModeChange with unified when One column is clicked', () => {

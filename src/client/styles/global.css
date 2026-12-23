@@ -12,6 +12,7 @@
   --color-github-danger: #da3633;
   --color-github-warning: #d29922;
 
+  --color-diff-addition-text: #238636;
   --color-diff-addition-bg: #0d4429;
   --color-diff-addition-border: #1b7c3d;
   --color-diff-deletion-bg: #67060c;
@@ -390,6 +391,38 @@ tr.drag-selected-last td::after {
 [data-theme="light"] {
   --word-diff-added-bg: rgba(63, 185, 80, 0.5);
   --word-diff-removed-bg: rgba(248, 81, 73, 0.5);
+}
+
+/* Zed's word-level diff colors: its added and deleted colors at 35% */
+[data-palette="zed"][data-theme="dark"] {
+  --word-diff-added-bg: #b7bb2659;
+  --word-diff-removed-bg: #fb4a3559;
+}
+
+[data-palette="zed"][data-theme="light"] {
+  --word-diff-added-bg: #79741059;
+  --word-diff-removed-bg: #9d030859;
+}
+
+/* The browser's own scrollbar track is white or grey. Let the panel behind it show instead. */
+[data-palette="zed"] {
+  scrollbar-color: color-mix(in srgb, var(--color-github-text-muted) 50%, transparent) transparent;
+}
+
+/* Zed's dark accent is a pale blue, so what sits on it is dark instead of white. */
+[data-palette="zed"][data-theme="dark"]
+  :is(.bg-github-accent.text-white:not(:disabled), .bg-github-accent > .text-white) {
+  color: #282828;
+}
+
+[data-palette="zed"] .keyboard-focused-file-header {
+  background-image: linear-gradient(
+    color-mix(in srgb, var(--color-github-accent) 10%, transparent),
+    color-mix(in srgb, var(--color-github-accent) 10%, transparent)
+  );
+  box-shadow:
+    inset 3px 0 0 0 var(--color-github-accent),
+    inset 0 0 0 1px color-mix(in srgb, var(--color-github-accent) 45%, transparent);
 }
 
 /* Deuteranopia (red-green colorblind) word-level diff colors: blue/orange */

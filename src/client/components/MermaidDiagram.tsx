@@ -23,8 +23,10 @@ const loadMermaid = () => {
 
 const DEFAULT_FRAME_CLASSES = 'rounded border border-github-border bg-github-bg-secondary p-3';
 
-const readPaletteKey = () =>
-  `${getResolvedTheme()}:${document.documentElement.getAttribute('data-color-vision') ?? ''}`;
+const readPaletteKey = () => {
+  const root = document.documentElement;
+  return `${getResolvedTheme()}:${root.getAttribute('data-color-vision') ?? ''}:${root.getAttribute('data-palette') ?? ''}`;
+};
 
 /** Builds Mermaid theme variables from reins' colour variables. If they are not set, returns null. */
 function getReinsThemeVariables(theme: ResolvedTheme): Record<string, string | boolean> | null {
@@ -95,7 +97,7 @@ export function MermaidDiagram({ chart, className, onRender }: MermaidDiagramPro
     const observer = new MutationObserver(updatePalette);
     observer.observe(root, {
       attributes: true,
-      attributeFilter: ['data-theme', 'data-color-vision'],
+      attributeFilter: ['data-theme', 'data-color-vision', 'data-palette'],
     });
 
     return () => {
