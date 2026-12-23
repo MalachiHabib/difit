@@ -1,5 +1,20 @@
 # reins
 
+A local diff viewer where a person and a coding agent review changes together, with one hub over
+every review. Goal: work on several changes at once, understand the code, and stay in control.
+
+## Rules
+
+- **A toolbox, not a workflow.** No project, person, agent CLI or OS baked in. How someone works
+  (base branch, branch names, tickets, diagrams, verdicts, pushing) lives in their repo's agent
+  instructions, written with the `reins` skill. Never in reins' code or skills.
+- **One hub, many reviews.** `REINS_HUB_PORT` (default 4960). Hub and reviews stay local.
+- **Agents talk to reins only through the CLI** (`comment`, `commit propose`, `noise hide`, `hub
+--ensure`). Shared protocol strings live in `src/utils/reviewProtocol.ts`.
+- **Fast.** Watch files and push changes to the page; don't poll or fan out requests.
+
+## Code
+
 - `src/cli` parses commands, `src/server` serves the diff and the hub, `src/client` is the React
   UI, `src/utils` and `src/types` are shared. Tests sit next to the code as `*.test.ts(x)`.
 - `pnpm install`, then `pnpm dev`, `pnpm test`, `pnpm build`. Versions are pinned in `mise.toml`.
