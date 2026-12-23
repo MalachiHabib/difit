@@ -17,40 +17,18 @@ reins skills install  # links the agent skills into $CLAUDE_CONFIG_DIR/skills or
 
 Use `reins skills install --dir <folder>` for another agent's skills folder.
 
-## Use
+## Build
 
 ```sh
-reins                      # review HEAD in the browser
-reins . main               # review the working tree against main
-reins . main --view file   # the same, every file shown whole (comments on any line)
-reins hub                  # one window over every running review (port: $REINS_HUB_PORT or 4960)
+mise install
+git checkout main && git pull
+pnpm install && pnpm build
 ```
 
-Ask your agent to open a review (the `steer-review` skill) or to review someone else's branch
-(`peer-review`). The first time in a repo, the `reins` skill asks how you want to work and offers
-to save your answers in the repo's agent instructions.
+This builds to `dist/cli/index.js`, which the global `reins` command links to, whatever folder you run
+it from.
 
-## Agent commands
-
-| Command                                         | What it does                                         |
-| ----------------------------------------------- | ---------------------------------------------------- |
-| `reins . <base> --background`                   | Open a review, print `{ port, url, pid, hubUrl }`    |
-| `reins . <base> --view file`                    | Open it with every file shown whole, not as a diff   |
-| `reins hub --ensure`                            | Start the hub if it isn't running, print its URL     |
-| `reins comment wait --port <p>`                 | Wait for **Send**, print the comments                |
-| `reins comment add / ack / get / remove`        | Answer, mark done, read and tidy threads             |
-| `reins commit propose --port <p> --message <m>` | Propose a commit message for approval                |
-| `reins look answer --port <p> <id> '<md>'`      | Answer a question asked while looking closer at code |
-| `reins noise hide --port <p> '<glob>'`          | Hide files from this repo's diffs, in every worktree |
-| `reins widget check <files>`                    | Check a diagram, Markdown or plan page widget        |
-| `reins widget attach --port <p> <files>`        | Add widget files to a running review                 |
-
-Run `reins <command> --help` for every option.
-
-**Diff** or **File**, above the files, shows every file as its changes or whole; each file's
-header, or **Space** on the file you're on, switches it alone. File view shows the file as it is in the reviewed revision, with
-comments on any line. They are the same comments as on the diff's new side, so the agent gets
-them the same way. A stdin diff, deleted files and images have no File view.
+To run while developing, run `pnpm dev`.
 
 ## Settings
 

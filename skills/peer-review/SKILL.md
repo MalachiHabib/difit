@@ -7,8 +7,8 @@ description: Review someone else's branch in reins (a local GitHub-style diff vi
 
 Someone else wrote the branch. You read it; the user decides what to raise with the author.
 **Never change the branch:** no edits, commits or pushes, and never post anywhere for the user.
-Launch, hub link and the wait loop work as in `steer-review`; the `reins` skill lists the
-commands.
+Launch, hub link and the wait loop work as in `steer-review`. Read the `reins` skill first: it has
+the features, when each one helps, and how to draw diagrams.
 
 **Everything goes in reins, never the chat.** Assume the user can't see the chat. Findings,
 answers, summaries and follow-up passes are reins comments: a line thread for each point
@@ -38,26 +38,20 @@ every round, so the user is never left waiting.
    }
    ```
 
-4. **Diagram, always.** Draw how the change works as a whole, so the user can take it in before
-   reading lines. Write it as LikeC4 to `overview.c4` in the review folder. Follow the repo's
-   diagram conventions if it has any; otherwise draw one box per module or outside system
-   the change touches, one arrow per call labelled with the method, the change marked in colour,
-   and a `dynamic view` of the main flow in call order. Link each view to its code with `// lens`
-   and `// files` lines (see Diagrams in `steer-review`). Run `reins widget check` until `OK`.
-   When the user asks to see something later, add a view to the same file; it reloads in place.
-5. **Launch** from the main checkout against the remote branch, with `--merge-base` so changes
+4. **Launch** from the main checkout against the remote branch, with `--merge-base` so changes
    merged in from the base don't show as the author's:
 
    ```
    reins hub --ensure
    reins <remote>/<branch> <base> --merge-base --background --title "<branch> · peer review" \
-     --description "<one sentence>" --comment "$(cat <comments.json>)" \
-     --widget-file <overview.c4>
+     --description "<one sentence>" --comment "$(cat <comments.json>)"
    ```
 
-6. **Discuss.** When the user agrees, disagrees or reshapes a point, record it and ack the
+   Add `--widget-file <overview.c4>` if you drew a diagram.
+
+5. **Discuss.** When the user agrees, disagrees or reshapes a point, record it and ack the
    thread. Reply only to answer a question.
-7. **Finish** when the user is done or the wait exits with code 2: post the agreed suggestions
+6. **Finish** when the user is done or the wait exits with code 2: post the agreed suggestions
    as a general thread, one line each with `file:line`, for them to raise on the PR. Once they've
    seen it, stop reins and delete the review
    files in the system temp folder under `peer-review/<branch>/`.

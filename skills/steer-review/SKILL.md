@@ -8,7 +8,8 @@ description: Open a branch or PR slice in reins (a local GitHub-style diff viewe
 The user reads the diff in reins. Their comments are how they change the code: each one is an
 instruction or a question, and you act on it. Your own comments are rare. The user can read the
 diff; don't narrate it. Follow the repo's conventions for base branch, diagrams, commits and
-pushing; the `reins` skill lists the commands.
+pushing. Read the `reins` skill first: it has the features, when each one helps, and how to draw
+diagrams.
 
 ## Comment only when it earns its place
 
@@ -60,9 +61,9 @@ diff adds against them (`git diff <base> | grep -E '^\+\s*(/\*\*|\*|//|#)'`).
 2. Handle each comment by its lane:
    - **Instruction** ("make this package private"): do it, ack it. No reply.
    - **Discussion** ("this dependency seems weird", "can I see this?"): talk it through before
-     changing code, usually with a diagram (below). Change code only once the user has said what
-     they want, or when the change is small and obviously what they're after; say which you did.
-     Leave their other comments alone.
+     changing code, usually with a diagram in `discuss.c4` (see Diagrams in the `reins` skill).
+     Change code only once the user has said what they want, or when the change is small and
+     obviously what they're after; say which you did. Leave their other comments alone.
    - **Approach** (a general comment that questions the whole change): answer with a plan, not
      code: verdict, before/after diagram, what it keeps, drops and adds, and what happens to their
      open comments. Build it only once they choose it.
@@ -99,29 +100,6 @@ prints `Design question <id>` with the place, and how to answer.
   into a comment as it stands, so it must make sense on its own.
 - Don't change code for a question. A comment that starts `Build this:` is the go-ahead.
 - A send may list code that is still being designed. Leave that code alone and do the rest.
-
-## Diagrams
-
-When the user asks to see something, write it into `discuss.c4` (LikeC4). It reloads live, so
-their comments stay put. Check it with `reins widget check` until `OK`, then reply on their
-thread naming the view in backticks (`` `authFlow` ``): in replies, a view's name
-in backticks opens it. reins keeps the diagram as it was at each send, so a round shows the views
-it added or changed. Draw so they can drill down: the modules involved, with the relation
-under discussion styled (`include a -> b with { color red line dashed }`); the method or flow in
-question; and optionally one alternative as a `dynamic view`.
-
-Link each view to the code so it opens from a **◇ Diagram** chip on that code, and so hovering
-the diagram lights up the diff. Add comment lines at the top of the file:
-
-```
-// lens <view>: <file>:<from>-<to>             the code the view explains; the chip sits on <from>
-// lines <a> -> <b> @ <file>:<n>,<n>           the lines behind an arrow
-// files <element> @ <file>, <file>            the files behind a box
-```
-
-The user comments on a box or arrow by clicking it; the comment points at its `.c4` line. A
-change they ask for on the diagram is a change to the code: update both. If the repo's
-conventions name a command that generates a module map, start from its output.
 
 ## Approve
 
