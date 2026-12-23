@@ -44,7 +44,11 @@ function reviewId({ stdinDiff, repoPath, selection }: ReviewOptions): string {
 }
 
 /** Starts the one server that holds every review and serves the page over them. */
-export function startHub(port: number, host: string): Promise<Server> {
+export function startHub(
+  port: number,
+  host: string,
+  pageCloseGraceMs = PAGE_CLOSE_GRACE_MS,
+): Promise<Server> {
   const app = express();
   const reviews = new Map<string, OpenReview>();
   const pages = new Map<Response, string | undefined>();
@@ -169,7 +173,7 @@ export function startHub(port: number, host: string): Promise<Server> {
       if (pages.size > 0) return;
       clearInterval(summaryTimer);
       summaryTimer = undefined;
-      setTimeout(closeReviewsLeftBehind, PAGE_CLOSE_GRACE_MS).unref();
+      setTimeout(closeReviewsLeftBehind, pageCloseGraceMs).unref();
     });
   });
 

@@ -82,7 +82,7 @@ describe('one server for every review', () => {
     dir = mkdtempSync(join(tmpdir(), 'reins-hub-'));
     vi.stubEnv('REINS_CONFIG_DIR', join(dir, 'config'));
     vi.spyOn(console, 'log').mockImplementation(() => {});
-    server = await startHub(0, '127.0.0.1');
+    server = await startHub(0, '127.0.0.1', 50);
     base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   });
 
