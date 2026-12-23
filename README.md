@@ -1,4 +1,4 @@
-# reins
+# <img src="public/logo.svg" alt="reins" height="88" />
 
 A local diff viewer for reviewing changes together with a coding agent. The agent opens a review
 with questions on the lines that need a decision; you answer inline, press **Send**, and
