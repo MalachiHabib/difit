@@ -51,6 +51,14 @@ export async function ensureHub(
   throw new Error(`reins did not start on ${url}`);
 }
 
+/** Closes every review and stops the server. Returns whether it was running. */
+export async function stopHub(url = hubUrl()): Promise<boolean> {
+  if (!(await isHubUp(url))) return false;
+  const response = await fetch(`${url}/api/server`, { method: 'DELETE' });
+  if (!response.ok) throw new Error(`Could not stop reins on ${url}`);
+  return true;
+}
+
 export function createHubCommand(): Command {
   return new Command('hub')
     .description('Open the page that shows every open review')
@@ -72,9 +80,7 @@ export function createHubCommand(): Command {
         const port = options.port ?? hubPort();
         const url = `http://${options.host === '0.0.0.0' ? '127.0.0.1' : options.host}:${port}`;
         if (options.stop) {
-          const wasUp = await isHubUp(url);
-          if (wasUp) await fetch(`${url}/api/server`, { method: 'DELETE' });
-          console.log(wasUp ? 'Stopped reins.' : 'reins is not running.');
+          console.log((await stopHub(url)) ? 'Stopped reins.' : 'reins is not running.');
           return;
         }
         if (options.ensure) {

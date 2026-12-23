@@ -28,6 +28,7 @@ import { createCommitCommand } from './commit.js';
 import { createLookCommand } from './look.js';
 import { loadWidgetFiles } from '../server/widgetFiles.js';
 import { createWidgetCommand } from './widget.js';
+import { createCleanCommand } from './clean.js';
 import { createHubCommand } from './hub.js';
 import { createNoiseCommand } from './noise.js';
 import { attachTerminal, closeReview, openReview, reviewUrl } from './reviewClient.js';
@@ -64,6 +65,7 @@ program
   .addCommand(createHubCommand())
   .addCommand(createNoiseCommand())
   .addCommand(createStopCommand())
+  .addCommand(createCleanCommand())
   .argument(
     '[commit-ish]',
     'Git commit, tag, branch, HEAD~n reference, or "working"/"staged"/"."',

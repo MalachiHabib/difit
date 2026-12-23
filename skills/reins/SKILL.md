@@ -50,20 +50,21 @@ reins . main --view file   # the same, every file shown whole
 reins hub                  # one page over every open review (port: $REINS_HUB_PORT or 4960)
 ```
 
-| Command                                                | What it does                                                |
-| ------------------------------------------------------ | ----------------------------------------------------------- |
-| `reins . <base> --background`                          | Open a review, print `{ review, url }`                      |
-| `reins . <base> --view file`                           | Open it with every file shown whole, not as a diff          |
-| `reins stop --review <id>`                             | Close a review. Its comments stay saved                     |
-| `reins hub --ensure`                                   | Start the hub if it isn't running, print its URL            |
-| `reins hub --stop`                                     | Close every review, the user's others too, and stop the hub |
-| `reins comment wait --review <id>`                     | Wait for **Send**, print the comments                       |
-| `reins comment add / ack / get / remove`               | Answer, mark done, read and tidy threads                    |
-| `reins commit propose --review <id> --message <m>`     | Propose a commit message for approval                       |
-| `reins look answer --review <id> <question-id> '<md>'` | Answer a question asked while looking closer at code        |
-| `reins noise hide --review <id> '<glob>'`              | Hide files from this repo's diffs, in every worktree        |
-| `reins widget check <files>`                           | Check a diagram, Markdown or plan page widget               |
-| `reins widget attach --review <id> <files>`            | Add widget files to an open review                          |
+| Command                                                | What it does                                                                             |
+| ------------------------------------------------------ | ---------------------------------------------------------------------------------------- |
+| `reins . <base> --background`                          | Open a review, print `{ review, url }`                                                   |
+| `reins . <base> --view file`                           | Open it with every file shown whole, not as a diff                                       |
+| `reins stop --review <id>`                             | Close a review. Its comments stay saved                                                  |
+| `reins hub --ensure`                                   | Start the hub if it isn't running, print its URL                                         |
+| `reins hub --stop`                                     | Close every review, the user's others too, and stop the hub                              |
+| `reins clean`                                          | Close every review and delete all saved comments, in every repo. Only when the user asks |
+| `reins comment wait --review <id>`                     | Wait for **Send**, print the comments                                                    |
+| `reins comment add / ack / get / remove`               | Answer, mark done, read and tidy threads                                                 |
+| `reins commit propose --review <id> --message <m>`     | Propose a commit message for approval                                                    |
+| `reins look answer --review <id> <question-id> '<md>'` | Answer a question asked while looking closer at code                                     |
+| `reins noise hide --review <id> '<glob>'`              | Hide files from this repo's diffs, in every worktree                                     |
+| `reins widget check <files>`                           | Check a diagram, Markdown or plan page widget                                            |
+| `reins widget attach --review <id> <files>`            | Add widget files to an open review                                                       |
 
 Run `reins <command> --help` for every option.
 

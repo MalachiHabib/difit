@@ -10,6 +10,7 @@ import type { ServerEvent } from '../types/watch.js';
 import { createId } from '../utils/createId.js';
 import { getDiffSelectionKey } from '../utils/diffSelection.js';
 
+import { rememberRepo } from './savedReviews.js';
 import { createReview, type Review } from './server.js';
 import { parseUserSettingsPatch, readUserConfig, updateUserClientSettings } from './user-config.js';
 
@@ -104,6 +105,7 @@ export function startHub(port: number, host: string): Promise<Server> {
     const hue = previous?.hue ?? pickHue();
     try {
       const review = await createReview(options, hue);
+      if (options.repoPath && !options.stdinDiff) rememberRepo(options.repoPath);
       const replaced = reviews.get(id);
       if (replaced) await closeReview(replaced);
       reviews.set(id, {
