@@ -365,6 +365,20 @@ describe('useViewedFiles', () => {
     });
   });
 
+  it('records the diff as it is now when a file changed since it was last marked', async () => {
+    const { result } = renderHook(() => useViewedFiles('main', 'feature-branch'));
+    const before = createMockDiffFile('a', 'modified');
+    const after = createMockDiffFile('a', 'added');
+
+    await act(() => result.current.toggleFileViewed('a', before));
+    await act(() => result.current.toggleFileViewed('a', before));
+    await act(() => result.current.toggleFileViewed('a', after));
+
+    const recorded = mockRecordViewedHashes.mock.calls.map(([, entries]) => entries[0]);
+    expect(recorded).toHaveLength(2);
+    expect(recorded[1]?.diffContentHash).not.toBe(recorded[0]?.diffContentHash);
+  });
+
   describe('clearViewedFiles', () => {
     it('should clear all viewed files', async () => {
       const storedRecords: ViewedFileRecord[] = [

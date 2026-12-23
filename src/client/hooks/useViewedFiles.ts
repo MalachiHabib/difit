@@ -26,6 +26,8 @@ interface UseViewedFilesReturn {
   clearViewedFiles: () => void;
 }
 
+const hashDiffFile = (file: DiffFile) => generateDiffHash(getDiffContentForHashing(file));
+
 export function useViewedFiles(
   baseCommitish?: string,
   targetCommitish?: string,
@@ -37,7 +39,6 @@ export function useViewedFiles(
 ): UseViewedFilesReturn {
   const [viewedFileRecords, setViewedFileRecords] = useState<ViewedFileRecord[]>([]);
   const [loadedViewedFilesKey, setLoadedViewedFilesKey] = useState<string | null>(null);
-  const [fileHashes, setFileHashes] = useState<Map<string, string>>(new Map());
   const [changedSinceViewedFiles, setChangedSinceViewedFiles] = useState<Set<string>>(new Set());
   const viewedFilesKey =
     baseCommitish && targetCommitish
@@ -79,7 +80,7 @@ export function useViewedFiles(
         await Promise.all(
           initialFiles.map(async (file) => {
             try {
-              const hash = await generateDiffHash(getDiffContentForHashing(file));
+              const hash = await hashDiffFile(file);
               hashByPath.set(file.path, hash);
             } catch (err) {
               console.error('Failed to generate hash for file:', file.path, err);
@@ -212,21 +213,6 @@ export function useViewedFiles(
     [viewedFileRecords],
   );
 
-  // Generate and cache hash for a file
-  const getFileHash = useCallback(
-    async (diffFile: DiffFile): Promise<string> => {
-      const cached = fileHashes.get(diffFile.path);
-      if (cached) return cached;
-
-      const content = getDiffContentForHashing(diffFile);
-      const hash = await generateDiffHash(content);
-
-      setFileHashes((prev) => new Map(prev).set(diffFile.path, hash));
-      return hash;
-    },
-    [fileHashes],
-  );
-
   // Toggle viewed state for a file
   const toggleFileViewed = useCallback(
     async (filePath: string, diffFile: DiffFile): Promise<void> => {
@@ -243,7 +229,7 @@ export function useViewedFiles(
         ]);
       } else {
         // File is not viewed, add it
-        const hash = await getFileHash(diffFile);
+        const hash = await hashDiffFile(diffFile);
         const viewedAt = new Date().toISOString();
         const newRecord: ViewedFileRecord = {
           filePath,
@@ -263,7 +249,7 @@ export function useViewedFiles(
         storageService.recordViewedHashes(repositoryId, [indexEntry]);
       }
     },
-    [viewedFileRecords, getViewedFileRecord, getFileHash, saveViewedFiles, repositoryId],
+    [viewedFileRecords, getViewedFileRecord, saveViewedFiles, repositoryId],
   );
 
   // Set viewed state for multiple files at once (e.g. marking an entire folder)
@@ -278,7 +264,7 @@ export function useViewedFiles(
           filesToAdd.map(async (file) => ({
             filePath: file.path,
             viewedAt,
-            diffContentHash: await getFileHash(file),
+            diffContentHash: await hashDiffFile(file),
           })),
         );
 
@@ -309,13 +295,12 @@ export function useViewedFiles(
         );
       }
     },
-    [viewedFileRecords, getViewedFileRecord, getFileHash, saveViewedFiles, repositoryId],
+    [viewedFileRecords, getViewedFileRecord, saveViewedFiles, repositoryId],
   );
 
   // Clear all viewed files
   const clearViewedFiles = useCallback(() => {
     saveViewedFiles([]);
-    setFileHashes(new Map());
     setChangedSinceViewedFiles(new Set());
     storageService.clearViewedHashIndex(repositoryId);
   }, [saveViewedFiles, repositoryId]);
