@@ -38,7 +38,7 @@ export async function parse(source: string): Promise<Parsed> {
   }
 }
 
-/** Follows difit's light or dark theme as it changes. */
+/** Follows reins' light or dark theme as it changes. */
 export function useResolvedTheme(): ResolvedTheme {
   const [theme, setTheme] = useState(getResolvedTheme);
   useEffect(() => {
@@ -123,7 +123,7 @@ export default function LikeC4Widget({ source, fullscreen, onComment }: WidgetPr
           ))}
         </div>
       )}
-      {/* LikeC4 sets z-indexes up to about 1000 on its panels, so isolate keeps them below difit's overlays. */}
+      {/* LikeC4 sets z-indexes up to about 1000 on its panels, so isolate keeps them below reins' overlays. */}
       <Frame className="relative isolate min-h-0 flex-1">
         <LikeC4ModelProvider likec4model={parsed.model}>
           <ReactLikeC4

@@ -76,7 +76,7 @@ describe('useFileLevelTokens', () => {
     vi.clearAllMocks();
   });
 
-  it('enabled=trueのときVue SFCの<script>ブロック内をJavaScriptとしてトークン化する', async () => {
+  it('tokenizes a Vue SFC <script> block as JavaScript when enabled', async () => {
     mockBlobFetch({ HEAD: VUE_FILE_V1, '.': VUE_FILE_V1 });
 
     const { result } = renderHook(() =>
@@ -98,7 +98,7 @@ describe('useFileLevelTokens', () => {
     expect(tokensL7.some((t) => t.types.includes('function') && t.content === 'ref')).toBe(true);
   });
 
-  it('enabled=trueのときVue SFCの<style>ブロック内をCSSとしてトークン化する', async () => {
+  it('tokenizes a Vue SFC <style> block as CSS when enabled', async () => {
     mockBlobFetch({ HEAD: VUE_FILE_V1, '.': VUE_FILE_V1 });
 
     const { result } = renderHook(() =>
@@ -118,7 +118,7 @@ describe('useFileLevelTokens', () => {
     expect(tokensL12.some((t) => t.types.includes('property') && t.content === 'color')).toBe(true);
   });
 
-  it('enabled=falseのときは拡張子に関係なくfetchせずgetterはnullのまま', async () => {
+  it('does not fetch and keeps the getters null when disabled, whatever the extension', async () => {
     const { result } = renderHook(() =>
       useFileLevelTokens({
         file: createVueFile(),
@@ -133,7 +133,7 @@ describe('useFileLevelTokens', () => {
     expect(result.current.getNewTokens).toBeNull();
   });
 
-  it('stdin diffではenabled=trueでもblobをfetchしない', () => {
+  it('does not fetch blobs for a stdin diff even when enabled', () => {
     const { result } = renderHook(() =>
       useFileLevelTokens({
         file: createVueFile(),
@@ -148,7 +148,7 @@ describe('useFileLevelTokens', () => {
     expect(result.current.getNewTokens).toBeNull();
   });
 
-  it('enabled=trueなら.tsファイルでもファイル単位トークン化する（拡張子で判断しない）', async () => {
+  it('tokenizes .ts files whole too when enabled, not judging by extension', async () => {
     const tsContent = "const greeting = 'hi';\n";
     mockBlobFetch({ HEAD: tsContent, '.': tsContent });
 
@@ -169,7 +169,7 @@ describe('useFileLevelTokens', () => {
     expect(tokensL1.some((t) => t.types.includes('keyword') && t.content === 'const')).toBe(true);
   });
 
-  it('2000行を超えるファイルはトークン化せずper-lineにフォールバックする', async () => {
+  it('falls back to per-line tokens for files over 2000 lines', async () => {
     const content = Array.from({ length: 2001 }, () => "const x = 'a';").join('\n');
     mockBlobFetch({ HEAD: content, '.': content });
 
@@ -191,7 +191,7 @@ describe('useFileLevelTokens', () => {
     expect(result.current.getOldTokens).toBeNull();
   });
 
-  it('ちょうど2000行のファイルはトークン化する（境界）', async () => {
+  it('tokenizes a file of exactly 2000 lines', async () => {
     const content = Array.from({ length: 2000 }, () => "const x = 'a';").join('\n');
     mockBlobFetch({ HEAD: content, '.': content });
 
@@ -212,7 +212,7 @@ describe('useFileLevelTokens', () => {
     expect(tokensL1.some((t) => t.types.includes('keyword') && t.content === 'const')).toBe(true);
   });
 
-  it('reloadKeyが変わるとblobを再フェッチして最新内容でトークン化する', async () => {
+  it('refetches the blob and tokenizes the latest content when reloadKey changes', async () => {
     const responses: Record<string, string> = { HEAD: VUE_FILE_V1, '.': VUE_FILE_V1 };
     mockBlobFetch(responses);
 
@@ -250,7 +250,7 @@ describe('useFileLevelTokens', () => {
     expect(vi.mocked(global.fetch).mock.calls.length).toBeGreaterThan(fetchCallsAfterFirstLoad);
   });
 
-  it('追加ファイルでは新側のみフェッチし、削除ファイルでは旧側のみフェッチする', async () => {
+  it('fetches only the new side of an added file and only the old side of a deleted one', async () => {
     mockBlobFetch({ HEAD: VUE_FILE_V1, '.': VUE_FILE_V1 });
 
     const { result: addedResult } = renderHook(() =>

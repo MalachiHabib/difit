@@ -89,9 +89,9 @@ const CodeLens = lazy(() => import('./widgets/CodeLens'));
 const EMPTY_COMMENT_THREADS: CommentThread[] = [];
 const NO_CHANGES: FileChange[] = [];
 const EMPTY_MERGED_CHUNKS: MergedChunk[] = [];
-const DIFF_VIEW_MODE_STORAGE_KEY = 'difit.diffViewMode';
+const DIFF_VIEW_MODE_STORAGE_KEY = 'reins.diffViewMode';
 const NO_DIAGRAMS: ReadonlySet<string> = new Set();
-const SIDEBAR_WIDTH_STORAGE_KEY = 'difit.sidebarWidth';
+const SIDEBAR_WIDTH_STORAGE_KEY = 'reins.sidebarWidth';
 const SIDEBAR_MIN_WIDTH = 200;
 const SIDEBAR_MAX_WIDTH = 600;
 const SIDEBAR_DEFAULT_WIDTH = 280;
@@ -207,8 +207,7 @@ function App() {
   } = useDiffComments(
     resolvedSelection?.baseCommitish,
     resolvedSelection?.targetCommitish,
-    diffData?.commit, // Using commit as currentCommitHash
-    undefined, // branchToHash map - could be populated from server data
+    diffData?.commit,
     diffData?.repositoryId, // Repository identifier for storage isolation
     resolvedSelection?.baseMode,
   );
@@ -366,7 +365,6 @@ function App() {
     resolvedSelection?.baseCommitish,
     resolvedSelection?.targetCommitish,
     diffData?.commit,
-    undefined,
     diffData?.files,
     diffData?.repositoryId, // Repository identifier for storage isolation
     settings.autoViewedPatterns,
@@ -894,7 +892,7 @@ function App() {
       setDiffData(data);
       setDiffDataVersion((prev) => prev + 1);
       if (data.title) document.title = data.title;
-      else if (data.branch) document.title = `${data.branch} · difit`;
+      else if (data.branch) document.title = `${data.branch} · reins`;
 
       // Lock files are now automatically marked as viewed by useViewedFiles hook
     } catch (err) {
@@ -975,7 +973,7 @@ function App() {
     } catch {
       // Ignore localStorage errors (e.g. disabled storage).
     }
-    // Skip the mount run so simply opening difit doesn't write the config file.
+    // Skip the mount run so simply opening reins doesn't write the config file.
     if (skipInitialSidebarWidthSaveRef.current) {
       skipInitialSidebarWidthSaveRef.current = false;
       return;
@@ -989,7 +987,7 @@ function App() {
     if (diffData?.clearComments && !hasCleanedRef.current) {
       hasCleanedRef.current = true;
       pendingBootstrapAfterLocalResetRef.current = true;
-      clearAllComments({ resetAppliedCommentImportIds: true });
+      clearAllComments();
       clearViewedFiles();
       console.log(
         '✅ All existing comments and viewed files cleared as requested via --clean flag',

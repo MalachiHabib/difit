@@ -90,7 +90,7 @@ export class ReviewStore {
   }
 
   /**
-   * Records the working tree and keeps it under refs/difit/, named by `label` (a send number or a
+   * Records the working tree and keeps it under refs/reins/, named by `label` (a send number or a
    * thread). If that fails, returns undefined.
    */
   snapshot(selectionKey: string, label: string | number): string | undefined {
@@ -118,7 +118,7 @@ export class ReviewStore {
 
 function reviewsDir(repoPath: string): string | undefined {
   try {
-    const dir = execFileSync('git', ['rev-parse', '--git-path', 'difit/reviews'], {
+    const dir = execFileSync('git', ['rev-parse', '--git-path', 'reins/reviews'], {
       cwd: repoPath,
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'ignore'],

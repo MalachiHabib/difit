@@ -5,7 +5,7 @@ import { fileURLToPath } from 'url';
 
 import { Command } from 'commander';
 
-/** The skills folder shipped with difit. */
+/** The skills folder shipped with reins. */
 const SKILLS_DIR = resolve(dirname(fileURLToPath(import.meta.url)), '../../skills');
 
 /** Where agent skills live by default: `$CLAUDE_CONFIG_DIR/skills`, else `~/.claude/skills`. */
@@ -14,7 +14,7 @@ export function defaultSkillsDir(env: NodeJS.ProcessEnv = process.env): string {
 }
 
 /**
- * Links each bundled skill into the target folder, so they stay in step with difit. Replaces an
+ * Links each bundled skill into the target folder, so they stay in step with reins. Replaces an
  * old link, and leaves a real folder alone. Returns one line per skill.
  */
 export function installSkills(targetDir: string, sourceDir = SKILLS_DIR): string[] {
@@ -36,7 +36,7 @@ export function installSkills(targetDir: string, sourceDir = SKILLS_DIR): string
 }
 
 export function createSkillsCommand(): Command {
-  const skills = new Command('skills').description('Manage the agent skills that come with difit');
+  const skills = new Command('skills').description('Manage the agent skills that come with reins');
   skills
     .command('install')
     .description('Link the bundled skills into your agent skills folder')

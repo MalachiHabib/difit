@@ -484,7 +484,7 @@ function useBackGesture(canGoBack: boolean, onBack: () => void, hasMore: boolean
   latest.current = { onBack, hasMore };
   useEffect(() => {
     if (!canGoBack) return;
-    const hold = () => window.history.pushState({ difitStep: true }, '');
+    const hold = () => window.history.pushState({ reinsStep: true }, '');
     const onPop = () => {
       if (latest.current.hasMore) hold();
       latest.current.onBack();
@@ -493,8 +493,8 @@ function useBackGesture(canGoBack: boolean, onBack: () => void, hasMore: boolean
     window.addEventListener('popstate', onPop);
     return () => {
       window.removeEventListener('popstate', onPop);
-      const state = window.history.state as { difitStep?: boolean } | null;
-      if (state?.difitStep) window.history.back();
+      const state = window.history.state as { reinsStep?: boolean } | null;
+      if (state?.reinsStep) window.history.back();
     };
   }, [canGoBack]);
 }

@@ -133,7 +133,7 @@ export function LookPane(props: LookPaneProps) {
         <div className="flex min-h-0 flex-1">
           <div ref={code} className={`min-h-0 min-w-0 flex-[3] overflow-y-auto px-4 py-4 `}>
             {loaded && !view && (
-              <p className="text-sm text-github-text-muted">difit couldn't read this code.</p>
+              <p className="text-sm text-github-text-muted">reins couldn't read this code.</p>
             )}
             {view && (
               <Surroundings

@@ -44,7 +44,7 @@ describe('PlanModal', () => {
 
     const blocks = numberPlanBlocks(doc);
 
-    expect(blocks.map((block) => [block.tagName, block.dataset.difitBlock])).toEqual([
+    expect(blocks.map((block) => [block.tagName, block.dataset.reinsBlock])).toEqual([
       ['H1', '1'],
       ['LI', '2'],
       ['TR', '3'],
@@ -69,7 +69,7 @@ describe('PlanModal', () => {
     fireEvent.load(frame);
 
     fireEvent.mouseOver(doc.querySelector('p')!);
-    fireEvent.click(doc.querySelector('.difit-add')!);
+    fireEvent.click(doc.querySelector('.reins-add')!);
     fireEvent.change(await screen.findByPlaceholderText('Leave a comment...'), {
       target: { value: 'Why this?' },
     });

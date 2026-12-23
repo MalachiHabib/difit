@@ -22,16 +22,16 @@ const session = (pid: number, startedAt: string): ReviewSession => ({
 
 describe('sessionRegistry', () => {
   let configDir: string;
-  const originalConfigDir = process.env.DIFIT_CONFIG_DIR;
+  const originalConfigDir = process.env.REINS_CONFIG_DIR;
 
   beforeEach(() => {
-    configDir = mkdtempSync(join(tmpdir(), 'difit-sessions-'));
-    process.env.DIFIT_CONFIG_DIR = configDir;
+    configDir = mkdtempSync(join(tmpdir(), 'reins-sessions-'));
+    process.env.REINS_CONFIG_DIR = configDir;
   });
 
   afterEach(() => {
-    if (originalConfigDir === undefined) delete process.env.DIFIT_CONFIG_DIR;
-    else process.env.DIFIT_CONFIG_DIR = originalConfigDir;
+    if (originalConfigDir === undefined) delete process.env.REINS_CONFIG_DIR;
+    else process.env.REINS_CONFIG_DIR = originalConfigDir;
     rmSync(configDir, { recursive: true, force: true });
   });
 

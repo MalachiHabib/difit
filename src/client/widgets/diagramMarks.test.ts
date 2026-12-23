@@ -41,8 +41,8 @@ describe('linkDiagramToFiles', () => {
     expect(node('flowchart-Ledger-1').classList).toContain('assumed');
     expect(node('flowchart-Ledger-1').classList).not.toContain('changed');
     // Two files share the name, so the link would be ambiguous.
-    expect(node('classId-index-2').classList).not.toContain('difit-file-link');
-    expect(node('flowchart-Unrelated-3').classList).not.toContain('difit-file-link');
+    expect(node('classId-index-2').classList).not.toContain('reins-file-link');
+    expect(node('flowchart-Unrelated-3').classList).not.toContain('reins-file-link');
 
     const actor = svg.querySelector('g:has(> rect.actor)') as SVGGElement;
     expect(actor.classList).toContain('removed');

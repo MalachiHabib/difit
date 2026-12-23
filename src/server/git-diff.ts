@@ -16,8 +16,6 @@ import { isGeneratedFile } from './generated-file-check.js';
 export class GitDiffParser {
   private git: SimpleGit;
   private repoPath: string;
-  private readonly resolvedCommitCache = new Map<string, { value: string; expiresAt: number }>();
-  private static readonly RESOLVED_COMMIT_CACHE_TTL_MS = 5_000;
   private static readonly GENERATED_HEADER_SCAN_BYTES = 4 * 1024;
   private static readonly GITATTRIBUTES_CHECK_CHUNK_SIZE = 200;
 
@@ -115,8 +113,7 @@ export class GitDiffParser {
         diffArgs.push(`-U${contextLines}`);
       }
 
-      // Ignore external diff-tools to unify output.
-      // https://github.com/yoshiko-pg/difit/issues/19
+      // A user's external diff tool would print output parseUnifiedDiff can't read.
       diffArgs.push('--no-ext-diff', '--color=never');
 
       // Single git invocation for better startup latency on large repositories.
@@ -730,143 +727,5 @@ export class GitDiffParser {
     } catch {
       return { isGenerated: false, source: 'path' };
     }
-  }
-
-  async resolveCommitish(commitish: string): Promise<string> {
-    const now = Date.now();
-    const cached = this.resolvedCommitCache.get(commitish);
-    if (cached && cached.expiresAt > now) {
-      return cached.value;
-    }
-
-    const hash = await this.git.revparse([commitish]);
-    const value = hash.substring(0, 7);
-
-    this.resolvedCommitCache.set(commitish, {
-      value,
-      expiresAt: now + GitDiffParser.RESOLVED_COMMIT_CACHE_TTL_MS,
-    });
-
-    return value;
-  }
-
-  clearResolvedCommitCache(): void {
-    this.resolvedCommitCache.clear();
-  }
-
-  async getDefaultBranch(): Promise<string | null> {
-    try {
-      // Try to get the default branch from origin/HEAD
-      const result = await this.git.raw(['symbolic-ref', 'refs/remotes/origin/HEAD']);
-      // Result will be like "refs/remotes/origin/main\n"
-      const match = result.trim().match(/refs\/remotes\/origin\/(.+)/);
-      if (match) {
-        return match[1];
-      }
-    } catch {
-      // If origin/HEAD is not set, fall back to common default branches
-      const commonDefaults = ['main', 'master'];
-      const branchResult = await this.git.branchLocal();
-      const branchNames = Object.keys(branchResult.branches);
-
-      for (const defaultName of commonDefaults) {
-        if (branchNames.includes(defaultName)) {
-          return defaultName;
-        }
-      }
-    }
-    return null;
-  }
-
-  async getOriginDefaultBranch(): Promise<string | null> {
-    try {
-      const result = await this.git.raw(['symbolic-ref', 'refs/remotes/origin/HEAD']);
-      const match = result.trim().match(/refs\/remotes\/origin\/(.+)/);
-      if (match) {
-        return `origin/${match[1]}`;
-      }
-    } catch {
-      const commonDefaults = ['main', 'master'];
-
-      for (const defaultName of commonDefaults) {
-        try {
-          // No --quiet as simple-git success depends on stderr and that resolves wrong remotes
-          await this.git.raw(['show-ref', '--verify', `refs/remotes/origin/${defaultName}`]);
-          return `origin/${defaultName}`;
-        } catch {
-          // Ignore missing refs and continue checking common defaults.
-        }
-      }
-    }
-
-    return null;
-  }
-
-  async getRevisionOptions(
-    currentBase?: string,
-    currentTarget?: string,
-  ): Promise<{
-    branches: Array<{ name: string; current: boolean }>;
-    commits: Array<{ hash: string; shortHash: string; message: string }>;
-    originDefaultBranch?: string;
-    resolvedBase?: string;
-    resolvedTarget?: string;
-  }> {
-    const [branchResult, logResult, defaultBranch, originDefaultBranch] = await Promise.all([
-      this.git.branchLocal(),
-      this.git.log({ maxCount: 20 }),
-      this.getDefaultBranch(),
-      this.getOriginDefaultBranch(),
-    ]);
-
-    const branches = Object.entries(branchResult.branches).map(([name, data]) => ({
-      name,
-      current: data.current,
-    }));
-
-    // Sort branches: default branch first, then current branch, then alphabetically
-    branches.sort((a, b) => {
-      if (defaultBranch) {
-        if (a.name === defaultBranch) return -1;
-        if (b.name === defaultBranch) return 1;
-      }
-      if (a.current && !b.current) return -1;
-      if (!a.current && b.current) return 1;
-      return a.name.localeCompare(b.name);
-    });
-
-    const commits = logResult.all.map((commit) => ({
-      hash: commit.hash,
-      shortHash: commit.hash.substring(0, 7),
-      message: commit.message,
-    }));
-
-    // Resolve HEAD and HEAD^ to actual commit hashes if they're being used
-    let resolvedBase: string | undefined;
-    let resolvedTarget: string | undefined;
-
-    if (currentBase && !['working', 'staged', '.'].includes(currentBase)) {
-      try {
-        resolvedBase = await this.resolveCommitish(currentBase);
-      } catch {
-        // If resolution fails, leave undefined
-      }
-    }
-
-    if (currentTarget && !['working', 'staged', '.'].includes(currentTarget)) {
-      try {
-        resolvedTarget = await this.resolveCommitish(currentTarget);
-      } catch {
-        // If resolution fails, leave undefined
-      }
-    }
-
-    return {
-      branches,
-      commits,
-      originDefaultBranch: originDefaultBranch ?? undefined,
-      resolvedBase,
-      resolvedTarget,
-    };
   }
 }

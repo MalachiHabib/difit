@@ -11,9 +11,9 @@ describe('createCliStdoutProxy', () => {
       onOutput: (text: string) => output.push(text),
     });
 
-    proxy.push('\n🚀 difit server started on http://localhost:4966\n📋 Rev');
+    proxy.push('\n🚀 reins server started on http://localhost:4966\n📋 Rev');
     proxy.push('iewing: HEAD\n💡 Use --open to automatically open browser\n');
-    proxy.push('\n👋 Shutting down difit server...\n\n📝 Comments from review session:\n');
+    proxy.push('\n👋 Shutting down reins server...\n\n📝 Comments from review session:\n');
     proxy.push('==================================================\n');
     proxy.push('src/index.ts:L10\nFix this edge case\n');
     proxy.push('==================================================\nTotal comments: 1\n');
@@ -23,7 +23,7 @@ describe('createCliStdoutProxy', () => {
     expect(output.join('')).toBe(
       '📋 Reviewing: HEAD\n' +
         '💡 Use --open to automatically open browser\n' +
-        '\n👋 Shutting down difit server...\n\n📝 Comments from review session:\n' +
+        '\n👋 Shutting down reins server...\n\n📝 Comments from review session:\n' +
         '==================================================\n' +
         'src/index.ts:L10\nFix this edge case\n' +
         '==================================================\n' +
@@ -38,7 +38,7 @@ describe('createCliStdoutProxy', () => {
       onOutput: (text: string) => output.push(text),
     });
 
-    proxy.push('\n🚀 difit server started on http://localhost:4966\n📋 Reviewing: HEAD\n');
+    proxy.push('\n🚀 reins server started on http://localhost:4966\n📋 Reviewing: HEAD\n');
     proxy.flush();
 
     expect(output).toEqual(['📋 Reviewing: HEAD\n']);
@@ -53,7 +53,7 @@ describe('createCliStdoutProxy', () => {
     });
 
     proxy.push('Port 4966 is busy, trying 4967...\n');
-    proxy.push('\n🚀 difit server started on http://localhost:4967\n📋 Reviewing: HEAD\n');
+    proxy.push('\n🚀 reins server started on http://localhost:4967\n📋 Reviewing: HEAD\n');
     proxy.flush();
 
     expect(onServerUrl).toHaveBeenCalledWith('http://localhost:4967');
@@ -67,14 +67,14 @@ describe('createCliStdoutProxy', () => {
       onOutput: (text: string) => output.push(text),
     });
 
-    proxy.push('\n🚀 difit server started on http://localhost:4966\n');
+    proxy.push('\n🚀 reins server started on http://localhost:4966\n');
     proxy.push('📝 Comments from review session:\n');
-    proxy.push('🚀 difit server started on http://localhost:4966\n');
+    proxy.push('🚀 reins server started on http://localhost:4966\n');
     proxy.flush();
 
     expect(output).toEqual([
       '📝 Comments from review session:\n',
-      '🚀 difit server started on http://localhost:4966\n',
+      '🚀 reins server started on http://localhost:4966\n',
     ]);
   });
 });

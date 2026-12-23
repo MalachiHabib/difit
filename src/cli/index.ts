@@ -115,8 +115,8 @@ interface CliOptions {
 const program = new Command();
 
 program
-  .name('difit')
-  .description('A lightweight Git diff viewer with GitHub-like interface')
+  .name('reins')
+  .description(pkg.description)
   .version(pkg.version, '-v, --version', 'output the version number')
   .enablePositionalOptions()
   .addCommand(createCommentCommand())
@@ -290,7 +290,7 @@ program
           return;
         }
 
-        console.log(`\n🚀 difit server started on ${url}`);
+        console.log(`\n🚀 reins server started on ${url}`);
         console.log(`📋 Reviewing: ${stdinReviewLabel}`);
         if (options.keepAlive) {
           console.log('🔒 Keep-alive mode: server will stay running after browser disconnects');
@@ -369,7 +369,7 @@ program
         return;
       }
 
-      console.log(`\n🚀 difit server started on ${url}`);
+      console.log(`\n🚀 reins server started on ${url}`);
       console.log(`📋 Reviewing: ${selection.targetCommitish}`);
 
       if (options.keepAlive) {
@@ -388,11 +388,11 @@ program
       } else if (options.open) {
         console.log('🌐 Opening browser...\n');
       } else {
-        console.log('💡 Use --open to automatically open browser\n');
+        console.log('💡 Leave out --no-open to open the browser\n');
       }
 
       process.on('SIGINT', async () => {
-        console.log('\n👋 Shutting down difit server...');
+        console.log('\n👋 Shutting down reins server...');
 
         // Try to fetch comments before shutting down
         try {

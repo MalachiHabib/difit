@@ -13,11 +13,11 @@ const CONFIG_VERSION = 1 as const;
 export const MAX_USER_CONFIG_BYTES = 64 * 1024;
 
 export function getUserConfigPath(): string {
-  const configDir = process.env.DIFIT_CONFIG_DIR?.trim();
+  const configDir = process.env.REINS_CONFIG_DIR?.trim();
   if (configDir) {
     return join(configDir, 'config.json');
   }
-  return join(homedir(), '.difit', 'config.json');
+  return join(homedir(), '.reins', 'config.json');
 }
 
 function createDefaultUserConfig(): UserConfig {
@@ -51,7 +51,7 @@ export async function readUserConfig(path: string = getUserConfigPath()): Promis
   return createDefaultUserConfig();
 }
 
-// Shallow-merges the patch into the stored client settings. Concurrent difit
+// Shallow-merges the patch into the stored client settings. Concurrent reins
 // servers may write the same file; settings changes are rare enough that
 // last-write-wins per top-level key is acceptable.
 export async function updateUserClientSettings(

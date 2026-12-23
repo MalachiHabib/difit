@@ -12,14 +12,14 @@ export type ReviewSubmissions = {
   agentListening?: boolean;
   /** The name the agent gave for itself, like "pi" or "claude". */
   agentName?: string | null;
-  /** When the agent last called difit, as an ISO time. */
+  /** When the agent last called reins, as an ISO time. */
   agentLastSeen?: string | null;
   /** Design questions no agent has picked up yet. */
   questions?: number;
 };
 
 /** Header CLI calls carry when they come from an agent, named with the agent, like "pi". */
-export const AGENT_HEADER = 'x-difit-agent';
+export const AGENT_HEADER = 'x-reins-agent';
 
 /**
  * Name of the agent running this process, from `AI_AGENT` (pi sets "pi", Claude Code sets its own
@@ -46,12 +46,4 @@ export function getAgentState(
 ): AgentState {
   if (submissions.working) return 'working';
   return submissions.agentListening ? 'listening' : 'away';
-}
-
-/** Formats how long ago an ISO time was, like "45s", "3m" or "2h". */
-export function formatElapsed(iso: string, now: number = Date.now()): string {
-  const seconds = Math.max(0, Math.round((now - new Date(iso).getTime()) / 1000));
-  if (seconds < 60) return `${seconds}s`;
-  const minutes = Math.round(seconds / 60);
-  return minutes < 60 ? `${minutes}m` : `${Math.round(minutes / 60)}h`;
 }

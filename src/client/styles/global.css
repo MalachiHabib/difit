@@ -80,32 +80,32 @@ button {
   --diagram-assumed-stroke: var(--color-github-text-muted);
 }
 
-.mermaid-diagram :is(.node, .difit-actor).added :is(rect, polygon, circle, ellipse, path) {
+.mermaid-diagram :is(.node, .reins-actor).added :is(rect, polygon, circle, ellipse, path) {
   fill: var(--diagram-added-fill) !important;
   stroke: var(--diagram-added-stroke) !important;
 }
 
-.mermaid-diagram :is(.node, .difit-actor).changed :is(rect, polygon, circle, ellipse, path) {
+.mermaid-diagram :is(.node, .reins-actor).changed :is(rect, polygon, circle, ellipse, path) {
   fill: var(--diagram-changed-fill) !important;
   stroke: var(--diagram-changed-stroke) !important;
 }
 
-.mermaid-diagram :is(.node, .difit-actor).removed :is(rect, polygon, circle, ellipse, path) {
+.mermaid-diagram :is(.node, .reins-actor).removed :is(rect, polygon, circle, ellipse, path) {
   fill: var(--diagram-removed-fill) !important;
   stroke: var(--diagram-removed-stroke) !important;
 }
 
-.mermaid-diagram :is(.node, .difit-actor).removed :is(.nodeLabel, text) {
+.mermaid-diagram :is(.node, .reins-actor).removed :is(.nodeLabel, text) {
   text-decoration: line-through;
 }
 
-.mermaid-diagram :is(.node, .difit-actor).assumed :is(rect, polygon, circle, ellipse, path) {
+.mermaid-diagram :is(.node, .reins-actor).assumed :is(rect, polygon, circle, ellipse, path) {
   fill: transparent !important;
   stroke: var(--diagram-assumed-stroke) !important;
   stroke-dasharray: 5 4;
 }
 
-.mermaid-diagram :is(.node, .difit-actor).assumed :is(.nodeLabel, text) {
+.mermaid-diagram :is(.node, .reins-actor).assumed :is(.nodeLabel, text) {
   font-style: italic;
 }
 
@@ -127,14 +127,14 @@ button {
   stroke-dasharray: 6 4;
 }
 
-.mermaid-diagram .difit-file-link {
+.mermaid-diagram .reins-file-link {
   cursor: pointer;
 }
-.mermaid-diagram .difit-file-link:is(:hover, :focus-visible) :is(rect, polygon, path) {
+.mermaid-diagram .reins-file-link:is(:hover, :focus-visible) :is(rect, polygon, path) {
   stroke-width: 2.5px !important;
   filter: brightness(1.25);
 }
-.mermaid-diagram .difit-file-link:focus {
+.mermaid-diagram .reins-file-link:focus {
   outline: none;
 }
 

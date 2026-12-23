@@ -1,21 +1,7 @@
 import { useState, useEffect, useCallback } from 'react';
 
-import {
-  type BaseMode,
-  type CommentImport,
-  type CommentThread,
-  type DiffContextStorage,
-  type DiffCommentThread,
-  type DiffSide,
-  type LegacyDiffComment,
-} from '../../types/diff';
-import {
-  type CommentPromptDiffContext,
-  formatCommentThreadPrompt,
-  formatAllCommentThreadsPrompt,
-} from '../../utils/commentFormatting';
+import { type BaseMode, type DiffCommentThread, type DiffSide } from '../../types/diff';
 import { createId } from '../../utils/createId';
-import { mergeCommentImports } from '../../utils/commentImports';
 import { storageService } from '../services/StorageService';
 import { getLanguageFromPath } from '../utils/diffUtils';
 import { REVIEWER_AUTHOR } from '../../utils/reviewProtocol';
@@ -36,63 +22,20 @@ interface ReplyToThreadParams {
 
 interface UseDiffCommentsReturn {
   hasLoadedComments: boolean;
-  comments: LegacyDiffComment[];
   threads: DiffCommentThread[];
   replaceThreads: (threads: DiffCommentThread[]) => void;
-  addComment: (params: AddThreadParams) => LegacyDiffComment;
   addThread: (params: AddThreadParams) => DiffCommentThread;
-  removeComment: (commentId: string) => void;
   replyToThread: (params: ReplyToThreadParams) => void;
   removeThread: (threadId: string) => void;
-  updateComment: (commentId: string, newBody: string) => void;
   removeMessage: (threadId: string, messageId: string) => void;
   updateMessage: (threadId: string, messageId: string, newBody: string) => void;
-  clearAllComments: (options?: { resetAppliedCommentImportIds?: boolean }) => void;
-  applyCommentImports: (imports: CommentImport[], importId: string) => string[];
-  generatePrompt: (commentId: string) => string;
-  generateThreadPrompt: (threadId: string) => string;
-  generateAllCommentsPrompt: (context?: CommentPromptDiffContext) => string;
-}
-
-function normalizeThread(thread: DiffCommentThread): CommentThread {
-  return {
-    id: thread.id,
-    file: thread.filePath,
-    line:
-      typeof thread.position.line === 'number'
-        ? thread.position.line
-        : ([thread.position.line.start, thread.position.line.end] as [number, number]),
-    side: thread.position.side,
-    createdAt: thread.createdAt,
-    updatedAt: thread.updatedAt,
-    codeContent: thread.codeSnapshot?.content,
-    messages: thread.messages,
-    category: thread.category,
-    tags: thread.tags,
-  };
-}
-
-function normalizeRootComment(thread: DiffCommentThread): LegacyDiffComment | null {
-  const rootMessage = thread.messages[0];
-  if (!rootMessage) return null;
-
-  return {
-    id: thread.id,
-    filePath: thread.filePath,
-    body: rootMessage.body,
-    author: rootMessage.author,
-    createdAt: rootMessage.createdAt,
-    updatedAt: rootMessage.updatedAt,
-    position: thread.position,
-    codeSnapshot: thread.codeSnapshot,
-  };
+  clearAllComments: () => void;
 }
 
 export function useDiffComments(
   baseCommitish?: string,
   targetCommitish?: string,
   currentCommitHash?: string,
-  branchToHash?: Map<string, string>,
   repositoryId?: string,
   baseMode?: BaseMode,
 ): UseDiffCommentsReturn {
@@ -108,30 +51,10 @@ export function useDiffComments(
       baseCommitish,
       targetCommitish,
       currentCommitHash,
-      branchToHash,
       repositoryId,
       baseMode,
     );
-  }, [baseCommitish, targetCommitish, currentCommitHash, branchToHash, repositoryId, baseMode]);
-
-  const createEmptyDiffContext = useCallback((): DiffContextStorage | null => {
-    if (!baseCommitish || !targetCommitish) {
-      return null;
-    }
-
-    const now = new Date().toISOString();
-    return {
-      version: 2,
-      baseCommitish,
-      targetCommitish,
-      baseMode,
-      createdAt: now,
-      lastModifiedAt: now,
-      threads: [],
-      viewedFiles: [],
-      appliedCommentImportIds: [],
-    };
-  }, [baseCommitish, targetCommitish, baseMode]);
+  }, [baseCommitish, targetCommitish, currentCommitHash, repositoryId, baseMode]);
 
   useEffect(() => {
     if (!baseCommitish || !targetCommitish) {
@@ -146,7 +69,6 @@ export function useDiffComments(
         baseCommitish,
         targetCommitish,
         currentCommitHash,
-        branchToHash,
         repositoryId,
         baseMode,
       );
@@ -156,7 +78,6 @@ export function useDiffComments(
     baseCommitish,
     targetCommitish,
     currentCommitHash,
-    branchToHash,
     repositoryId,
     baseMode,
     loadDiffContextData,
@@ -171,14 +92,13 @@ export function useDiffComments(
         targetCommitish,
         newThreads,
         currentCommitHash,
-        branchToHash,
         repositoryId,
         baseMode,
       );
       setThreads(newThreads);
       setHasLoadedComments(true);
     },
-    [baseCommitish, targetCommitish, currentCommitHash, branchToHash, repositoryId, baseMode],
+    [baseCommitish, targetCommitish, currentCommitHash, repositoryId, baseMode],
   );
 
   const replaceThreads = useCallback(
@@ -224,18 +144,6 @@ export function useDiffComments(
     [saveThreads, threads],
   );
 
-  const addComment = useCallback(
-    (params: AddThreadParams): LegacyDiffComment => {
-      const thread = addThread(params);
-      const rootComment = normalizeRootComment(thread);
-      if (!rootComment) {
-        throw new Error('Failed to create root comment');
-      }
-      return rootComment;
-    },
-    [addThread],
-  );
-
   const replyToThread = useCallback(
     ({ threadId, body }: ReplyToThreadParams) => {
       const now = new Date().toISOString();
@@ -268,13 +176,6 @@ export function useDiffComments(
       saveThreads(newThreads);
     },
     [saveThreads, threads],
-  );
-
-  const removeComment = useCallback(
-    (commentId: string) => {
-      removeThread(commentId);
-    },
-    [removeThread],
   );
 
   const removeMessage = useCallback(
@@ -326,151 +227,19 @@ export function useDiffComments(
     [saveThreads, threads],
   );
 
-  const updateComment = useCallback(
-    (commentId: string, newBody: string) => {
-      updateMessage(commentId, commentId, newBody);
-    },
-    [updateMessage],
-  );
-
   const clearAllComments = useCallback(() => {
     saveThreads([]);
   }, [saveThreads]);
 
-  const clearAllCommentsWithOptions = useCallback(
-    (options?: { resetAppliedCommentImportIds?: boolean }) => {
-      if (!options?.resetAppliedCommentImportIds) {
-        clearAllComments();
-        return;
-      }
-
-      const existingData = loadDiffContextData() || createEmptyDiffContext();
-      if (!existingData || !baseCommitish || !targetCommitish) {
-        return;
-      }
-
-      const nextData: DiffContextStorage = {
-        ...existingData,
-        threads: [],
-        appliedCommentImportIds: [],
-      };
-
-      storageService.saveDiffContextData(
-        baseCommitish,
-        targetCommitish,
-        nextData,
-        currentCommitHash,
-        branchToHash,
-        repositoryId,
-        baseMode,
-      );
-      setThreads([]);
-    },
-    [
-      baseCommitish,
-      targetCommitish,
-      branchToHash,
-      clearAllComments,
-      createEmptyDiffContext,
-      currentCommitHash,
-      loadDiffContextData,
-      repositoryId,
-      baseMode,
-    ],
-  );
-
-  const applyCommentImports = useCallback(
-    (imports: CommentImport[], importId: string): string[] => {
-      if (!baseCommitish || !targetCommitish || imports.length === 0 || importId.length === 0) {
-        return [];
-      }
-
-      const existingData = loadDiffContextData() || createEmptyDiffContext();
-      if (!existingData) {
-        return [];
-      }
-
-      if (existingData.appliedCommentImportIds.includes(importId)) {
-        setThreads(existingData.threads);
-        return [];
-      }
-
-      const merged = mergeCommentImports(existingData.threads, imports);
-      const nextData: DiffContextStorage = {
-        ...existingData,
-        threads: merged.threads,
-        appliedCommentImportIds: [...existingData.appliedCommentImportIds, importId],
-      };
-
-      storageService.saveDiffContextData(
-        baseCommitish,
-        targetCommitish,
-        nextData,
-        currentCommitHash,
-        branchToHash,
-        repositoryId,
-        baseMode,
-      );
-      setThreads(merged.threads);
-      return merged.warnings;
-    },
-    [
-      baseCommitish,
-      targetCommitish,
-      branchToHash,
-      createEmptyDiffContext,
-      currentCommitHash,
-      loadDiffContextData,
-      repositoryId,
-      baseMode,
-    ],
-  );
-
-  const generateThreadPrompt = useCallback(
-    (threadId: string): string => {
-      const thread = threads.find((item) => item.id === threadId);
-      if (!thread) return '';
-
-      return formatCommentThreadPrompt(normalizeThread(thread));
-    },
-    [threads],
-  );
-
-  const generatePrompt = useCallback(
-    (commentId: string): string => {
-      return generateThreadPrompt(commentId);
-    },
-    [generateThreadPrompt],
-  );
-
-  const generateAllCommentsPrompt = useCallback(
-    (context?: CommentPromptDiffContext): string => {
-      return formatAllCommentThreadsPrompt(threads.map(normalizeThread), context);
-    },
-    [threads],
-  );
-
-  const comments = threads
-    .map((thread) => normalizeRootComment(thread))
-    .filter((comment): comment is LegacyDiffComment => comment !== null);
-
   return {
     hasLoadedComments,
-    comments,
     threads,
     replaceThreads,
-    addComment,
     addThread,
-    removeComment,
     replyToThread,
     removeThread,
-    updateComment,
     removeMessage,
     updateMessage,
-    clearAllComments: clearAllCommentsWithOptions,
-    applyCommentImports,
-    generatePrompt,
-    generateThreadPrompt,
-    generateAllCommentsPrompt,
+    clearAllComments,
   };
 }

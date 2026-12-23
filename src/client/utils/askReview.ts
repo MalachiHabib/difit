@@ -11,7 +11,7 @@ import type { RoundContent, RoundThread, ThreadHistory, ThreadSegment } from '..
  */
 export type AskOutcome = 'changed' | 'unchanged' | 'removed' | 'silent' | 'answered';
 
-/** One comment you sent in a round, with what difit knows about it. */
+/** One comment you sent in a round, with what reins knows about it. */
 export type Ask = {
   part: RoundThread;
   outcome: AskOutcome;

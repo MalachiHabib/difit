@@ -26,8 +26,8 @@ const DEFAULT_FRAME_CLASSES = 'rounded border border-github-border bg-github-bg-
 const readPaletteKey = () =>
   `${getResolvedTheme()}:${document.documentElement.getAttribute('data-color-vision') ?? ''}`;
 
-/** Builds Mermaid theme variables from difit's colour variables. If they are not set, returns null. */
-function getDifitThemeVariables(theme: ResolvedTheme): Record<string, string | boolean> | null {
+/** Builds Mermaid theme variables from reins' colour variables. If they are not set, returns null. */
+function getReinsThemeVariables(theme: ResolvedTheme): Record<string, string | boolean> | null {
   const style = getComputedStyle(document.documentElement);
   const read = (name: string) => style.getPropertyValue(name).trim();
   const bgPrimary = read('--color-github-bg-primary');
@@ -116,7 +116,7 @@ export function MermaidDiagram({ chart, className, onRender }: MermaidDiagramPro
       try {
         const { default: mermaid } = await loadMermaid();
         const theme = getResolvedTheme();
-        const themeVariables = getDifitThemeVariables(theme);
+        const themeVariables = getReinsThemeVariables(theme);
         mermaid.initialize({
           startOnLoad: false,
           securityLevel: 'strict',

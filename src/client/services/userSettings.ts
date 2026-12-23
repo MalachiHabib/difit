@@ -1,4 +1,4 @@
-// Client access to the server-persisted user settings (~/.difit/config.json).
+// Client access to the server-persisted user settings (~/.reins/config.json).
 // localStorage stays as the synchronous cache and as the only store when no
 // API server is available (e.g. the static demo site).
 

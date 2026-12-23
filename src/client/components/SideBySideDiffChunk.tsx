@@ -364,11 +364,11 @@ export function SideBySideDiffChunk({
   };
 
   const getCommentLayout = (sideLine: SideBySideLine): 'left' | 'right' | 'full' => {
-    // サイドバイサイドでは、削除行側（左）にコメントがある場合は左半分、
-    // 追加行側（右）にコメントがある場合は右半分、
-    // 変更なし行の場合は全幅で表示
+    // Side by side, a comment on the deleted side fills the left half and one on the
+    // added side the right half.
+    // On an unchanged line it spans the full width.
     if (sideLine.oldLine?.type === 'delete' && sideLine.newLine?.type === 'add') {
-      // 変更行の場合、newLineNumberを使って判定
+      // On a changed line, newLineNumber tells which side it is
       return sideLine.newLineNumber ? 'right' : 'left';
     }
     if (sideLine.oldLine?.type === 'delete') {

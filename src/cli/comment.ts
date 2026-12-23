@@ -28,13 +28,13 @@ function threadLocation(thread: AckThread): string {
 /** Tells the agent how to answer a design question, at the moment it has one. */
 const howToAnswer = (port: number) =>
   [
-    `Answer with: difit look answer --port ${port} <id> "<markdown>" (or on stdin).`,
-    "Show it rather than describe it: a ```mermaid diagram, or a line that is only `path:from-to`, which difit draws as that code. Don't change any code; the reviewer sends a comment when they want it built.",
+    `Answer with: reins look answer --port ${port} <id> "<markdown>" (or on stdin).`,
+    "Show it rather than describe it: a ```mermaid diagram, or a line that is only `path:from-to`, which reins draws as that code. Don't change any code; the reviewer sends a comment when they want it built.",
   ].join('\n');
 
 function handleCommandError(error: unknown, port: number): never {
   if (error instanceof TypeError && error.message.includes('fetch failed')) {
-    console.error(`Error: Cannot connect to difit server on port ${port}. Is the server running?`);
+    console.error(`Error: Cannot connect to reins server on port ${port}. Is the server running?`);
   } else {
     console.error(`Error: ${error instanceof Error ? error.message : 'Unknown error'}`);
   }
@@ -60,14 +60,14 @@ async function parseCommentAddInput(json?: string): Promise<string> {
 
 export function createCommentCommand(): Command {
   const comment = new Command('comment').description(
-    'Add, retrieve, or resolve comments on a running difit server',
+    'Add, retrieve, or resolve comments on a running reins server',
   );
 
   comment
     .command('add')
-    .description('Add comments to a running difit server')
+    .description('Add comments to a running reins server')
     .argument('[json]', 'comment import JSON (object or array)')
-    .requiredOption('--port <port>', 'port of the running difit server', parseInt)
+    .requiredOption('--port <port>', 'port of the running reins server', parseInt)
     .action(async (json: string | undefined, opts: { port: number }) => {
       try {
         const input = await parseCommentAddInput(json);
@@ -105,7 +105,7 @@ export function createCommentCommand(): Command {
     .command('ack')
     .description('Mark comment threads as seen without replying, by thread ID or file:Lline')
     .argument('<threads...>', 'thread IDs or locations like src/app.ts:L42')
-    .requiredOption('--port <port>', 'port of the running difit server', parseInt)
+    .requiredOption('--port <port>', 'port of the running reins server', parseInt)
     .option('--author <name>', 'who acknowledges, shown as "Seen by <name>"', 'Agent')
     .action(async (targets: string[], opts: { port: number; author: string }) => {
       try {
@@ -152,8 +152,8 @@ export function createCommentCommand(): Command {
 
   comment
     .command('get')
-    .description('Retrieve comments from a running difit server')
-    .requiredOption('--port <port>', 'port of the running difit server', parseInt)
+    .description('Retrieve comments from a running reins server')
+    .requiredOption('--port <port>', 'port of the running reins server', parseInt)
     .addOption(
       new Option('--format <format>', 'output format').choices(['text', 'json']).default('text'),
     )
@@ -184,9 +184,9 @@ export function createCommentCommand(): Command {
   comment
     .command('wait')
     .description(
-      'Wait until the reviewer presses "Send to agent", then print their comments. A chat message starting "Hide from the diff:" asks you to run `difit noise hide`.',
+      'Wait until the reviewer presses "Send to agent", then print their comments. A chat message starting "Hide from the diff:" asks you to run `reins noise hide`.',
     )
-    .requiredOption('--port <port>', 'port of the running difit server', parseInt)
+    .requiredOption('--port <port>', 'port of the running reins server', parseInt)
     .option('--after <send>', 'wait for a send after this send number', parseInt)
     .option('--interval <ms>', 'how often to check, in milliseconds', parseInt, 1500)
     .option(
@@ -201,7 +201,7 @@ export function createCommentCommand(): Command {
       }`;
       const readState = async () => {
         const response = await fetch(submissionsUrl);
-        if (!response.ok) throw new Error('This difit server has no "Send to agent" support');
+        if (!response.ok) throw new Error('This reins server has no "Send to agent" support');
         const state = (await response.json()) as { count: number; questions?: number };
         return { sends: state.count, questions: state.questions ?? 0 };
       };
@@ -231,7 +231,7 @@ export function createCommentCommand(): Command {
         try {
           state = await readState();
         } catch {
-          console.log(`difit on port ${opts.port} has stopped; the review is over.`);
+          console.log(`reins on port ${opts.port} has stopped; the review is over.`);
           process.exitCode = 2;
           return;
         }
@@ -255,9 +255,9 @@ export function createCommentCommand(): Command {
   comment
     .command('resolve')
     .alias('remove')
-    .description('Resolve (remove) comment threads on a running difit server')
+    .description('Resolve (remove) comment threads on a running reins server')
     .argument('<threadIds...>', 'thread IDs to resolve')
-    .requiredOption('--port <port>', 'port of the running difit server', parseInt)
+    .requiredOption('--port <port>', 'port of the running reins server', parseInt)
     .action(async (threadIds: string[], opts: { port: number }) => {
       try {
         const results = await Promise.all(

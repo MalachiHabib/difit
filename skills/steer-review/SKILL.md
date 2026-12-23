@@ -1,14 +1,14 @@
 ---
 name: steer-review
-description: Open a branch or PR slice in difit (a local GitHub-style diff viewer) so the user can review it and steer the code through inline comments. Use when the user asks to open, review, inspect or look at a branch, slice, part or PR in difit or "the review", or after finishing a large change set they will want to check.
+description: Open a branch or PR slice in reins (a local GitHub-style diff viewer) so the user can review it and steer the code through inline comments. Use when the user asks to open, review, inspect or look at a branch, slice, part or PR in reins or "the review", or after finishing a large change set they will want to check.
 ---
 
 # Steer review
 
-The user reads the diff in difit. Their comments are how they change the code: each one is an
+The user reads the diff in reins. Their comments are how they change the code: each one is an
 instruction or a question, and you act on it. Your own comments are rare. The user can read the
 diff; don't narrate it. Follow the repo's conventions for base branch, diagrams, commits and
-pushing. Read the `difit` skill first: it has the features, when each one helps, and how to draw
+pushing. Read the `reins` skill first: it has the features, when each one helps, and how to draw
 diagrams.
 
 ## Comment only when it earns its place
@@ -37,31 +37,31 @@ diff adds against them (`git diff <base> | grep -E '^\+\s*(/\*\*|\*|//|#)'`).
 
 ## Launch
 
-1. Stop your previous review by its pid, never `pkill -f difit`.
+1. Stop your previous review by its pid, never `pkill -f reins`.
 2. Launch from the worktree that has the branch checked out, with `.` as the target, so edits
    show up live. A slice in a chain is compared to the branch below it, not the default branch.
    Run `git add -N` on new files first.
 
    ```
-   difit hub --ensure
-   difit . <base> --background --title "<branch>" --description "<one sentence>" \
+   reins hub --ensure
+   reins . <base> --background --title "<branch>" --description "<one sentence>" \
      --comment "$(cat <comments.json>)" --widget-file <review-dir>/discuss.c4
    ```
 
    Always attach `discuss.c4`, even as an empty model with one `index` view. Widget files reload
-   in place; add another later with `difit widget attach --port <port> <file>`. Comments and
+   in place; add another later with `reins widget attach --port <port> <file>`. Comments and
    rounds survive a relaunch.
 
 3. Give the user only the `hubUrl` from the launch output and the pid.
 
 ## Loop
 
-1. Run `difit comment wait --port <port>` in the background. It exits when the user sends and
+1. Run `reins comment wait --port <port>` in the background. It exits when the user sends and
    prints their comments.
 2. Handle each comment by its lane:
    - **Instruction** ("make this package private"): do it, ack it. No reply.
    - **Discussion** ("this dependency seems weird", "can I see this?"): talk it through before
-     changing code, usually with a diagram in `discuss.c4` (see Diagrams in the `difit` skill).
+     changing code, usually with a diagram in `discuss.c4` (see Diagrams in the `reins` skill).
      Change code only once the user has said what they want, or when the change is small and
      obviously what they're after; say which you did. Leave their other comments alone.
    - **Approach** (a general comment that questions the whole change): answer with a plan, not
@@ -71,16 +71,16 @@ diff adds against them (`git diff <base> | grep -E '^\+\s*(/\*\*|\*|//|#)'`).
    Work on the branch the file belongs to and rebase the branches above it. The user's answer
    stands even when it isn't one of your options.
 
-3. Ack each done comment with `difit comment ack --port <port> <path>:L<line> ...`. Reply
-   (`difit comment add`, `"type":"reply"`) only when you did something different, need a
+3. Ack each done comment with `reins comment ack --port <port> <path>:L<line> ...`. Reply
+   (`reins comment add`, `"type":"reply"`) only when you did something different, need a
    decision, or were asked a question. A general (chat) comment always gets a reply.
 4. A chat message starting `Hide from the diff:` means run
-   `difit noise hide --port <port> '<glob>' ...`, then ack it.
-5. Don't write summaries: difit shows what changed, from the code. Wait again with `--after <n>` (the
+   `reins noise hide --port <port> '<glob>' ...`, then ack it.
+5. Don't write summaries: reins shows what changed, from the code. Wait again with `--after <n>` (the
    send number from the last output line); that tells the user the round is ready.
 
 Each send starts a round. The user sees each round's comments, your replies, and what
-changed in the code, worked out by difit; they can go back to any earlier round.
+changed in the code, worked out by reins; they can go back to any earlier round.
 
 Keep review edits uncommitted so they show live and acks stay on their lines. Relaunch only when
 the base moves; then add `--clean` and re-add the open threads (the user's with
@@ -88,10 +88,10 @@ the base moves; then add `--clean` and re-add the open threads (the user's with
 
 ## Design questions
 
-The user can look closer at one spot and ask about it. That isn't a send: `difit comment wait`
+The user can look closer at one spot and ask about it. That isn't a send: `reins comment wait`
 prints `Design question <id>` with the place, and how to answer.
 
-- Answer with `difit look answer --port <port> <id> "<markdown>"`, then wait again with the same
+- Answer with `reins look answer --port <port> <id> "<markdown>"`, then wait again with the same
   `--after <n>`. Answer first, before other work: the user is waiting on that screen.
 - Show it, don't describe it. A line that is only `` `src/a.ts:10-24` `` draws that code, so never
   paste existing code. Use a ` ```mermaid ` diagram for how parts interact, and a short code block for
@@ -104,18 +104,18 @@ prints `Design question <id>` with the place, and how to answer.
 ## Approve
 
 The user finishes from **Wrap up**, at the end of the last round. Each step wakes your
-`difit comment wait`, and the output ends with what to do. Wait again after each one, with
-`--after <n>`: that is how difit knows you're done.
+`reins comment wait`, and the output ends with what to do. Wait again after each one, with
+`--after <n>`: that is how reins knows you're done.
 
-1. `Commit`, asked: test, then `difit commit propose --port <port> --message "<msg>"`.
+1. `Commit`, asked: test, then `reins commit propose --port <port> --message "<msg>"`.
 2. `Commit`, approved: fold the edits into the right commits, the way the repo's conventions say,
    with exactly the approved message. Don't push.
 3. `Push`: the user said yes, so push the branch. Never push without this or their word in chat.
 
-If a commit or a push fails, say why in a general comment before you wait again; difit offers the
+If a commit or a push fails, say why in a general comment before you wait again; reins offers the
 step again. If they approve in chat instead, do the same there, and ask before pushing.
 
-Stop difit and delete the review directory once the user says they're finished.
+Stop reins and delete the review directory once the user says they're finished.
 
 ## Review directory
 

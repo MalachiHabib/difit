@@ -5,9 +5,9 @@ import open from 'open';
 
 import { startHub } from '../server/hub.js';
 
-/** The hub's port: `DIFIT_HUB_PORT`, else 4960. One hub shows every review. */
+/** The hub's port: `REINS_HUB_PORT`, else 4960. One hub shows every review. */
 export function hubPort(env: NodeJS.ProcessEnv = process.env): number {
-  const port = Number.parseInt(env.DIFIT_HUB_PORT ?? '', 10);
+  const port = Number.parseInt(env.REINS_HUB_PORT ?? '', 10);
   return Number.isInteger(port) && port > 0 ? port : 4960;
 }
 
@@ -28,7 +28,7 @@ async function isHubUp(url: string): Promise<boolean> {
 async function ensureHub(url: string, port: number, host: string): Promise<void> {
   if (await isHubUp(url)) return;
   const scriptPath = process.argv[1];
-  if (!scriptPath) throw new Error('Unable to find the difit entrypoint');
+  if (!scriptPath) throw new Error('Unable to find the reins entrypoint');
   spawn(
     process.execPath,
     [scriptPath, 'hub', '--no-open', '--port', String(port), '--host', host],
@@ -42,13 +42,13 @@ async function ensureHub(url: string, port: number, host: string): Promise<void>
     await new Promise((resolve) => setTimeout(resolve, 100));
     if (await isHubUp(url)) return;
   }
-  throw new Error(`difit hub did not start on ${url}`);
+  throw new Error(`reins hub did not start on ${url}`);
 }
 
 export function createHubCommand(): Command {
   return new Command('hub')
     .description('Open one window that shows every running review')
-    .option('--port <port>', 'port for the hub (default: $DIFIT_HUB_PORT or 4960)', (value) =>
+    .option('--port <port>', 'port for the hub (default: $REINS_HUB_PORT or 4960)', (value) =>
       Number.parseInt(value, 10),
     )
     .option('--host <host>', 'host address to bind', '127.0.0.1')
@@ -64,10 +64,10 @@ export function createHubCommand(): Command {
       }
       try {
         await startHub(port, options.host);
-        console.log(`difit hub running on ${url}`);
+        console.log(`reins hub running on ${url}`);
       } catch (error) {
         if ((error as NodeJS.ErrnoException).code !== 'EADDRINUSE') throw error;
-        console.log(`difit hub is already running on ${url}`);
+        console.log(`reins hub is already running on ${url}`);
       }
       if (options.open) await open(url);
     });

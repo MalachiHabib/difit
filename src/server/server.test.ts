@@ -107,18 +107,26 @@ vi.mock('./git-diff.js', () => {
       isGenerated: true,
       source: 'content',
     });
-    clearResolvedCommitCache = vi.fn();
-    getRevisionOptions = vi.fn().mockResolvedValue({
-      branches: [{ name: 'main', current: true }],
-      commits: [{ hash: 'abc1234', shortHash: 'abc1234', message: 'Test commit' }],
-      originDefaultBranch: 'origin/main',
-      resolvedBase: 'abc1234',
-      resolvedTarget: 'def5678',
-    });
   }
 
   return { GitDiffParser: GitDiffParserMock };
 });
+
+function toThread(
+  comment: { file: string; line: number | number[]; side?: string; body: string },
+  index: number,
+) {
+  const { file, line, side = 'new', body } = comment;
+  const at = '2024-01-01T00:00:00Z';
+  return {
+    id: `thread-${index}`,
+    filePath: file,
+    createdAt: at,
+    updatedAt: at,
+    position: { side, line: Array.isArray(line) ? { start: line[0], end: line[1] } : line },
+    messages: [{ id: `thread-${index}`, body, createdAt: at, updatedAt: at }],
+  };
+}
 
 describe('Server Integration Tests', () => {
   describe('Comments API', () => {
@@ -150,7 +158,7 @@ describe('Server Integration Tests', () => {
         const response = await fetch(`http://localhost:${result.port}/api/comments`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ comments }),
+          body: JSON.stringify({ threads: comments.map(toThread) }),
         });
 
         expect(response.status).toBe(200);
@@ -171,47 +179,6 @@ describe('Server Integration Tests', () => {
         expect(output).toContain('src/utils/helper.ts:L20-L30');
         expect(output).toContain('Another comment');
         expect(output).not.toContain('undefined');
-      } finally {
-        if (result.server) {
-          await new Promise<void>((resolve) => {
-            result.server!.close(() => resolve());
-          });
-        }
-      }
-    });
-
-    it('should handle comments with missing file property gracefully', async () => {
-      const port = await getAvailablePort(4966);
-      const result = await startServer({
-        preferredPort: port,
-        openBrowser: false,
-      });
-
-      try {
-        const commentsWithMissingFile = [
-          {
-            id: '1',
-            // file property is missing/undefined
-            line: 10,
-            body: 'Comment without file',
-            timestamp: '2024-01-01T00:00:00Z',
-          },
-        ];
-
-        const response = await fetch(`http://localhost:${result.port}/api/comments`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ comments: commentsWithMissingFile }),
-        });
-
-        expect(response.status).toBe(200);
-
-        // Check the output handles undefined file gracefully
-        const outputResponse = await fetch(`http://localhost:${result.port}/api/comments-output`);
-        const output = await outputResponse.text();
-
-        expect(output).toContain('<unknown file>:L10');
-        expect(output).toContain('Comment without file');
       } finally {
         if (result.server) {
           await new Promise<void>((resolve) => {
@@ -259,7 +226,7 @@ describe('Server Integration Tests', () => {
         const afterFirst = await getSession(result.port);
         expect(afterFirst.version).toBe(1);
 
-        // An agent adds a second thread out of band (e.g. `difit comment add`).
+        // An agent adds a second thread out of band (e.g. `reins comment add`).
         const agentImport: CommentImport[] = [
           {
             type: 'thread',
@@ -524,7 +491,7 @@ describe('Server Integration Tests', () => {
     });
 
     it('GET /api/diff reads widget files again on each load', async () => {
-      const dir = await fs.mkdtemp(join(tmpdir(), 'difit-widgets-'));
+      const dir = await fs.mkdtemp(join(tmpdir(), 'reins-widgets-'));
       const path = join(dir, 'flow.mmd');
       await fs.writeFile(path, 'graph LR; A-->B');
       const result = await startServer({
@@ -547,7 +514,7 @@ describe('Server Integration Tests', () => {
     });
 
     it('attaches widget files to a running review, and adds none if one is invalid', async () => {
-      const dir = await fs.mkdtemp(join(tmpdir(), 'difit-widgets-'));
+      const dir = await fs.mkdtemp(join(tmpdir(), 'reins-widgets-'));
       const path = join(dir, 'summary.md');
       await fs.writeFile(path, '# Summary');
       const url = `http://localhost:${port}`;
@@ -860,7 +827,7 @@ describe('Server Integration Tests', () => {
       const response = await fetch(`http://localhost:${port}/api/comments`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ comments }),
+        body: JSON.stringify({ threads: comments.map(toThread) }),
       });
 
       const data = await response.json();
@@ -877,7 +844,7 @@ describe('Server Integration Tests', () => {
       const response = await fetch(`http://localhost:${port}/api/comments`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ comments }),
+        body: JSON.stringify({ threads: comments.map(toThread) }),
       });
 
       const data = await response.json();
@@ -891,7 +858,7 @@ describe('Server Integration Tests', () => {
       const response = await fetch(`http://localhost:${port}/api/comments`, {
         method: 'POST',
         headers: { 'Content-Type': 'text/plain' },
-        body: JSON.stringify({ comments }),
+        body: JSON.stringify({ threads: comments.map(toThread) }),
       });
 
       const data = await response.json();
@@ -909,7 +876,7 @@ describe('Server Integration Tests', () => {
       await fetch(`http://localhost:${port}/api/comments`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ comments }),
+        body: JSON.stringify({ threads: comments.map(toThread) }),
       });
 
       // Then get the output
@@ -1014,7 +981,7 @@ describe('Server Integration Tests', () => {
       vi.useFakeTimers({ toFake: ['Date'] });
       try {
         vi.setSystemTime(Date.now() + 10_000);
-        await fetch(url, { headers: { 'x-difit-agent': 'pi' } });
+        await fetch(url, { headers: { 'x-reins-agent': 'pi' } });
       } finally {
         vi.useRealTimers();
       }
@@ -1033,7 +1000,7 @@ describe('Server Integration Tests', () => {
       await read('?agent=1');
       await fetch(`${url}/idle`, { method: 'POST' });
       await fetch(`http://localhost:${port}/api/comments-json`, {
-        headers: { 'x-difit-agent': 'pi' },
+        headers: { 'x-reins-agent': 'pi' },
       });
 
       expect((await read()).working).toBe(false);
@@ -1092,7 +1059,7 @@ describe('Server Integration Tests', () => {
       await fetch(`http://localhost:${port}/api/comments`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ comments }),
+        body: JSON.stringify({ threads: comments.map(toThread) }),
       });
 
       // Then get the output
@@ -1177,7 +1144,7 @@ describe('Server Integration Tests', () => {
       await fetch(`http://localhost:${port}/api/comments`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ comments }),
+        body: JSON.stringify({ threads: comments.map(toThread) }),
       });
 
       const response = await fetch(`http://localhost:${port}/api/comments-json`);
@@ -1329,19 +1296,19 @@ describe('Server Integration Tests', () => {
     });
 
     describe('user settings API', () => {
-      const originalConfigDir = process.env.DIFIT_CONFIG_DIR;
+      const originalConfigDir = process.env.REINS_CONFIG_DIR;
       let configDir: string;
 
       beforeEach(async () => {
-        configDir = await fs.mkdtemp(join(tmpdir(), 'difit-user-settings-'));
-        process.env.DIFIT_CONFIG_DIR = configDir;
+        configDir = await fs.mkdtemp(join(tmpdir(), 'reins-user-settings-'));
+        process.env.REINS_CONFIG_DIR = configDir;
       });
 
       afterEach(async () => {
         if (originalConfigDir === undefined) {
-          delete process.env.DIFIT_CONFIG_DIR;
+          delete process.env.REINS_CONFIG_DIR;
         } else {
-          process.env.DIFIT_CONFIG_DIR = originalConfigDir;
+          process.env.REINS_CONFIG_DIR = originalConfigDir;
         }
         await fs.rm(configDir, { recursive: true, force: true });
       });
@@ -1586,8 +1553,8 @@ describe('Server Integration Tests', () => {
       const html = await response.text();
 
       expect(response.ok).toBe(true);
-      expect(html).toContain('difit - Dev Mode');
-      expect(html).toContain('difit development mode');
+      expect(html).toContain('reins - Dev Mode');
+      expect(html).toContain('reins development mode');
     });
 
     it('serves static files in production mode', async () => {
@@ -1620,32 +1587,6 @@ describe('Server Integration Tests', () => {
       const response = await fetch(`http://localhost:${result.port}/not-a-route`);
 
       expect(response.status).toBe(404);
-    });
-  });
-
-  describe('Revision options API', () => {
-    it('returns available revisions', async () => {
-      const result = await startServer({
-        selection: { targetCommitish: 'HEAD', baseCommitish: 'HEAD^' },
-      });
-      servers.push(result.server);
-
-      const response = await fetch(`http://localhost:${result.port}/api/revisions`);
-      const data = (await response.json()) as any;
-
-      expect(response.ok).toBe(true);
-      expect(data.specialOptions).toHaveLength(3);
-      expect(data.specialOptions).not.toContainEqual({
-        value: 'merge-base',
-        label: 'Merge Base',
-      });
-      expect(data.branches).toEqual([{ name: 'main', current: true }]);
-      expect(data.commits).toEqual([
-        { hash: 'abc1234', shortHash: 'abc1234', message: 'Test commit' },
-      ]);
-      expect(data.originDefaultBranch).toBe('origin/main');
-      expect(data.resolvedBase).toBe('abc1234');
-      expect(data.resolvedTarget).toBe('def5678');
     });
   });
 

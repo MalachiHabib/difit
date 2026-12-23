@@ -32,7 +32,6 @@ export function useViewedFiles(
   baseCommitish?: string,
   targetCommitish?: string,
   currentCommitHash?: string,
-  branchToHash?: Map<string, string>,
   initialFiles?: DiffFile[],
   repositoryId?: string,
   autoViewedPatterns: string[] = [],
@@ -63,7 +62,6 @@ export function useViewedFiles(
       baseCommitish,
       targetCommitish,
       currentCommitHash,
-      branchToHash,
       repositoryId,
       baseMode,
     );
@@ -162,7 +160,6 @@ export function useViewedFiles(
           targetCommitish,
           updatedRecords,
           currentCommitHash,
-          branchToHash,
           repositoryId,
           baseMode,
         );
@@ -184,15 +181,7 @@ export function useViewedFiles(
       cancelled = true;
     };
     // oxlint-disable-next-line react/exhaustive-deps
-  }, [
-    baseCommitish,
-    targetCommitish,
-    currentCommitHash,
-    branchToHash,
-    repositoryId,
-    viewedFilesKey,
-    baseMode,
-  ]); // initialFiles and autoViewedPatterns intentionally omitted to run only on diff init
+  }, [baseCommitish, targetCommitish, currentCommitHash, repositoryId, viewedFilesKey, baseMode]); // initialFiles and autoViewedPatterns intentionally omitted to run only on diff init
 
   // Save viewed files to storage
   const saveViewedFiles = useCallback(
@@ -204,13 +193,12 @@ export function useViewedFiles(
         targetCommitish,
         newRecords,
         currentCommitHash,
-        branchToHash,
         repositoryId,
         baseMode,
       );
       setViewedFileRecords(newRecords);
     },
-    [baseCommitish, targetCommitish, currentCommitHash, branchToHash, repositoryId, baseMode],
+    [baseCommitish, targetCommitish, currentCommitHash, repositoryId, baseMode],
   );
 
   // Convert records to Set of file paths for easy checking

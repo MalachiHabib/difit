@@ -60,7 +60,7 @@ describe('looking closer', () => {
   const output = async () => (await fetch(`${base}/api/comments-output`)).text();
 
   beforeEach(async () => {
-    repo = mkdtempSync(join(tmpdir(), 'difit-looks-'));
+    repo = mkdtempSync(join(tmpdir(), 'reins-looks-'));
     git('init', '-q');
     git('config', 'user.email', 'test@example.com');
     git('config', 'user.name', 'Test');

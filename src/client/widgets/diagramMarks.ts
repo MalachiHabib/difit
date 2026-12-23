@@ -57,11 +57,11 @@ export function linkDiagramToFiles(
     if (!file) continue;
 
     hasLinks = true;
-    if (!element.classList.contains('node')) element.classList.add('difit-actor');
+    if (!element.classList.contains('node')) element.classList.add('reins-actor');
     if (!DIAGRAM_MARKS.some((mark) => element.classList.contains(mark))) {
       element.classList.add(MARK_FOR_STATUS[file.status]);
     }
-    element.classList.add('difit-file-link');
+    element.classList.add('reins-file-link');
     element.setAttribute('role', 'link');
     element.setAttribute('tabindex', '0');
     element.setAttribute('aria-label', `Open ${file.path}`);

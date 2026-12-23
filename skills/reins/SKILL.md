@@ -1,39 +1,39 @@
 ---
-name: difit
-description: The difit toolbox. What difit (a local diff viewer for reviewing with an agent) can do, when each feature helps, and how this user wants to work with it in this repo. Read before any steer or peer review, or when the user asks what difit can do or wants to change how reviews work.
+name: reins
+description: The reins toolbox. What reins (a local diff viewer for reviewing with an agent) can do, when each feature helps, and how this user wants to work with it in this repo. Read before any steer or peer review, or when the user asks what reins can do or wants to change how reviews work.
 ---
 
-# difit
+# reins
 
-difit is a toolbox. It doesn't decide how the user works; the user does, once per repo.
+reins is a toolbox. It doesn't decide how the user works; the user does, once per repo.
 
 ## The toolbox
 
 Pick what helps this change. Nothing here is required.
 
-- **Review a diff:** `difit . <base> --background` opens a review. `--comment` preloads threads on
+- **Review a diff:** `reins . <base> --background` opens a review. `--comment` preloads threads on
   lines, `--widget-file` attaches a diagram, Markdown or a plan page, `--title` and `--description`
   label it, `--view file` opens every file whole rather than as a diff (comments on any line come
   back like diff comments). Use File view when the whole file matters more
   than the change. Run as many reviews as you like.
-- **One hub:** `difit hub --ensure` starts the hub if it isn't running and prints its URL. It lists
+- **One hub:** `reins hub --ensure` starts the hub if it isn't running and prints its URL. It lists
   every running review. A launch prints `hubUrl`, the hub link to that review.
-- **Talk on lines:** `difit comment wait` blocks until the user presses **Send**.
+- **Talk on lines:** `reins comment wait` blocks until the user presses **Send**.
   `comment add`, `ack`, `get` and `remove` answer, mark done and tidy threads.
 - **Talk about the whole change:** a thread with `"filePath": "general"` shows at the top of
   **Files changed**, and the user can reply to it. Use it for a point that belongs to no single line.
-- **Rounds:** each send is a round. difit shows what changed in the code by itself, and opens the
+- **Rounds:** each send is a round. reins shows what changed in the code by itself, and opens the
   round to the user once you run `comment wait --after <n>` again.
 - **Commit and push:** once every comment is settled, the last round's **Wrap up** offers **Commit**:
-  propose a message with `difit commit propose`, and commit once they approve it. Then it asks
+  propose a message with `reins commit propose`, and commit once they approve it. Then it asks
   whether to push. Push only when they say so.
 - **Look closer:** `d` on a line, or **Look closer** in a comment box, shows the code with what uses it
   and what it uses, and the user can ask you about it there. A question reaches your
-  `difit comment wait` without starting a round; answer with `difit look answer`. They turn an answer
+  `reins comment wait` without starting a round; answer with `reins look answer`. They turn an answer
   into a comment with **Build this**.
-- **Hide noise:** `difit noise hide '<glob>'` hides files from this repo's diffs, in every worktree.
+- **Hide noise:** `reins noise hide '<glob>'` hides files from this repo's diffs, in every worktree.
   Use it when the user asks, or offer it for generated files that bury the change.
-- **Widgets:** `difit widget check <files>` checks them; `difit widget attach --port <p> <files>` adds
+- **Widgets:** `reins widget check <files>` checks them; `reins widget attach --port <p> <files>` adds
   them to a running review, such as a Markdown summary page. Edits to an attached file show live.
 - **Diagrams:** a widget that shows how parts fit together (below). Use one when a change crosses
   modules, when order matters, or when the user asks to see something. Skip it for a change that
@@ -43,26 +43,26 @@ Pick what helps this change. Nothing here is required.
 ## Commands
 
 ```sh
-difit                      # review HEAD in the browser
-difit . main               # review the working tree against main
-difit . main --view file   # the same, every file shown whole
-difit hub                  # one window over every running review (port: $DIFIT_HUB_PORT or 4960)
+reins                      # review HEAD in the browser
+reins . main               # review the working tree against main
+reins . main --view file   # the same, every file shown whole
+reins hub                  # one window over every running review (port: $REINS_HUB_PORT or 4960)
 ```
 
 | Command                                         | What it does                                         |
 | ----------------------------------------------- | ---------------------------------------------------- |
-| `difit . <base> --background`                   | Open a review, print `{ port, url, pid, hubUrl }`    |
-| `difit . <base> --view file`                    | Open it with every file shown whole, not as a diff   |
-| `difit hub --ensure`                            | Start the hub if it isn't running, print its URL     |
-| `difit comment wait --port <p>`                 | Wait for **Send**, print the comments                |
-| `difit comment add / ack / get / remove`        | Answer, mark done, read and tidy threads             |
-| `difit commit propose --port <p> --message <m>` | Propose a commit message for approval                |
-| `difit look answer --port <p> <id> '<md>'`      | Answer a question asked while looking closer at code |
-| `difit noise hide --port <p> '<glob>'`          | Hide files from this repo's diffs, in every worktree |
-| `difit widget check <files>`                    | Check a diagram, Markdown or plan page widget        |
-| `difit widget attach --port <p> <files>`        | Add widget files to a running review                 |
+| `reins . <base> --background`                   | Open a review, print `{ port, url, pid, hubUrl }`    |
+| `reins . <base> --view file`                    | Open it with every file shown whole, not as a diff   |
+| `reins hub --ensure`                            | Start the hub if it isn't running, print its URL     |
+| `reins comment wait --port <p>`                 | Wait for **Send**, print the comments                |
+| `reins comment add / ack / get / remove`        | Answer, mark done, read and tidy threads             |
+| `reins commit propose --port <p> --message <m>` | Propose a commit message for approval                |
+| `reins look answer --port <p> <id> '<md>'`      | Answer a question asked while looking closer at code |
+| `reins noise hide --port <p> '<glob>'`          | Hide files from this repo's diffs, in every worktree |
+| `reins widget check <files>`                    | Check a diagram, Markdown or plan page widget        |
+| `reins widget attach --port <p> <files>`        | Add widget files to a running review                 |
 
-Run `difit <command> --help` for every option.
+Run `reins <command> --help` for every option.
 
 ## Diagrams
 
@@ -72,8 +72,8 @@ module or outside system the change touches, one arrow per call labelled with th
 change in colour. Use a `dynamic view` for a flow in call order or for an alternative. Style the
 relation under discussion with `include a -> b with { color red line dashed }`.
 
-Run `difit widget check` until `OK`, then attach the file. It reloads live, so add later views to
-the same file. In a comment, a view's name in backticks (`` `authFlow` ``) opens it. difit keeps the
+Run `reins widget check` until `OK`, then attach the file. It reloads live, so add later views to
+the same file. In a comment, a view's name in backticks (`` `authFlow` ``) opens it. reins keeps the
 diagram as it was at each send, so a round shows the views it added or changed.
 
 Link each view to the code so it opens from a **◇ Diagram** chip on that code, and so hovering
@@ -91,7 +91,7 @@ steer review, a change they ask for on the diagram is a change to the code: upda
 ## Ask how they want to work
 
 Read the repo's agent instructions (CLAUDE.md, AGENTS.md or similar). If they don't already say
-how to work with difit, show the user the toolbox in a few lines and ask, in one message, only what
+how to work with reins, show the user the toolbox in a few lines and ask, in one message, only what
 you can't work out from the repo:
 
 - Which branch do reviews compare against, and how are branches named?
@@ -100,6 +100,6 @@ you can't work out from the repo:
 - What should a review open with: questions on lines, a short verdict, a diagram, nothing?
 - Anything to always hide from diffs?
 
-Offer to save the answers in a short "Working with difit" section of the repo's agent instructions,
+Offer to save the answers in a short "Working with reins" section of the repo's agent instructions,
 using their words, and save only what they agree to. Leave out anything they didn't answer. Follow
 the section on every review after that.

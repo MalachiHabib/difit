@@ -1,4 +1,4 @@
-const OPEN_DIAGRAM = 'difit:open-diagram';
+const OPEN_DIAGRAM = 'reins:open-diagram';
 
 /** Which diagram view to open, and for an earlier round, the diagram source as it was then. */
 export type OpenDiagramRequest = { viewId: string; source?: string; label?: string };

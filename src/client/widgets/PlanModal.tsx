@@ -31,7 +31,7 @@ export function numberPlanBlocks(doc: Document): HTMLElement[] {
   const blocks = [...doc.querySelectorAll<HTMLElement>(BLOCK_SELECTOR)].filter(
     (block) => !block.parentElement?.closest(BLOCK_SELECTOR),
   );
-  blocks.forEach((block, index) => block.setAttribute('data-difit-block', String(index + 1)));
+  blocks.forEach((block, index) => block.setAttribute('data-reins-block', String(index + 1)));
   return blocks;
 }
 
@@ -74,8 +74,8 @@ export function PlanModal({ plans, onClose, comments, focus }: PlanModalProps) {
 
   useEffect(() => {
     const lines = new Set(commentedLines.split(','));
-    frameDoc?.querySelectorAll<HTMLElement>('[data-difit-block]').forEach((block) => {
-      block.toggleAttribute('data-difit-commented', lines.has(block.dataset.difitBlock ?? ''));
+    frameDoc?.querySelectorAll<HTMLElement>('[data-reins-block]').forEach((block) => {
+      block.toggleAttribute('data-reins-commented', lines.has(block.dataset.reinsBlock ?? ''));
     });
   }, [frameDoc, commentedLines]);
 
@@ -184,7 +184,7 @@ function attachBlockComments(doc: Document, onAdd: (line: number, snapshot: stri
 
   const button = doc.createElement('button');
   button.type = 'button';
-  button.className = 'difit-add';
+  button.className = 'reins-add';
   button.textContent = '+';
   button.title = 'Comment on this block';
   doc.body.append(button);
@@ -197,7 +197,7 @@ function attachBlockComments(doc: Document, onAdd: (line: number, snapshot: stri
   doc.addEventListener('mouseover', (event) => {
     window.clearTimeout(hideTimer);
     if (event.target === button) return;
-    const block = (event.target as Element).closest<HTMLElement>('[data-difit-block]');
+    const block = (event.target as Element).closest<HTMLElement>('[data-reins-block]');
     // A short delay lets the pointer cross the gap between a block and its button.
     if (!block) {
       hideTimer = window.setTimeout(hide, 300);
@@ -213,7 +213,7 @@ function attachBlockComments(doc: Document, onAdd: (line: number, snapshot: stri
   button.addEventListener('click', () => {
     if (!hovered) return;
     onAdd(
-      Number(hovered.dataset.difitBlock),
+      Number(hovered.dataset.reinsBlock),
       (hovered.innerText || hovered.textContent || '').trim().slice(0, SNAPSHOT_LENGTH),
     );
   });
@@ -227,23 +227,23 @@ function frameStyle(): string {
   }
   const accent = color('--color-yellow-btn-border', '#d4a72c');
   return `
-    .difit-add { position: fixed; display: none; z-index: 2147483647; width: 22px; height: 22px;
+    .reins-add { position: fixed; display: none; z-index: 2147483647; width: 22px; height: 22px;
       padding: 0; border-radius: 4px; cursor: pointer; font: 600 16px/20px system-ui, sans-serif;
       background: ${color('--color-yellow-btn-bg', '#fef3c7')}; color: ${color('--color-yellow-btn-text', '#92400e')};
       border: 1px solid ${accent}; }
-    .difit-add:hover { transform: scale(1.1); }
-    [data-difit-commented] { box-shadow: -6px 0 0 -2px ${accent}; }
-    [data-difit-flash] { outline: 2px solid ${accent}; outline-offset: 2px; transition: outline-color 0.3s; }
+    .reins-add:hover { transform: scale(1.1); }
+    [data-reins-commented] { box-shadow: -6px 0 0 -2px ${accent}; }
+    [data-reins-flash] { outline: 2px solid ${accent}; outline-offset: 2px; transition: outline-color 0.3s; }
   `;
 }
 
 /** Scrolls the page to a block and outlines it for a moment. If the block is missing, does nothing. */
 function flashBlock(doc: Document, line: number) {
-  const block = doc.querySelector<HTMLElement>(`[data-difit-block="${line}"]`);
+  const block = doc.querySelector<HTMLElement>(`[data-reins-block="${line}"]`);
   if (!block) return;
   block.scrollIntoView({ behavior: 'smooth', block: 'center' });
-  block.setAttribute('data-difit-flash', '');
-  window.setTimeout(() => block.removeAttribute('data-difit-flash'), 1500);
+  block.setAttribute('data-reins-flash', '');
+  window.setTimeout(() => block.removeAttribute('data-reins-flash'), 1500);
 }
 
 /** The block a thread points at. */
