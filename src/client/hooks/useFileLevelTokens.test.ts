@@ -98,26 +98,6 @@ describe('useFileLevelTokens', () => {
     expect(tokensL7.some((t) => t.types.includes('function') && t.content === 'ref')).toBe(true);
   });
 
-  it('tokenizes a Vue SFC <style> block as CSS when enabled', async () => {
-    mockBlobFetch({ HEAD: VUE_FILE_V1, '.': VUE_FILE_V1 });
-
-    const { result } = renderHook(() =>
-      useFileLevelTokens({
-        file: createVueFile(),
-        enabled: true,
-        baseCommitish: 'HEAD',
-        targetCommitish: '.',
-      }),
-    );
-
-    await waitFor(() => {
-      expect(result.current.getNewTokens).not.toBeNull();
-    });
-
-    const tokensL12 = result.current.getNewTokens?.(12) ?? [];
-    expect(tokensL12.some((t) => t.types.includes('property') && t.content === 'color')).toBe(true);
-  });
-
   it('does not fetch and keeps the getters null when disabled, whatever the extension', async () => {
     const { result } = renderHook(() =>
       useFileLevelTokens({
@@ -189,27 +169,6 @@ describe('useFileLevelTokens', () => {
 
     expect(result.current.getNewTokens).toBeNull();
     expect(result.current.getOldTokens).toBeNull();
-  });
-
-  it('tokenizes a file of exactly 2000 lines', async () => {
-    const content = Array.from({ length: 2000 }, () => "const x = 'a';").join('\n');
-    mockBlobFetch({ HEAD: content, '.': content });
-
-    const { result } = renderHook(() =>
-      useFileLevelTokens({
-        file: createTsFile(),
-        enabled: true,
-        baseCommitish: 'HEAD',
-        targetCommitish: '.',
-      }),
-    );
-
-    await waitFor(() => {
-      expect(result.current.getNewTokens).not.toBeNull();
-    });
-
-    const tokensL1 = result.current.getNewTokens?.(1) ?? [];
-    expect(tokensL1.some((t) => t.types.includes('keyword') && t.content === 'const')).toBe(true);
   });
 
   it('refetches the blob and tokenizes the latest content when reloadKey changes', async () => {

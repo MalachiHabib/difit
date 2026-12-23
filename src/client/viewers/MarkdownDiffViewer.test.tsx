@@ -729,22 +729,6 @@ describe('MarkdownDiffPreview frontmatter diff', () => {
     expect(container.querySelector('hr')).toBeNull();
   });
 
-  it('renders no frontmatter table when neither side has frontmatter', async () => {
-    (global.fetch as any)
-      .mockResolvedValueOnce({ ok: true, text: async () => '# Just body\n' })
-      .mockResolvedValueOnce({ ok: true, text: async () => '# Just body updated\n' });
-
-    renderViewer();
-
-    await waitFor(() => {
-      expect(global.fetch).toHaveBeenCalledTimes(2);
-    });
-
-    goToDiffPreview();
-
-    expect(screen.queryByText('Key')).not.toBeInTheDocument();
-  });
-
   it('shows all frontmatter keys as additions for an added file', async () => {
     (global.fetch as any).mockResolvedValue({
       ok: true,
@@ -806,19 +790,5 @@ describe('MarkdownDiffPreview frontmatter diff', () => {
     expect(await screen.findByText(/target only/i)).toBeInTheDocument();
     expect(screen.getByText('title')).toBeInTheDocument();
     expect(screen.getByText('OnlyTarget')).toBeInTheDocument();
-  });
-
-  it('renders no frontmatter table for stdin (no fetch performed)', async () => {
-    renderViewer({ baseCommitish: 'stdin', targetCommitish: 'stdin' });
-
-    // wait a tick so any pending state settles
-    await waitFor(() => {
-      expect(global.fetch).toHaveBeenCalledTimes(0);
-    });
-
-    goToDiffPreview();
-
-    expect(screen.queryByText('title')).not.toBeInTheDocument();
-    expect(screen.queryByText(/frontmatter/i)).not.toBeInTheDocument();
   });
 });

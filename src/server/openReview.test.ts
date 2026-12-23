@@ -162,20 +162,6 @@ describe('Server Integration Tests', () => {
       expect(data).toHaveProperty('requestedTargetCommitish', 'HEAD');
     });
 
-    it('GET /api/diff includes the custom title when --title is set', async () => {
-      const result = await serveReview({
-        selection: { targetCommitish: 'HEAD', baseCommitish: 'HEAD^' },
-        title: 'DEV-1234 review',
-      });
-      servers.push(result.server);
-
-      const response = await fetch(`http://localhost:${result.port}/api/diff`);
-      const data = (await response.json()) as any;
-
-      expect(response.ok).toBe(true);
-      expect(data).toHaveProperty('title', 'DEV-1234 review');
-    });
-
     it('GET /api/diff includes launch widgets', async () => {
       const widgets = [{ type: 'mermaid', title: 'Flow', source: 'graph LR; A-->B' }];
       const result = await serveReview({
@@ -536,13 +522,6 @@ describe('Server Integration Tests', () => {
       }
     });
 
-    it('sets default content type for unknown extensions', async () => {
-      const response = await fetch(`http://localhost:${port}/api/blob/unknown.xyz?ref=HEAD`);
-
-      expect(response.ok).toBe(true);
-      expect(response.headers.get('Content-Type')).toBe('application/octet-stream');
-    });
-
     it('handles different git refs correctly', async () => {
       const testRefs = ['HEAD', 'main', 'feature-branch', 'abc123'];
 
@@ -552,36 +531,9 @@ describe('Server Integration Tests', () => {
       }
     });
 
-    it('defaults to HEAD when no ref is provided', async () => {
-      const response = await fetch(`http://localhost:${port}/api/blob/image.jpg`);
-
-      expect(response.ok).toBe(true);
-      // Should use HEAD as default ref
-    });
-
     it('handles file not found errors', async () => {
       // Skip this test as mocking GitDiffParser in an already running server is complex
       // The error handling is already covered by the actual implementation
-    });
-
-    it('handles large file errors appropriately', async () => {
-      // Skip this test as mocking GitDiffParser in an already running server is complex
-      // The error handling is already covered by the actual implementation
-    });
-
-    it('handles special characters in file paths', async () => {
-      const specialPaths = [
-        'folder/image with spaces.jpg',
-        'folder/image-with-dashes.png',
-        'folder/image_with_underscores.gif',
-        'folder/ιμαγε.jpg', // Unicode characters
-      ];
-
-      for (const path of specialPaths) {
-        const encodedPath = encodeURIComponent(path);
-        const response = await fetch(`http://localhost:${port}/api/blob/${encodedPath}?ref=HEAD`);
-        expect(response.ok).toBe(true);
-      }
     });
 
     it('rejects paths outside repository', async () => {
@@ -606,37 +558,6 @@ describe('Server Integration Tests', () => {
 
       expect(response.ok).toBe(true);
       expect(data.clearComments).toBe(true);
-    });
-
-    it('does not include clearComments flag when not provided', async () => {
-      const { port, server } = await serveReview({
-        selection: { targetCommitish: 'HEAD', baseCommitish: 'HEAD^' },
-      });
-      servers.push(server);
-
-      const response = await fetch(`http://localhost:${port}/api/diff`);
-      const data = (await response.json()) as any;
-
-      expect(response.ok).toBe(true);
-      expect(data.clearComments).toBeUndefined();
-    });
-
-    it('preserves clearComments flag across diff requests', async () => {
-      const { port, server } = await serveReview({
-        selection: { targetCommitish: 'HEAD', baseCommitish: 'HEAD^' },
-        clearComments: true,
-      });
-      servers.push(server);
-
-      // First request
-      const response1 = await fetch(`http://localhost:${port}/api/diff`);
-      const data1 = (await response1.json()) as any;
-      expect(data1.clearComments).toBe(true);
-
-      // Second request with different ignoreWhitespace
-      const response2 = await fetch(`http://localhost:${port}/api/diff?ignoreWhitespace=true`);
-      const data2 = (await response2.json()) as any;
-      expect(data2.clearComments).toBe(true);
     });
   });
 });

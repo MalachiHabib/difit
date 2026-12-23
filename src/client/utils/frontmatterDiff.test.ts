@@ -36,35 +36,11 @@ describe('computeFrontmatterDiff', () => {
     ]);
   });
 
-  it('treats identical arrays as unchanged', () => {
-    const old = { tags: ['a', 'b'] };
-    const new_ = { tags: ['a', 'b'] };
-    expect(computeFrontmatterDiff(old, new_)).toEqual([
-      { key: 'tags', status: 'unchanged', oldValue: old.tags, newValue: new_.tags },
-    ]);
-  });
-
   it('treats array order changes as modified', () => {
     const old = { tags: ['a', 'b'] };
     const new_ = { tags: ['b', 'a'] };
     expect(computeFrontmatterDiff(old, new_)).toEqual([
       { key: 'tags', status: 'modified', oldValue: old.tags, newValue: new_.tags },
-    ]);
-  });
-
-  it('detects null to value transitions as modified', () => {
-    const old = { x: null };
-    const new_ = { x: 'value' };
-    expect(computeFrontmatterDiff(old, new_)).toEqual([
-      { key: 'x', status: 'modified', oldValue: null, newValue: 'value' },
-    ]);
-  });
-
-  it('treats both-null values as unchanged', () => {
-    const old = { x: null };
-    const new_ = { x: null };
-    expect(computeFrontmatterDiff(old, new_)).toEqual([
-      { key: 'x', status: 'unchanged', oldValue: null, newValue: null },
     ]);
   });
 

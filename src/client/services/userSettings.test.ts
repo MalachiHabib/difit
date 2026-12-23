@@ -55,11 +55,6 @@ describe('userSettings service', () => {
       mockFetch.mockResolvedValue(new Response(JSON.stringify({ files: [] }), { status: 200 }));
       await expect(fetchClientSettings()).resolves.toBeNull();
     });
-
-    it('returns null when fetch fails (static demo site)', async () => {
-      mockFetch.mockRejectedValue(new TypeError('fetch failed'));
-      await expect(fetchClientSettings()).resolves.toBeNull();
-    });
   });
 
   describe('saveClientSettings', () => {

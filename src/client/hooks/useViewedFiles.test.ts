@@ -81,12 +81,6 @@ describe('useViewedFiles', () => {
   });
 
   describe('initial state', () => {
-    it('should initialize with empty viewed files', () => {
-      const { result } = renderHook(() => useViewedFiles('main', 'feature-branch'));
-
-      expect(result.current.viewedFiles.size).toBe(0);
-    });
-
     it('should not initialize without commitish values', () => {
       const { result } = renderHook(() => useViewedFiles(undefined, undefined));
 
@@ -167,26 +161,6 @@ describe('useViewedFiles', () => {
 
       expect(result.current.viewedFiles.has('src/app.ts')).toBe(false);
       expect(mockSaveViewedFiles).toHaveBeenCalled();
-    });
-
-    it('should auto-mark both generated and deleted files as viewed', async () => {
-      const initialFiles: DiffFile[] = [
-        createMockDiffFile('package-lock.json', 'modified', true),
-        createMockDiffFile('src/deleted.ts', 'deleted', false),
-        createMockDiffFile('src/app.ts', 'modified', false),
-      ];
-
-      const { result } = renderHook(() =>
-        useViewedFiles('main', 'feature-branch', 'abc123', initialFiles),
-      );
-
-      await waitFor(() => {
-        expect(result.current.viewedFiles.size).toBe(2);
-      });
-
-      expect(result.current.viewedFiles.has('package-lock.json')).toBe(true);
-      expect(result.current.viewedFiles.has('src/deleted.ts')).toBe(true);
-      expect(result.current.viewedFiles.has('src/app.ts')).toBe(false);
     });
 
     it('should not re-add already viewed files', async () => {

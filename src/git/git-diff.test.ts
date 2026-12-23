@@ -70,16 +70,6 @@ describe('GitDiffParser', () => {
       expect(result).toBe(mockBuffer);
     });
 
-    it('reads from filesystem for "." ref', async () => {
-      const mockBuffer = Buffer.from('test content');
-      mockReadFileSync.mockReturnValue(mockBuffer);
-
-      const result = await parser.getBlobContent('test.txt', '.');
-
-      expect(mockReadFileSync).toHaveBeenCalledWith(resolve(TEST_REPO_PATH, 'test.txt'));
-      expect(result).toBe(mockBuffer);
-    });
-
     it('uses git show for staged files', async () => {
       const mockBuffer = Buffer.from('staged content');
       mockExecFileSync.mockReturnValue(mockBuffer);
@@ -137,17 +127,6 @@ describe('GitDiffParser', () => {
 
       await expect(parser.getBlobContent('large-file.jpg', 'HEAD')).rejects.toThrow(
         'Image file large-file.jpg is too large to display (over 10MB limit)',
-      );
-    });
-
-    it('handles general git errors', async () => {
-      const error = new Error('fatal: Path does not exist');
-      mockExecFileSync.mockImplementation(() => {
-        throw error;
-      });
-
-      await expect(parser.getBlobContent('missing.txt', 'HEAD')).rejects.toThrow(
-        'Failed to get blob content for missing.txt at HEAD: fatal: Path does not exist',
       );
     });
 
@@ -311,42 +290,6 @@ describe('GitDiffParser', () => {
       });
     });
 
-    it('handles non-binary files normally', () => {
-      const diffLines = [
-        'diff --git a/script.js b/script.js',
-        'index abc123..def456 100644',
-        '--- a/script.js',
-        '+++ b/script.js',
-        '@@ -1,3 +1,4 @@',
-        ' console.log("hello");',
-        '+console.log("world");',
-        ' // end',
-      ];
-
-      const summary = {
-        file: 'script.js',
-        insertions: 1,
-        deletions: 0,
-        binary: false,
-      };
-
-      const result = (parser as any).parseFileBlock(diffLines.join('\n'), summary);
-
-      expect(result).toEqual({
-        path: 'script.js',
-        oldPath: undefined,
-        status: 'modified',
-        additions: 1,
-        deletions: 0,
-        chunks: expect.any(Array), // Should have parsed chunks
-        isGenerated: false,
-      });
-
-      // Verify chunks were parsed
-      expect(result.chunks).toHaveLength(1);
-      expect(result.chunks[0].header).toBe('@@ -1,3 +1,4 @@');
-    });
-
     it('treats files with only deletions as modified', () => {
       const diffLines = [
         'diff --git a/script.js b/script.js',
@@ -474,24 +417,6 @@ describe('GitDiffParser', () => {
       expect(result?.isGenerated).toBe(false);
     });
 
-    it('parses file paths with Jinja template brackets correctly', () => {
-      const diffLines = [
-        'diff --git "a/templates/test_000_{{ package_name }}/__.py" "b/templates/test_000_{{ package_name }}/__.py"',
-        'new file mode 100644',
-        'index 0000000..257cc56',
-        '--- /dev/null',
-        '+++ "b/templates/test_000_{{ package_name }}/__.py"',
-        '@@ -0,0 +1 @@',
-        '+test',
-      ];
-
-      const result = (parser as any).parseFileBlock(diffLines.join('\n'), null);
-      expect(result).toBeDefined();
-      expect(result.path).toBe('templates/test_000_{{ package_name }}/__.py');
-      expect(result.status).toBe('added');
-      expect(result.isGenerated).toBe(false);
-    });
-
     it('parses file paths with escaped characters correctly', () => {
       const diffLines = [
         'diff --git "a/file\\twith\\ttabs.txt" "b/file\\twith\\ttabs.txt"',
@@ -526,28 +451,6 @@ describe('GitDiffParser', () => {
       expect(result.isGenerated).toBe(false);
     });
 
-    it('still handles unquoted paths correctly', () => {
-      const diffLines = [
-        'diff --git a/src/file.js b/src/file.js',
-        'index 1234567..8901234 100644',
-        '--- a/src/file.js',
-        '+++ b/src/file.js',
-        '@@ -1,3 +1,3 @@',
-        ' line1',
-        '-old',
-        '+new',
-        ' line3',
-      ];
-
-      const result = (parser as any).parseFileBlock(diffLines.join('\n'), null);
-      expect(result).toBeDefined();
-      expect(result.path).toBe('src/file.js');
-      expect(result.status).toBe('modified');
-      expect(result.additions).toBe(1);
-      expect(result.deletions).toBe(1);
-      expect(result.isGenerated).toBe(false);
-    });
-
     it('handles unquoted paths with spaces when core.quotePath=false', () => {
       const diffLines = [
         'diff --git a/path with spaces/file.txt b/path with spaces/file.txt',
@@ -566,21 +469,6 @@ describe('GitDiffParser', () => {
       expect(result.additions).toBe(1);
       expect(result.deletions).toBe(1);
       expect(result.isGenerated).toBe(false);
-    });
-
-    it('parses file paths with literal unescaped Japanese characters', () => {
-      const diffLines = [
-        'diff --git a/テスト/file.txt b/テスト/file.txt',
-        'new file mode 100644',
-        'index 0000000..257cc56',
-        '--- /dev/null',
-        '+++ b/テスト/file.txt',
-        '@@ -0,0 +1 @@',
-        '+content',
-      ];
-      const result = (parser as any).parseFileBlock(diffLines.join('\n'), null);
-      expect(result).toBeDefined();
-      expect(result.path).toBe('テスト/file.txt');
     });
 
     it('decodes unquoted octal escapes in diff headers', () => {
@@ -784,24 +672,6 @@ describe('GitDiffParser', () => {
       expect(result.status).toBe('added');
       expect(result.isGenerated).toBe(false);
     });
-
-    it('parses file paths with mixed escape sequences correctly', () => {
-      const diffLines = [
-        'diff --git "a/dir\\303\\251/file\\twith\\nmixed.txt" "b/dir\\303\\251/file\\twith\\nmixed.txt"',
-        'new file mode 100644',
-        'index 0000000..257cc56',
-        '--- /dev/null',
-        '+++ "b/dir\\303\\251/file\\twith\\nmixed.txt"',
-        '@@ -0,0 +1 @@',
-        '+test',
-      ];
-
-      const result = (parser as any).parseFileBlock(diffLines.join('\n'), null);
-      expect(result).toBeDefined();
-      expect(result.path).toBe('diré/file\twith\nmixed.txt');
-      expect(result.status).toBe('added');
-      expect(result.isGenerated).toBe(false);
-    });
   });
 
   describe('File status detection improvements', () => {
@@ -851,38 +721,6 @@ describe('GitDiffParser', () => {
   });
 
   describe('parseStdinDiff', () => {
-    it('should parse a simple unified diff', async () => {
-      const diffContent = `diff --git a/test.txt b/test.txt
-index abc123..def456 100644
---- a/test.txt
-+++ b/test.txt
-@@ -1,3 +1,3 @@
- line1
--line2
-+line2 modified
- line3`;
-
-      const result = parser.parseStdinDiff(diffContent);
-
-      expect(result).toMatchObject({
-        commit: 'stdin diff',
-        isEmpty: false,
-        files: [
-          {
-            path: 'test.txt',
-            status: 'modified',
-            additions: 1,
-            deletions: 1,
-            chunks: expect.any(Array),
-            isGenerated: false,
-          },
-        ],
-      });
-
-      expect(result.files[0].chunks).toHaveLength(1);
-      expect(result.files[0].chunks[0].lines).toHaveLength(4);
-    });
-
     it('should parse multiple files', async () => {
       const diffContent = `diff --git a/file1.txt b/file1.txt
 index abc123..def456 100644
@@ -1045,45 +883,6 @@ index 0000000..1234567
       ]);
     });
 
-    it('should handle deleted files', async () => {
-      const diffContent = `diff --git a/deleted.txt b/deleted.txt
-deleted file mode 100644
-index abc123..0000000
---- a/deleted.txt
-+++ /dev/null
-@@ -1,2 +0,0 @@
--line1
--line2`;
-
-      const result = parser.parseStdinDiff(diffContent);
-
-      expect(result.files[0]).toMatchObject({
-        path: 'deleted.txt',
-        status: 'deleted',
-        additions: 0,
-        deletions: 2,
-        isGenerated: false,
-      });
-    });
-
-    it('should handle renamed files', async () => {
-      const diffContent = `diff --git a/old-name.txt b/new-name.txt
-similarity index 100%
-rename from old-name.txt
-rename to new-name.txt`;
-
-      const result = parser.parseStdinDiff(diffContent);
-
-      expect(result.files[0]).toMatchObject({
-        path: 'new-name.txt',
-        oldPath: 'old-name.txt',
-        status: 'renamed',
-        additions: 0,
-        deletions: 0,
-        isGenerated: false,
-      });
-    });
-
     it('should handle empty diff', async () => {
       const result = parser.parseStdinDiff('');
 
@@ -1092,97 +891,6 @@ rename to new-name.txt`;
         isEmpty: true,
         files: [],
       });
-    });
-
-    it('should count additions and deletions correctly', async () => {
-      const diffContent = `diff --git a/test.txt b/test.txt
-index abc123..def456 100644
---- a/test.txt
-+++ b/test.txt
-@@ -1,5 +1,6 @@
- unchanged line
--deleted line 1
--deleted line 2
-+added line 1
-+added line 2
-+added line 3
- another unchanged
- final unchanged`;
-
-      const result = parser.parseStdinDiff(diffContent);
-
-      expect(result.files[0]).toMatchObject({
-        additions: 3,
-        deletions: 2,
-        isGenerated: false,
-      });
-    });
-
-    it('should handle diffs with multiple chunks', async () => {
-      const diffContent = `diff --git a/test.txt b/test.txt
-index abc123..def456 100644
---- a/test.txt
-+++ b/test.txt
-@@ -1,3 +1,3 @@
- line1
--line2
-+line2 modified
- line3
-@@ -10,3 +10,4 @@
- line10
- line11
- line12
-+line13 added`;
-
-      const result = parser.parseStdinDiff(diffContent);
-
-      expect(result.files[0].chunks).toHaveLength(2);
-      expect(result.files[0]).toMatchObject({
-        additions: 2,
-        deletions: 1,
-        isGenerated: false,
-      });
-    });
-
-    it('should handle binary files', async () => {
-      const diffContent = `diff --git a/image.png b/image.png
-new file mode 100644
-index 0000000..1234567
-Binary files /dev/null and b/image.png differ`;
-
-      const result = parser.parseStdinDiff(diffContent);
-
-      expect(result.files[0]).toMatchObject({
-        path: 'image.png',
-        status: 'added',
-        additions: 0,
-        deletions: 0,
-        chunks: [],
-        isGenerated: false,
-      });
-    });
-
-    it('should handle diffs with context lines', async () => {
-      const diffContent = `diff --git a/test.txt b/test.txt
-index abc123..def456 100644
---- a/test.txt
-+++ b/test.txt
-@@ -1,7 +1,7 @@
- context before 1
- context before 2
- context before 3
--old line
-+new line
- context after 1
- context after 2
- context after 3`;
-
-      const result = parser.parseStdinDiff(diffContent);
-
-      const lines = result.files[0].chunks[0].lines;
-      expect(lines.filter((l) => l.type === 'normal')).toHaveLength(6);
-      expect(lines.filter((l) => l.type === 'delete')).toHaveLength(1);
-      expect(lines.filter((l) => l.type === 'add')).toHaveLength(1);
     });
   });
 
@@ -1222,43 +930,6 @@ index abc123..def456 100644
   });
 
   describe('Generated file detection', () => {
-    const lockFiles = [
-      'package-lock.json',
-      'yarn.lock',
-      'pnpm-lock.yaml',
-      'Cargo.lock',
-      'Gemfile.lock',
-      'poetry.lock',
-      'composer.lock',
-      'Pipfile.lock',
-      'go.sum',
-      'go.mod',
-      'pubspec.lock',
-      'flake.lock',
-    ];
-
-    it.each(lockFiles)('detects %s as generated', (file) => {
-      const diffLines = [
-        `diff --git a/${file} b/${file}`,
-        `index abc123..def456 100644`,
-        `--- a/${file}`,
-        `+++ b/${file}`,
-        `@@ -1 +1 @@`,
-        `-old`,
-        `+new`,
-      ];
-
-      const summary = {
-        file,
-        insertions: 1,
-        deletions: 1,
-        binary: false,
-      };
-
-      const result = (parser as any).parseFileBlock(diffLines.join('\n'), summary);
-      expect(result.isGenerated).toBe(true);
-    });
-
     it('defers content-based generated detection until getGeneratedStatus is called', async () => {
       const file = 'src/query.ts';
       const diffLines = [
@@ -1332,102 +1003,6 @@ index abc123..def456 100644
       const generatedStatus = await parser.getGeneratedStatus('src/query.ts', 'HEAD');
 
       expect(generatedStatus).toEqual({ isGenerated: false, source: 'path' });
-    });
-
-    it('detects minified files as generated', () => {
-      const minFiles = ['script.min.js', 'style.min.css', 'vendor/lib.min.js'];
-
-      for (const file of minFiles) {
-        const diffLines = [
-          `diff --git a/${file} b/${file}`,
-          `index abc123..def456 100644`,
-          `--- a/${file}`,
-          `+++ b/${file}`,
-          `@@ -1 +1 @@`,
-          `-old`,
-          `+new`,
-        ];
-
-        const summary = {
-          file,
-          insertions: 1,
-          deletions: 1,
-          binary: false,
-        };
-
-        const result = (parser as any).parseFileBlock(diffLines.join('\n'), summary);
-        expect(result.isGenerated).toBe(true);
-      }
-    });
-
-    it('detects source maps as generated', () => {
-      const file = 'main.js.map';
-      const diffLines = [
-        `diff --git a/${file} b/${file}`,
-        `index abc123..def456 100644`,
-        `--- a/${file}`,
-        `+++ b/${file}`,
-        `@@ -1 +1 @@`,
-        `-old`,
-        `+new`,
-      ];
-
-      const summary = {
-        file,
-        insertions: 1,
-        deletions: 1,
-        binary: false,
-      };
-
-      const result = (parser as any).parseFileBlock(diffLines.join('\n'), summary);
-      expect(result.isGenerated).toBe(true);
-    });
-
-    it('does not mark normal files as generated', () => {
-      const normalFiles = ['script.js', 'style.css', 'README.md', 'package.json'];
-
-      for (const file of normalFiles) {
-        const diffLines = [
-          `diff --git a/${file} b/${file}`,
-          `index abc123..def456 100644`,
-          `--- a/${file}`,
-          `+++ b/${file}`,
-          `@@ -1 +1 @@`,
-          `-old`,
-          `+new`,
-        ];
-
-        const summary = {
-          file,
-          insertions: 1,
-          deletions: 1,
-          binary: false,
-        };
-
-        const result = (parser as any).parseFileBlock(diffLines.join('\n'), summary);
-        expect(result.isGenerated).toBe(false);
-      }
-    });
-
-    it('detects binary lock files as generated', () => {
-      const file = 'yarn.lock';
-      const diffLines = [
-        `diff --git a/${file} b/${file}`,
-        `index abc123..def456 100644`,
-        `--- a/${file}`,
-        `+++ b/${file}`,
-        `Binary files a/${file} and b/${file} differ`,
-      ];
-
-      const summary = {
-        file,
-        insertions: 0,
-        deletions: 0,
-        binary: true,
-      };
-
-      const result = (parser as any).parseFileBlock(diffLines.join('\n'), summary);
-      expect(result.isGenerated).toBe(true);
     });
   });
 

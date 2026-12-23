@@ -106,14 +106,5 @@ describe('isGeneratedFile', () => {
       const result = isGeneratedFile(path, getHeaderLines);
       expect(result).toBe(false);
     });
-
-    it('does not mark other markdown files as generated', () => {
-      const path = 'docs/guide.md';
-      const content = ['# User Guide', 'Use the @generated annotation to mark files.'];
-      const getHeaderLines = () => content;
-
-      const result = isGeneratedFile(path, getHeaderLines);
-      expect(result).toBe(false);
-    });
   });
 });

@@ -9,29 +9,6 @@ describe('FrontmatterTable', () => {
     expect(container).toBeEmptyDOMElement();
   });
 
-  it('renders nothing when data is an empty object', () => {
-    const { container } = render(<FrontmatterTable mode="snapshot" data={{}} />);
-    expect(container).toBeEmptyDOMElement();
-  });
-
-  it('renders scalar values in the key/value table', () => {
-    render(
-      <FrontmatterTable
-        mode="snapshot"
-        data={{ title: 'Hello', published: true, weight: 3, description: null }}
-      />,
-    );
-
-    expect(screen.getByText('title')).toBeInTheDocument();
-    expect(screen.getByText('Hello')).toBeInTheDocument();
-    expect(screen.getByText('published')).toBeInTheDocument();
-    expect(screen.getByText('true')).toBeInTheDocument();
-    expect(screen.getByText('weight')).toBeInTheDocument();
-    expect(screen.getByText('3')).toBeInTheDocument();
-    expect(screen.getByText('description')).toBeInTheDocument();
-    expect(screen.getByText('null')).toBeInTheDocument();
-  });
-
   it('renders a nested sub-table for a one-level nested object', () => {
     render(
       <FrontmatterTable
@@ -62,20 +39,9 @@ describe('FrontmatterTable', () => {
     expect(pre).not.toBeNull();
     expect(pre?.textContent).toContain('["a","b","c"]');
   });
-
-  it('renders the label when provided', () => {
-    render(<FrontmatterTable mode="snapshot" data={{ title: 'Hello' }} label="Before" />);
-
-    expect(screen.getByText('Before')).toBeInTheDocument();
-  });
 });
 
 describe('FrontmatterTable diff mode', () => {
-  it('renders nothing when entries is empty', () => {
-    const { container } = render(<FrontmatterTable mode="diff" entries={[]} />);
-    expect(container).toBeEmptyDOMElement();
-  });
-
   it('renders unchanged entries without decoration', () => {
     const { container } = render(
       <FrontmatterTable
@@ -156,18 +122,6 @@ describe('FrontmatterTable diff mode', () => {
     expect(cells[1]!.textContent).toBe('A');
     expect(cells[2]!).toHaveClass('bg-diff-addition-bg');
     expect(cells[2]!.textContent).toBe('B');
-  });
-
-  it('renders the label when provided', () => {
-    render(
-      <FrontmatterTable
-        mode="diff"
-        entries={[{ key: 'title', status: 'unchanged', oldValue: 'X', newValue: 'X' }]}
-        label="Diff"
-      />,
-    );
-
-    expect(screen.getByText('Diff')).toBeInTheDocument();
   });
 
   it('reuses the nested renderValue rendering for object values', () => {

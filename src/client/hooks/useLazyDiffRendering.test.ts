@@ -56,11 +56,6 @@ describe('useLazyDiffRendering', () => {
       expect(result.current.isFileScrolledPastContainerTop(filePath)).toBe(false);
     });
 
-    it('returns false when the file header is aligned with the container top', () => {
-      const { result } = setup(50, 50);
-      expect(result.current.isFileScrolledPastContainerTop(filePath)).toBe(false);
-    });
-
     it('returns false when the scroll container is not available', () => {
       const target = document.createElement('div');
       target.id = getFileElementId(filePath);

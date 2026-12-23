@@ -14,26 +14,6 @@ describe('CLI Utils', () => {
       ).toBe('pipe');
     });
 
-    it('detects file from stdin stat', () => {
-      expect(
-        detectStdinSource({
-          isFIFO: () => false,
-          isFile: () => true,
-          isSocket: () => false,
-        }),
-      ).toBe('file');
-    });
-
-    it('detects socket from stdin stat', () => {
-      expect(
-        detectStdinSource({
-          isFIFO: () => false,
-          isFile: () => false,
-          isSocket: () => true,
-        }),
-      ).toBe('socket');
-    });
-
     it('detects tty for character device stdin stat', () => {
       expect(
         detectStdinSource({

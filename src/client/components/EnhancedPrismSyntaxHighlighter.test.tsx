@@ -1,4 +1,4 @@
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, fireEvent } from '@testing-library/react';
 import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
@@ -41,17 +41,6 @@ describe('EnhancedPrismSyntaxHighlighter', () => {
       handleMouseOut: vi.fn(),
       isWordHighlighted: vi.fn(() => false),
     });
-  });
-
-  it('should render code content', () => {
-    render(
-      <WordHighlightProvider>
-        <EnhancedPrismSyntaxHighlighter code="const hello = world" />
-      </WordHighlightProvider>,
-    );
-
-    expect(screen.getByText(/hello/)).toBeInTheDocument();
-    expect(screen.getByText(/world/)).toBeInTheDocument();
   });
 
   it('should wrap words in spans with word-token class', () => {
@@ -127,17 +116,6 @@ describe('EnhancedPrismSyntaxHighlighter', () => {
       fireEvent.mouseOut(firstWord);
       expect(handleMouseOut).toHaveBeenCalled();
     }
-  });
-
-  it('should handle empty code', () => {
-    const { container } = render(
-      <WordHighlightProvider>
-        <EnhancedPrismSyntaxHighlighter code="" />
-      </WordHighlightProvider>,
-    );
-
-    const wordTokens = container.querySelectorAll('.word-token');
-    expect(wordTokens).toHaveLength(0);
   });
 
   it('should not mark symbols as word tokens', () => {

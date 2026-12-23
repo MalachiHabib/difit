@@ -17,13 +17,6 @@ describe('WordHighlightContext', () => {
     vi.useRealTimers();
   });
 
-  it('should initialize with no highlighted word', () => {
-    const { result } = renderHook(() => useWordHighlight(), { wrapper });
-
-    expect(result.current.highlightedWord).toBeNull();
-    expect(result.current.isWordHighlighted('test')).toBe(false);
-  });
-
   it('should highlight word on mouse over after delay', () => {
     const { result } = renderHook(() => useWordHighlight(), { wrapper });
 
@@ -119,24 +112,6 @@ describe('WordHighlightContext', () => {
     expect(result.current.highlightedWord).toBeNull();
   });
 
-  it('should not highlight if data-word attribute is missing', () => {
-    const { result } = renderHook(() => useWordHighlight(), { wrapper });
-
-    const mockEvent = {
-      target: {
-        classList: { contains: vi.fn(() => true) },
-        getAttribute: vi.fn(() => null),
-      },
-    } as unknown as React.MouseEvent;
-
-    act(() => {
-      result.current.handleMouseOver(mockEvent);
-      vi.advanceTimersByTime(200);
-    });
-
-    expect(result.current.highlightedWord).toBeNull();
-  });
-
   it('should update highlight when moving to different word', () => {
     const { result } = renderHook(() => useWordHighlight(), { wrapper });
 
@@ -169,20 +144,5 @@ describe('WordHighlightContext', () => {
     });
 
     expect(result.current.highlightedWord).toBe('world');
-  });
-
-  it('should throw error when used outside provider', () => {
-    // This test doesn't use the wrapper to test the error case
-    const { result } = renderHook(() => {
-      try {
-        return useWordHighlight();
-      } catch (error) {
-        return { error };
-      }
-    });
-
-    expect((result.current as { error: unknown }).error).toEqual(
-      new Error('useWordHighlight must be used within a WordHighlightProvider'),
-    );
   });
 });

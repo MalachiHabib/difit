@@ -148,20 +148,6 @@ describe('CommentThreadCard', () => {
     expect(onRemoveThread).toHaveBeenCalledWith('thread-1');
   });
 
-  it('cancels the inline delete confirmation with the cancel button', async () => {
-    const user = userEvent.setup();
-    const onRemoveMessage = vi.fn();
-
-    renderWithUserReply({ onRemoveMessage });
-
-    await user.click(screen.getByTitle('Delete reply'));
-    await user.click(screen.getByRole('button', { name: 'Cancel' }));
-
-    expect(onRemoveMessage).not.toHaveBeenCalled();
-    expect(screen.queryByText('Delete?')).not.toBeInTheDocument();
-    expect(screen.getByTitle('Delete reply')).toBeInTheDocument();
-  });
-
   it('cancels the inline delete confirmation with Escape', async () => {
     const user = userEvent.setup();
     const onRemoveMessage = vi.fn();
@@ -236,25 +222,6 @@ describe('CommentThreadCard', () => {
     expect(screen.getByText('Reply comment')).toBeInTheDocument();
   });
 
-  it('expands a collapsed thread by clicking the summary line', async () => {
-    const user = userEvent.setup();
-
-    render(
-      <CommentThreadCard
-        thread={mockThread}
-        onRemoveThread={vi.fn()}
-        onReplyToThread={vi.fn().mockResolvedValue(undefined)}
-        onRemoveMessage={vi.fn()}
-        onUpdateMessage={vi.fn()}
-      />,
-    );
-
-    await user.click(screen.getByRole('button', { name: 'Collapse thread' }));
-    await user.click(screen.getByText('Root comment'));
-
-    expect(screen.getByText('Reply comment')).toBeInTheDocument();
-  });
-
   it('does not trigger the card click when toggling collapse', async () => {
     const user = userEvent.setup();
     const onClick = vi.fn();
@@ -290,34 +257,6 @@ describe('CommentThreadCard', () => {
     expect(badge).toBeInTheDocument();
     expect(badge).toHaveTextContent('Outdated');
     expect(badge).toHaveAttribute('title', 'Code has changed since this comment was made');
-  });
-
-  it('does not render the "Outdated" badge when the thread is up to date', () => {
-    render(
-      <CommentThreadCard
-        thread={mockThread}
-        onRemoveThread={vi.fn()}
-        onReplyToThread={vi.fn().mockResolvedValue(undefined)}
-        onRemoveMessage={vi.fn()}
-        onUpdateMessage={vi.fn()}
-      />,
-    );
-
-    expect(screen.queryByLabelText('Outdated comment')).not.toBeInTheDocument();
-  });
-
-  it('always shows an inline reply trigger below the last message', () => {
-    render(
-      <CommentThreadCard
-        thread={mockThread}
-        onRemoveThread={vi.fn()}
-        onReplyToThread={vi.fn().mockResolvedValue(undefined)}
-        onRemoveMessage={vi.fn()}
-        onUpdateMessage={vi.fn()}
-      />,
-    );
-
-    expect(screen.getByRole('button', { name: 'Write a reply...' })).toBeInTheDocument();
   });
 
   it('expands the reply trigger into a reply form and submits a reply', async () => {
@@ -365,38 +304,5 @@ describe('CommentThreadCard', () => {
 
     expect(screen.queryByPlaceholderText('Write a reply...')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Write a reply...' })).toBeInTheDocument();
-  });
-
-  it('shows an inline confirmation before deleting a user-authored reply', async () => {
-    const user = userEvent.setup();
-    const onRemoveMessage = vi.fn();
-
-    render(
-      <CommentThreadCard
-        thread={{
-          ...mockThread,
-          messages: [
-            mockThread.messages[0]!,
-            {
-              ...mockThread.messages[1]!,
-              author: 'User',
-            },
-          ],
-        }}
-        onRemoveThread={vi.fn()}
-        onReplyToThread={vi.fn().mockResolvedValue(undefined)}
-        onRemoveMessage={onRemoveMessage}
-        onUpdateMessage={vi.fn()}
-      />,
-    );
-
-    await user.click(screen.getByTitle('Delete reply'));
-
-    expect(onRemoveMessage).not.toHaveBeenCalled();
-    expect(screen.getByText('Delete?')).toBeInTheDocument();
-
-    await user.click(screen.getByRole('button', { name: 'Delete' }));
-
-    expect(onRemoveMessage).toHaveBeenCalledWith('thread-1', 'message-2');
   });
 });

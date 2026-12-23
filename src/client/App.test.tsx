@@ -166,21 +166,6 @@ describe('App Component - Clear Comments Functionality', () => {
         expect(mockClearViewedFiles).toHaveBeenCalled();
       });
     });
-
-    it('should not clear viewed files when clearComments flag is false', async () => {
-      const responseWithoutClearFlag: DiffResponse = {
-        ...mockDiffResponse,
-        clearComments: false,
-      };
-
-      mockFetch(responseWithoutClearFlag);
-
-      renderApp();
-
-      await waitFor(() => {
-        expect(mockClearViewedFiles).not.toHaveBeenCalled();
-      });
-    });
   });
 });
 

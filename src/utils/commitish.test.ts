@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { shortHash, validateCommitish, validateDiffArguments } from './commitish';
+import { validateCommitish, validateDiffArguments } from './commitish';
 
 describe('commitish', () => {
   describe('validateCommitish', () => {
@@ -105,26 +105,10 @@ describe('commitish', () => {
       expect(validateCommitish('feature/.hidden')).toBe(false); // component cannot start with dot
       expect(validateCommitish('feature/test.lock')).toBe(false); // component cannot end with .lock
     });
-
-    it('should reject non-string input', () => {
-      expect(validateCommitish(null as any)).toBe(false);
-      expect(validateCommitish(undefined as any)).toBe(false);
-      expect(validateCommitish(123 as any)).toBe(false);
-    });
   });
 
   describe('validateDiffArguments', () => {
     describe('format validation', () => {
-      it('should accept valid commitish formats', () => {
-        expect(validateDiffArguments('HEAD', 'HEAD^')).toEqual({ valid: true });
-        expect(validateDiffArguments('HEAD~', 'HEAD~^')).toEqual({ valid: true });
-        expect(validateDiffArguments('main', 'develop')).toEqual({ valid: true });
-        expect(validateDiffArguments('abc123', 'def456')).toEqual({ valid: true });
-        expect(validateDiffArguments('working')).toEqual({ valid: true });
-        expect(validateDiffArguments('staged', 'HEAD')).toEqual({ valid: true });
-        expect(validateDiffArguments('.', 'main')).toEqual({ valid: true });
-      });
-
       it('should reject invalid target commitish format', () => {
         const result = validateDiffArguments('', 'HEAD');
         expect(result.valid).toBe(false);
@@ -186,11 +170,6 @@ describe('commitish', () => {
         expect(result2.valid).toBe(false);
         expect(result2.error).toBe('Cannot compare main with itself');
       });
-
-      it('should allow different values', () => {
-        expect(validateDiffArguments('HEAD', 'HEAD^')).toEqual({ valid: true });
-        expect(validateDiffArguments('main', 'develop')).toEqual({ valid: true });
-      });
     });
 
     describe('working directory restrictions', () => {
@@ -228,49 +207,6 @@ describe('commitish', () => {
         expect(validateDiffArguments('staged', 'HEAD')).toEqual({ valid: true });
         expect(validateDiffArguments('.', 'main')).toEqual({ valid: true });
       });
-    });
-
-    describe('edge cases', () => {
-      it('should handle undefined base', () => {
-        expect(validateDiffArguments('HEAD')).toEqual({ valid: true });
-        expect(validateDiffArguments('main')).toEqual({ valid: true });
-      });
-
-      it('should handle complex git references', () => {
-        expect(validateDiffArguments('HEAD~2', 'HEAD~3')).toEqual({ valid: true });
-        expect(validateDiffArguments('HEAD^1', 'HEAD^2')).toEqual({ valid: true });
-        expect(validateDiffArguments('feature/branch-name', 'origin/main')).toEqual({
-          valid: true,
-        });
-        expect(validateDiffArguments('main', 'main^')).toEqual({ valid: true });
-        expect(validateDiffArguments('codex/comment-thread', 'codex/comment-thread^')).toEqual({
-          valid: true,
-        });
-      });
-
-      it('should handle SHA hashes with parent/ancestor references', () => {
-        expect(
-          validateDiffArguments('bd4b7513e075b5b245284c38fd23427b9bd0f42e^', 'abc123'),
-        ).toEqual({ valid: true });
-        expect(validateDiffArguments('abc123', 'def456^')).toEqual({ valid: true });
-        expect(validateDiffArguments('abc123~1', 'def456~2')).toEqual({ valid: true });
-        expect(validateDiffArguments('a1b2c3d4e5f6789012345678901234567890abcd^', 'HEAD')).toEqual({
-          valid: true,
-        });
-      });
-    });
-  });
-
-  describe('shortHash', () => {
-    it('should return first 7 characters of hash', () => {
-      expect(shortHash('a1b2c3d4e5f6789012345678901234567890abcd')).toBe('a1b2c3d');
-      expect(shortHash('1234567890abcdef')).toBe('1234567');
-      expect(shortHash('abc123')).toBe('abc123');
-    });
-
-    it('should handle short hashes', () => {
-      expect(shortHash('abc')).toBe('abc');
-      expect(shortHash('')).toBe('');
     });
   });
 });

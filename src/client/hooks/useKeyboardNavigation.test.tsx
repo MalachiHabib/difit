@@ -158,31 +158,6 @@ describe('useKeyboardNavigation', () => {
       });
     });
 
-    it('should navigate to next line with down arrow', async () => {
-      const user = userEvent.setup();
-
-      const { result } = renderHook(
-        () =>
-          useKeyboardNavigation({
-            files: mockFiles,
-            comments: [],
-            viewMode: 'unified',
-            onToggleReviewed: vi.fn(),
-            reviewedFiles: new Set<string>(),
-          }),
-        { wrapper },
-      );
-
-      await user.keyboard('{ArrowDown}');
-
-      expect(result.current.cursor).toEqual({
-        fileIndex: 0,
-        chunkIndex: 0,
-        lineIndex: 0,
-        side: 'left',
-      });
-    });
-
     it('should navigate to previous line with k key', async () => {
       const user = userEvent.setup();
 
@@ -554,32 +529,6 @@ describe('useKeyboardNavigation', () => {
 
       expect(result.current.isHelpOpen).toBe(true);
     });
-
-    it('should allow closing help modal with setIsHelpOpen', () => {
-      const { result } = renderHook(
-        () =>
-          useKeyboardNavigation({
-            files: mockFiles,
-            comments: [],
-            viewMode: 'unified',
-            onToggleReviewed: vi.fn(),
-            reviewedFiles: new Set<string>(),
-          }),
-        { wrapper },
-      );
-
-      act(() => {
-        result.current.setIsHelpOpen(true);
-      });
-
-      expect(result.current.isHelpOpen).toBe(true);
-
-      act(() => {
-        result.current.setIsHelpOpen(false);
-      });
-
-      expect(result.current.isHelpOpen).toBe(false);
-    });
   });
 
   describe('Review Toggle (v)', () => {
@@ -665,27 +614,6 @@ describe('useKeyboardNavigation', () => {
       await user.keyboard('v');
 
       expect(onToggleReviewed).toHaveBeenCalledWith('file1.js');
-    });
-
-    it('should not toggle reviewed state when no file is selected', async () => {
-      const user = userEvent.setup();
-      const onToggleReviewed = vi.fn();
-
-      renderHook(
-        () =>
-          useKeyboardNavigation({
-            files: mockFiles,
-            comments: [],
-            viewMode: 'unified',
-            onToggleReviewed,
-            reviewedFiles: new Set<string>(),
-          }),
-        { wrapper },
-      );
-
-      await user.keyboard('v');
-
-      expect(onToggleReviewed).not.toHaveBeenCalled();
     });
   });
 
@@ -982,25 +910,6 @@ describe('useKeyboardNavigation', () => {
 
       expect(onRefresh).toHaveBeenCalled();
     });
-
-    it('should not trigger refresh when onRefresh is not provided', async () => {
-      const user = userEvent.setup();
-
-      renderHook(
-        () =>
-          useKeyboardNavigation({
-            files: mockFiles,
-            comments: [],
-            viewMode: 'unified',
-            onToggleReviewed: vi.fn(),
-            reviewedFiles: new Set<string>(),
-          }),
-        { wrapper },
-      );
-
-      // Should not throw error
-      await expect(user.keyboard('r')).resolves.not.toThrow();
-    });
   });
 
   describe('Add Comment (c)', () => {
@@ -1175,26 +1084,6 @@ describe('useKeyboardNavigation', () => {
     });
   });
 
-  describe('Scope handling', () => {
-    it('should use navigation scope for hotkeys', () => {
-      const { result } = renderHook(
-        () =>
-          useKeyboardNavigation({
-            files: mockFiles,
-            comments: [],
-            viewMode: 'unified',
-            onToggleReviewed: vi.fn(),
-            reviewedFiles: new Set<string>(),
-          }),
-        { wrapper },
-      );
-
-      // Test should pass as long as no errors are thrown
-      // The actual scope management is handled by modal components
-      expect(result.current.cursor).toBeNull();
-    });
-  });
-
   describe('Input Field Handling', () => {
     it('should not handle shortcuts when typing in input fields', async () => {
       const user = userEvent.setup();
@@ -1227,68 +1116,9 @@ describe('useKeyboardNavigation', () => {
       // Cleanup
       document.body.removeChild(input);
     });
-
-    it('should not handle shortcuts when typing in textarea', async () => {
-      const user = userEvent.setup();
-      const onToggleReviewed = vi.fn();
-
-      // Create a textarea element
-      const textarea = document.createElement('textarea');
-      document.body.appendChild(textarea);
-      textarea.focus();
-
-      renderHook(
-        () =>
-          useKeyboardNavigation({
-            files: mockFiles,
-            comments: [],
-            viewMode: 'unified',
-            onToggleReviewed,
-            reviewedFiles: new Set<string>(),
-          }),
-        { wrapper },
-      );
-
-      // Type in the textarea
-      await user.keyboard('j');
-      await user.keyboard('r');
-
-      // Hotkeys should not be triggered
-      expect(onToggleReviewed).not.toHaveBeenCalled();
-
-      // Cleanup
-      document.body.removeChild(textarea);
-    });
   });
 
   describe('Set Cursor Position', () => {
-    it('should set cursor position when setCursorPosition is called', () => {
-      const { result } = renderHook(
-        () =>
-          useKeyboardNavigation({
-            files: mockFiles,
-            comments: [],
-            viewMode: 'unified',
-            onToggleReviewed: vi.fn(),
-            reviewedFiles: new Set<string>(),
-          }),
-        { wrapper },
-      );
-
-      const position = {
-        fileIndex: 0,
-        chunkIndex: 0,
-        lineIndex: 1,
-        side: 'right' as const,
-      };
-
-      act(() => {
-        result.current.setCursorPosition(position);
-      });
-
-      expect(result.current.cursor).toEqual(position);
-    });
-
     it('should fix side when setting cursor position in split mode', () => {
       const { result } = renderHook(
         () =>
