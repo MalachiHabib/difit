@@ -14,8 +14,6 @@ export default defineConfig({
   },
   resolve: {
     alias: {
-      '@': resolve(__dirname, 'src'),
-      '@/types': resolve(__dirname, 'src/types'),
       // LikeC4's layout uses graphology, which extends Node's EventEmitter.
       'node:events': resolve(__dirname, 'node_modules/events/events.js'),
     },

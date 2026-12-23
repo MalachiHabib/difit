@@ -2,7 +2,7 @@ import { diffLines } from 'diff';
 
 import type { DiffChunk, DiffLine } from '../../types/diff';
 import { GENERAL_THREAD_PATH } from '../../utils/commentFormatting';
-import { optionAnswer } from '../../utils/threadState';
+import { optionAnswer } from './threadState';
 import type { RoundContent, RoundThread, ThreadHistory, ThreadSegment } from '../hooks/useRounds';
 
 /**

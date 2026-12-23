@@ -1,4 +1,3 @@
-import { execFileSync } from 'child_process';
 import { createHash } from 'crypto';
 import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'fs';
 import { join, resolve } from 'path';
@@ -6,6 +5,7 @@ import { join, resolve } from 'path';
 import type { DiffCommentThread } from '../types/diff.js';
 import type { Look } from '../types/look.js';
 
+import { tryGit } from './git.js';
 import { keepSnapshot, snapshotWorkingTree } from './snapshot.js';
 
 /** One press of Send to agent: what the reviewer was looking at when they sent. */
@@ -117,15 +117,6 @@ export class ReviewStore {
 }
 
 function reviewsDir(repoPath: string): string | undefined {
-  try {
-    const dir = execFileSync('git', ['rev-parse', '--git-path', 'reins/reviews'], {
-      cwd: repoPath,
-      encoding: 'utf8',
-      stdio: ['ignore', 'pipe', 'ignore'],
-      windowsHide: true,
-    }).trim();
-    return resolve(repoPath, dir);
-  } catch {
-    return undefined;
-  }
+  const dir = tryGit(repoPath, ['rev-parse', '--git-path', 'reins/reviews']);
+  return dir && resolve(repoPath, dir);
 }

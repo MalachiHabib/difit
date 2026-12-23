@@ -1,8 +1,8 @@
 import { ArrowRight } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
-import type { DiffChunk, DiffCommentMessage, DiffFile } from '../../types/diff';
-import type { FileChange, RoundContent, ThreadHistory } from '../hooks/useRounds';
+import type { DiffChunk, DiffCommentMessage, DiffFile, FileChange } from '../../types/diff';
+import type { RoundContent, ThreadHistory } from '../hooks/useRounds';
 import {
   changeAt,
   focusChunks,

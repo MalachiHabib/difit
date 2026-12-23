@@ -15,11 +15,7 @@
     "exactOptionalPropertyTypes": false,
     "noPropertyAccessFromIndexSignature": false,
     "jsx": "react-jsx",
-    "incremental": true,
-    "paths": {
-      "@/*": ["./src/*"],
-      "@/types/*": ["./src/types/*"]
-    }
+    "incremental": true
   },
   "include": ["src/**/*", "dev/**/*"],
   "references": [{ "path": "./tsconfig.cli.json" }]

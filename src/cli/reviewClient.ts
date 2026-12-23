@@ -5,6 +5,7 @@ import { Option } from 'commander';
 import type { OpenedReview, ReviewOptions } from '../types/reviews.js';
 
 import { ensureHub, hubUrl } from './hub.js';
+import { fetchFromAgent } from './utils.js';
 
 /** The option every command that talks to a review takes. */
 export const reviewOption = () =>
@@ -22,6 +23,26 @@ export function failCommand(error: unknown): never {
     `Error: ${isUnreachable ? `Cannot connect to reins on ${hubUrl()}. Is it running?` : reason}`,
   );
   process.exit(1);
+}
+
+/**
+ * Posts to a review's API as an agent, and gives the answer. If the review refuses, throws its
+ * reason, or `failure` when it gives none.
+ */
+export async function postToReview<T>(
+  id: string,
+  path: string,
+  body: unknown,
+  failure?: string,
+): Promise<T> {
+  const response = await fetchFromAgent(reviewUrl(id, path), {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  const result = (await response.json().catch(() => ({}))) as T & { error?: string };
+  if (response.ok) return result;
+  throw new Error(result.error ?? failure ?? `${response.status} ${response.statusText}`);
 }
 
 /** Opens a review on the server, starting the server if it isn't running. */

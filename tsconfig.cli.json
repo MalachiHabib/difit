@@ -17,10 +17,6 @@
     "declaration": true,
     "outDir": "./dist",
     "rootDir": "./src",
-    "paths": {
-      "@/*": ["./src/*"],
-      "@/types/*": ["./src/types/*"]
-    },
     "jsx": "react"
   },
   "include": ["src/cli/**/*", "src/server/**/*", "src/types/**/*", "src/utils/**/*"],

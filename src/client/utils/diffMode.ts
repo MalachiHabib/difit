@@ -1,4 +1,4 @@
-import type { DiffViewMode } from '../types/diff.js';
+import type { DiffViewMode } from '../../types/diff';
 
 export const DEFAULT_DIFF_VIEW_MODE: DiffViewMode = 'unified';
 

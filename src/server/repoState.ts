@@ -1,15 +1,10 @@
 import type { RepoState } from '../utils/commitRequest.js';
 
-import { git } from './snapshot.js';
+import { git, tryGit } from './git.js';
 
 /** Gets the commit the working tree is on. If there is none yet, returns undefined. */
-export function headCommit(repoPath: string): string | undefined {
-  try {
-    return git(repoPath, ['rev-parse', '--verify', '-q', 'HEAD']);
-  } catch {
-    return undefined;
-  }
-}
+export const headCommit = (repoPath: string): string | undefined =>
+  tryGit(repoPath, ['rev-parse', '--verify', '-q', 'HEAD']);
 
 /** Reads where the checked-out branch is in git. If git can't say, returns null. */
 export function readRepoState(repoPath: string): RepoState | null {

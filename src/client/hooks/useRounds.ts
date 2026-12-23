@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 
-import type { CommentThread, DiffChunk, DiffCommentMessage } from '../../types/diff';
+import type { CommentThread, DiffChunk, DiffCommentMessage, FileChange } from '../../types/diff';
 import { GENERAL_THREAD_PATH } from '../../utils/commentFormatting';
 import { isReviewer } from '../../utils/reviewProtocol';
 import { isAgentStarted } from '../utils/threadTurn';
@@ -14,14 +14,6 @@ export type Round = {
   diagrams?: { path: string; source: string }[];
   /** When the agent went back to waiting for the next send. */
   doneAt?: string;
-};
-
-/** The lines a change touched in one file, on the new side. */
-export type FileChange = {
-  path: string;
-  ranges: { start: number; end: number }[];
-  added: number;
-  removed: number;
 };
 
 /** What changed in the working tree after a send. */

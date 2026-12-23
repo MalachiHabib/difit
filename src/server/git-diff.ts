@@ -1,7 +1,6 @@
 import { simpleGit, type SimpleGit } from 'simple-git';
-import { isAbsolute, resolve, sep } from 'path';
+import { resolve, sep } from 'path';
 
-import { validateDiffArguments, shortHash, createCommitRangeString } from '../cli/utils.js';
 import {
   type DiffChunk,
   type DiffFile,
@@ -9,9 +8,11 @@ import {
   type DiffResponse,
   type DiffSelection,
 } from '../types/diff.js';
+import { shortHash, validateDiffArguments } from '../utils/commitish.js';
 import { getMergeBaseTargetRef, normalizeBaseMode } from '../utils/diffSelection.js';
 
 import { isGeneratedFile } from './generated-file-check.js';
+import { repositoryRelativePath } from './repositoryPath.js';
 
 export class GitDiffParser {
   private git: SimpleGit;
@@ -22,26 +23,6 @@ export class GitDiffParser {
   constructor(repoPath = process.cwd()) {
     this.repoPath = repoPath;
     this.git = simpleGit(repoPath);
-  }
-
-  private normalizeRepositoryRelativePath(filepath: string): string {
-    if (filepath.length === 0) {
-      throw new Error('Invalid file path');
-    }
-
-    const normalizedFilepath = filepath.replace(/\\/g, '/');
-    const hasParentTraversal = normalizedFilepath.split('/').some((segment) => segment === '..');
-    if (isAbsolute(filepath) || normalizedFilepath.startsWith('/') || hasParentTraversal) {
-      throw new Error('File path outside repository');
-    }
-
-    const repositoryPath = resolve(this.repoPath);
-    const resolvedPath = resolve(repositoryPath, normalizedFilepath);
-    if (resolvedPath !== repositoryPath && !resolvedPath.startsWith(`${repositoryPath}${sep}`)) {
-      throw new Error('File path outside repository');
-    }
-
-    return normalizedFilepath;
   }
 
   private async resolveBaseCommitish(selection: DiffSelection): Promise<string> {
@@ -98,7 +79,7 @@ export class GitDiffParser {
         // Both are regular commits: standard commit-to-commit comparison
         const targetHash = await this.git.revparse([targetCommitish]);
         const baseHash = await this.git.revparse([effectiveBaseCommitish]);
-        resolvedCommit = createCommitRangeString(shortHash(baseHash), shortHash(targetHash));
+        resolvedCommit = `${shortHash(baseHash)}...${shortHash(targetHash)}`;
         resolvedBaseCommitish = shortHash(baseHash);
         resolvedTargetCommitish = shortHash(targetHash);
         attributesRef = targetHash;
@@ -632,7 +613,9 @@ export class GitDiffParser {
         return fs.readFileSync(absolutePath);
       }
 
-      const normalizedFilepath = this.normalizeRepositoryRelativePath(filepath);
+      const checked = repositoryRelativePath(this.repoPath, filepath);
+      if (!checked.ok) throw new Error(checked.error);
+      const normalizedFilepath = checked.path;
 
       // For git refs, we need to use child_process to execute git cat-file
       // to properly handle binary data

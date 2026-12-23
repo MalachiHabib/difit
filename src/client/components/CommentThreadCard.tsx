@@ -2,7 +2,7 @@ import { Check, ChevronDown, ChevronRight, Edit2, MessageSquare, X } from 'lucid
 import React, { createContext, useContext, useState } from 'react';
 
 import { type CommentThread, type DiffCommentMessage } from '../../types/diff';
-import { firstLine, isAck, optionAnswer, type OptionAnswer } from '../../utils/threadState';
+import { firstLine, isAck, optionAnswer, type OptionAnswer } from '../utils/threadState';
 import { threadLocation } from '../utils/threadTurn';
 
 import { CommentBodyRenderer } from './CommentBodyRenderer';

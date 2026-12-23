@@ -24,6 +24,15 @@ export interface DiffLine {
   newLineNumber?: number;
 }
 
+/** The lines a change touched in one file, on the new side. */
+export interface FileChange {
+  path: string;
+  /** Line ranges on the new side, inclusive. A pure deletion marks the line it happened before. */
+  ranges: { start: number; end: number }[];
+  added: number;
+  removed: number;
+}
+
 export type DiffViewMode = 'split' | 'unified';
 /** What a file shows: its changes, or the whole file as it is now. */
 export type CodeView = 'diff' | 'file';

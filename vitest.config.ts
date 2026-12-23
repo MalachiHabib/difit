@@ -18,12 +18,6 @@ export default defineConfig({
     // Node 26 has its own localStorage, which hides the one from happy-dom.
     execArgv: ['--no-experimental-webstorage'],
   },
-  resolve: {
-    alias: [
-      { find: '@', replacement: resolveFromRoot('src') },
-      { find: '@/types', replacement: resolveFromRoot('src/types') },
-    ],
-  },
   server: {
     fs: {
       strict: false,

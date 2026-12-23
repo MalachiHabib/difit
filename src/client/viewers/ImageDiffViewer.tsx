@@ -1,6 +1,6 @@
 import { useState } from 'react';
 
-import { DEFAULT_DIFF_VIEW_MODE } from '../../utils/diffMode';
+import { DEFAULT_DIFF_VIEW_MODE } from '../utils/diffMode';
 
 import type { DiffViewerBodyProps } from './types';
 import { useReviewUrl } from '../contexts/ReviewUrlContext';

@@ -9,7 +9,7 @@ import {
   type DiffViewMode,
   type LineSelection,
 } from '../../types/diff';
-import { DEFAULT_DIFF_VIEW_MODE } from '../../utils/diffMode';
+import { DEFAULT_DIFF_VIEW_MODE } from '../utils/diffMode';
 import { type CursorPosition } from '../hooks/keyboardNavigation';
 import { threadsOnLine, useLineCommenting, type CommentTrigger } from '../hooks/useLineCommenting';
 import {

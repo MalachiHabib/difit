@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 
-import { git } from './snapshot.js';
+import { git, sharedGitDir } from './git.js';
 import { getUserConfigPath } from './user-config.js';
 
 /** What reins has saved in one repository, over all its worktrees. */
@@ -16,14 +16,6 @@ export type SavedReviews = {
 };
 
 const reposFile = () => join(dirname(getUserConfigPath()), 'repos.json');
-
-function sharedGitDir(repoPath: string): string | undefined {
-  try {
-    return git(repoPath, ['rev-parse', '--path-format=absolute', '--git-common-dir']);
-  } catch {
-    return undefined;
-  }
-}
 
 function readRepos(): string[] {
   try {

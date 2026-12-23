@@ -3,7 +3,7 @@ import type { ComponentProps, ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
 import type { CommentThread, DiffChunk as DiffChunkData } from '../../types/diff';
-import { DEFAULT_DIFF_VIEW_MODE } from '../../utils/diffMode';
+import { DEFAULT_DIFF_VIEW_MODE } from '../utils/diffMode';
 import { WordHighlightProvider } from '../contexts/WordHighlightContext';
 import { buildWholeFileChunk } from '../utils/fileView';
 

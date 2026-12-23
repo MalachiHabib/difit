@@ -1,4 +1,4 @@
-import { isReviewer } from './reviewProtocol.js';
+import { isReviewer } from '../../utils/reviewProtocol';
 
 /** A lettered option in a message, like "- (a) one per order". */
 export type ThreadOption = { letter: string; label: string };

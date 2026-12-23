@@ -5,8 +5,7 @@ import { Command } from 'commander';
 import { loadWidgetFiles } from '../server/widgetFiles.js';
 import type { ReviewWidget } from '../types/diff.js';
 
-import { failCommand, reviewOption, reviewUrl } from './reviewClient.js';
-import { fetchFromAgent } from './utils.js';
+import { failCommand, postToReview, reviewOption } from './reviewClient.js';
 
 type MermaidParser = (source: string) => Promise<unknown>;
 
@@ -104,17 +103,13 @@ export function createWidgetCommand(): Command {
     .addOption(reviewOption())
     .action(async (files: string[], opts: { review: string }) => {
       try {
-        const response = await fetchFromAgent(reviewUrl(opts.review, '/api/widget-files'), {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ paths: files.map((file) => resolve(file)) }),
-        });
-        const result = (await response.json().catch(() => ({}))) as {
-          attached?: string[];
-          error?: string;
-        };
-        if (!response.ok) throw new Error(result.error ?? 'Failed to attach widget files');
-        console.log(JSON.stringify({ success: true, attached: result.attached ?? [] }));
+        const { attached = [] } = await postToReview<{ attached?: string[] }>(
+          opts.review,
+          '/api/widget-files',
+          { paths: files.map((file) => resolve(file)) },
+          'Failed to attach widget files',
+        );
+        console.log(JSON.stringify({ success: true, attached }));
       } catch (error) {
         failCommand(error);
       }

@@ -1,34 +1,10 @@
-import { execFileSync } from 'child_process';
 import { copyFileSync, existsSync, mkdtempSync, rmSync } from 'fs';
 import { tmpdir } from 'os';
 import { join, resolve } from 'path';
 
-/** The lines a change touched in one file, on the new side. */
-export type FileChange = {
-  path: string;
-  /** Line ranges on the new side, inclusive. A pure deletion marks the line it happened before. */
-  ranges: { start: number; end: number }[];
-  added: number;
-  removed: number;
-};
+import type { FileChange } from '../types/diff.js';
 
-// Git sets these inside hooks; drop them so the repository is always the one at repoPath.
-const cleanEnv = Object.fromEntries(
-  Object.entries(process.env).filter(
-    ([name]) => !['GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE'].includes(name),
-  ),
-);
-
-/** Runs git in a repository and returns what it prints. If git fails, throws. */
-export const git = (repoPath: string, args: string[], env?: NodeJS.ProcessEnv): string =>
-  execFileSync('git', args, {
-    cwd: repoPath,
-    encoding: 'utf8',
-    env: { ...cleanEnv, ...env },
-    stdio: ['ignore', 'pipe', 'ignore'],
-    maxBuffer: 64 * 1024 * 1024,
-    windowsHide: true,
-  }).trim();
+import { git, tryGit } from './git.js';
 
 /**
  * Records the working tree as it is now, new files included, as a commit that no branch points
@@ -62,14 +38,6 @@ export function snapshotWorkingTree(repoPath: string): string | undefined {
 /** Keeps a snapshot from being garbage collected, under refs/reins/. */
 export function keepSnapshot(repoPath: string, name: string, commit: string): void {
   tryGit(repoPath, ['update-ref', `refs/reins/${name}`, commit]);
-}
-
-function tryGit(repoPath: string, args: string[]): string | undefined {
-  try {
-    return git(repoPath, args) || undefined;
-  } catch {
-    return undefined;
-  }
 }
 
 /** Gets the patch between two snapshots, limited to the given paths if any, with `context` lines around each change. */

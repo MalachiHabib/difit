@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import type { DiffViewMode } from '../../types/diff';
-import { DEFAULT_DIFF_VIEW_MODE, normalizeDiffViewMode } from '../../utils/diffMode';
+import { DEFAULT_DIFF_VIEW_MODE, normalizeDiffViewMode } from '../utils/diffMode';
 import { fetchClientSettings, saveClientSettings } from '../services/userSettings';
 
 const DIFF_VIEW_MODE_STORAGE_KEY = 'reins.diffViewMode';

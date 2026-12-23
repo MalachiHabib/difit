@@ -11,6 +11,7 @@ import open from 'open';
 import type { CodeView, CommentImport, ReviewWidget } from '../types/diff.js';
 import type { ReviewOptions } from '../types/reviews.js';
 import { parseCodeView } from '../utils/codeView.js';
+import { validateDiffArguments } from '../utils/commitish.js';
 import { parseWidgetOptions } from '../utils/widgets.js';
 
 import {
@@ -19,7 +20,6 @@ import {
   markFilesIntentToAdd,
   promptUser,
   parseCommentOptions,
-  validateDiffArguments,
   getGitRoot,
   readStdin,
 } from './utils.js';

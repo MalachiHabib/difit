@@ -6,6 +6,7 @@ import {
   type DiffSide,
   type LineNumber,
   type CommentThread,
+  type FileChange,
 } from '../types/diff';
 import { GENERAL_THREAD_PATH } from '../utils/commentFormatting';
 import { type ReviewSubmissions } from '../utils/agentStatus';
@@ -20,7 +21,7 @@ import { DiagramViewsContext } from './components/CommentBodyRenderer';
 import { LookPane } from './components/LookPane';
 import { LookContext } from './contexts/LookContext';
 import { MobileReview } from './mobile/MobileReview';
-import { useAlsoChanged, useRounds, useThreadHistories, type FileChange } from './hooks/useRounds';
+import { useAlsoChanged, useRounds, useThreadHistories } from './hooks/useRounds';
 import { DesktopWholeChange, type WholeChangeProps } from './components/DesktopWholeChange';
 import { CodeViewTabs } from './components/CodeViewTabs';
 import { MainTabs } from './components/MainTabs';

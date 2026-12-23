@@ -1,6 +1,5 @@
-import { execFileSync } from 'child_process';
 import { createHash } from 'crypto';
-import { basename, dirname, isAbsolute, resolve, sep } from 'path';
+import { basename, isAbsolute, resolve } from 'path';
 
 import express, { type Router } from 'express';
 
@@ -25,7 +24,9 @@ import { getFileExtension } from '../utils/fileUtils.js';
 import { type EventClient, FileWatcherService } from './file-watcher.js';
 import { enclosing, lookAround } from './lookAround.js';
 import { WidgetFiles } from './widgetFiles.js';
+import { mainWorktreePath, tryGit } from './git.js';
 import { GitDiffParser } from './git-diff.js';
+import { repositoryRelativePath } from './repositoryPath.js';
 import { ReviewStore, type ReviewRound } from './reviewStore.js';
 import { headCommit, readRepoState } from './repoState.js';
 import { parseChanges, patchBetween } from './snapshot.js';
@@ -49,7 +50,7 @@ import {
   type DiffSelection,
   type GeneratedStatusResponse,
   type ReviewWidget,
-} from '@/types/diff.js';
+} from '../types/diff.js';
 import type { Look } from '../types/look.js';
 import {
   createDiffSelection,
@@ -77,29 +78,7 @@ const WORKING_TREE_TARGETS = new Set(['working', 'staged', '.']);
 /** Gets the name of the branch under review. If the target is the working tree, returns the checked-out branch, or the target itself when that can't be read. */
 function branchLabel(repoPath: string, target: string | undefined): string | undefined {
   if (!target || !WORKING_TREE_TARGETS.has(target)) return target;
-  try {
-    return execFileSync('git', ['rev-parse', '--abbrev-ref', 'HEAD'], {
-      cwd: repoPath,
-      encoding: 'utf8',
-      stdio: ['ignore', 'pipe', 'ignore'],
-    }).trim();
-  } catch {
-    return target;
-  }
-}
-
-/** Gets the main worktree's path, so every worktree of a repo shares settings. If git can't say, returns the given path. */
-function mainWorktreePath(repoPath: string): string {
-  try {
-    const commonDir = execFileSync(
-      'git',
-      ['rev-parse', '--path-format=absolute', '--git-common-dir'],
-      { cwd: repoPath, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] },
-    ).trim();
-    return basename(commonDir) === '.git' ? dirname(commonDir) : commonDir;
-  } catch {
-    return repoPath;
-  }
+  return tryGit(repoPath, ['rev-parse', '--abbrev-ref', 'HEAD']) ?? target;
 }
 
 // `comment wait` polls every 1.5s by default, so 5s without a poll means no agent is listening.
@@ -346,30 +325,6 @@ export async function createReview(options: ReviewOptions, hue: number): Promise
     Boolean(options.stdinDiff),
   );
 
-  function parseRepositoryRelativePath(filepath: unknown):
-    | { ok: true; path: string }
-    | {
-        ok: false;
-        error: 'Invalid file path' | 'File path outside repository';
-      } {
-    if (typeof filepath !== 'string' || filepath.length === 0) {
-      return { ok: false, error: 'Invalid file path' };
-    }
-
-    const normalizedFilepath = filepath.replace(/\\/g, '/');
-    const hasParentTraversal = normalizedFilepath.split('/').some((segment) => segment === '..');
-    if (isAbsolute(filepath) || normalizedFilepath.startsWith('/') || hasParentTraversal) {
-      return { ok: false, error: 'File path outside repository' };
-    }
-
-    const resolvedPath = resolve(repositoryPath, normalizedFilepath);
-    if (resolvedPath !== repositoryPath && !resolvedPath.startsWith(`${repositoryPath}${sep}`)) {
-      return { ok: false, error: 'File path outside repository' };
-    }
-
-    return { ok: true, path: normalizedFilepath };
-  }
-
   const commentSessions = new Map<string, CommentSessionState>();
   {
     // A relaunch picks up the review where it left off, unless --clean asks for a fresh one.
@@ -598,7 +553,7 @@ export async function createReview(options: ReviewOptions, hue: number): Promise
     }
 
     try {
-      const filepathResult = parseRepositoryRelativePath(req.params[0]);
+      const filepathResult = repositoryRelativePath(repositoryPath, req.params[0]);
       if (!filepathResult.ok) {
         res.status(400).json({ error: filepathResult.error });
         return;
@@ -639,7 +594,7 @@ export async function createReview(options: ReviewOptions, hue: number): Promise
         return;
       }
 
-      const filepathResult = parseRepositoryRelativePath(req.params[0]);
+      const filepathResult = repositoryRelativePath(repositoryPath, req.params[0]);
       if (!filepathResult.ok) {
         res.status(400).json({ error: filepathResult.error });
         return;
@@ -647,7 +602,7 @@ export async function createReview(options: ReviewOptions, hue: number): Promise
       const filepath = filepathResult.path;
       const oldRef = req.query.oldRef as string | undefined;
       const oldPathResult = req.query.oldPath
-        ? parseRepositoryRelativePath(req.query.oldPath)
+        ? repositoryRelativePath(repositoryPath, req.query.oldPath)
         : { ok: true as const, path: filepath };
       if (!oldPathResult.ok) {
         res.status(400).json({ error: oldPathResult.error });
@@ -688,7 +643,7 @@ export async function createReview(options: ReviewOptions, hue: number): Promise
         return;
       }
 
-      const filepathResult = parseRepositoryRelativePath(req.params[0]);
+      const filepathResult = repositoryRelativePath(repositoryPath, req.params[0]);
       if (!filepathResult.ok) {
         res.status(400).json({ error: filepathResult.error });
         return;
@@ -1056,7 +1011,7 @@ export async function createReview(options: ReviewOptions, hue: number): Promise
 
   app.get('/api/look-around', async (req, res) => {
     const { file, line, name } = req.query;
-    const path = parseRepositoryRelativePath(file);
+    const path = repositoryRelativePath(repositoryPath, file);
     if (options.stdinDiff || !path.ok) {
       res.status(400).json({ error: path.ok ? 'There is no code to look at' : path.error });
       return;
@@ -1107,7 +1062,7 @@ export async function createReview(options: ReviewOptions, hue: number): Promise
       at: new Date().toISOString(),
       ...(typeof viewing === 'string' && viewing && { viewing }),
     };
-    const spotPath = parseRepositoryRelativePath(file);
+    const spotPath = repositoryRelativePath(repositoryPath, file);
     const name =
       known || !spotPath.ok
         ? undefined

@@ -1,7 +1,7 @@
 import { useState, useCallback, useEffect, useMemo, useRef } from 'react';
 import { useHotkeys } from 'react-hotkeys-hook';
 
-import { DEFAULT_DIFF_VIEW_MODE } from '../../utils/diffMode';
+import { DEFAULT_DIFF_VIEW_MODE } from '../utils/diffMode';
 import { NAVIGATION_SELECTORS } from '../constants/navigation';
 import { type CursorLine, cursorLineAt, findCursorLine } from '../utils/navigation/cursorLine';
 import { getElementId, getCommentKey } from '../utils/navigation/domHelpers';

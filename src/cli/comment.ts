@@ -3,7 +3,7 @@ import { Command, Option } from 'commander';
 import { detectAgentName } from '../utils/agentStatus.js';
 import { parseCommentImportValue } from '../utils/commentImports.js';
 
-import { failCommand, reviewOption, reviewUrl } from './reviewClient.js';
+import { failCommand, postToReview, reviewOption, reviewUrl } from './reviewClient.js';
 import { detectStdinSource, fetchFromAgent, readStdin } from './utils.js';
 
 interface CommentImportResponse {
@@ -65,21 +65,12 @@ export function createCommentCommand(): Command {
         const input = await parseCommentAddInput(json);
         const imports = parseCommentImportValue(input);
 
-        const response = await fetchFromAgent(reviewUrl(opts.review, '/api/comment-imports'), {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(imports),
-        });
-
-        if (!response.ok) {
-          const errorBody = (await response.json().catch(() => ({}))) as {
-            error?: string;
-          };
-          console.error(`Error: ${errorBody.error ?? 'Failed to add comments'}`);
-          process.exit(1);
-        }
-
-        const result = (await response.json()) as CommentImportResponse;
+        const result = await postToReview<CommentImportResponse>(
+          opts.review,
+          '/api/comment-imports',
+          imports,
+          'Failed to add comments',
+        );
         console.log(
           JSON.stringify({
             success: result.success ?? true,
