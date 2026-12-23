@@ -49,7 +49,6 @@ import { isPlanWidget, PlanModal, planThreadPath, type PlanFocus } from './widge
 import { ReviewOverview, type WidgetComments } from './widgets/ReviewOverview';
 import { NOISE_REQUEST_PREFIX } from '../utils/reviewProtocol';
 
-// The lens brings LikeC4, so it loads only when a review has a diagram linked to its code.
 const CodeLens = lazy(() => import('./widgets/CodeLens'));
 
 const EMPTY_COMMENT_THREADS: CommentThread[] = [];
@@ -58,7 +57,6 @@ const NO_DIAGRAMS: ReadonlySet<string> = new Set();
 
 function App() {
   const { state, refresh } = usePageState();
-  // The server counts what changes. A new number here makes the parts below load again.
   const { code: codeVersion, talk, agent: submissions } = state?.review ?? {};
   const {
     rawDiffData,
@@ -76,9 +74,7 @@ function App() {
   const diffData = noise.diff;
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [planFocus, setPlanFocus] = useState<PlanFocus | null>(null);
-  // The whole change opens on its code, where comments go. Diagrams are a tab away.
   const [mainView, setMainView] = useState<'overview' | 'files'>('files');
-  // The ask a round should open on, when you come from the list of what's going out.
   const [askFocus, setAskFocus] = useState<string | null>(null);
   const clearAskFocus = useCallback(() => setAskFocus(null), []);
   const diffScrollContainerRef = useRef<HTMLElement | null>(null);
@@ -115,7 +111,6 @@ function App() {
   const review = useReview(talk);
   const { comments, rounds, addThread, replyToThread, updateMessage, removeThread, removeMessage } =
     review;
-  // For what has no form to say it in. A form keeps what you typed and says so itself.
   const [hasFailedToSave, setHasFailedToSave] = useState(false);
   const report = useCallback((action: Promise<unknown>) => {
     setHasFailedToSave(false);
@@ -132,25 +127,20 @@ function App() {
     (threadId: string, messageId: string) => report(removeMessage(threadId, messageId)),
     [removeMessage, report],
   );
-  // Each send is a round; what the agent changed after the latest one is marked in the diff.
   const latestChanges = useLatestChanges(rounds, diffDataVersion);
   const { lookAt, setLookAt, openLooks, openLook, lookPaneProps } = useLookPane({ review, report });
-  // Each comment's history, from saved copies of the code: where its lines are now and what changed near them.
   const threadHistories = useThreadHistories(diffDataVersion, rounds.length, comments.length);
-  // Which round the diff shows on its own, or null for the whole change.
   const [viewRound, setViewRound] = useRoundStep(rounds);
   const arrival = useArrival(rounds, viewRound);
   const alsoChanged = useAlsoChanged(viewRound, diffDataVersion);
   const roundFooter = useCallback(
     (thread: CommentThread) =>
-      // Nothing can have happened to a comment that hasn't gone out.
       thread.isUnsent && thread.messages.length === 1 ? null : (
         <ThreadChangesFooter history={threadHistories[thread.id]} only={viewRound ?? undefined} />
       ),
     [threadHistories, viewRound],
   );
 
-  // Viewed files management
   const {
     viewedFiles,
     changedSinceViewedFiles,
@@ -163,12 +153,11 @@ function App() {
     resolvedSelection?.targetCommitish,
     diffData?.commit,
     diffData?.files,
-    diffData?.repositoryId, // Repository identifier for storage isolation
+    diffData?.repositoryId,
     settings.autoViewedPatterns,
     resolvedSelection?.baseMode,
   );
 
-  // The server has already cleared the comments for --clean. Viewed files are only kept here.
   const hasCleanedRef = useRef(false);
   const shouldClear = diffData?.clearComments;
   useEffect(() => {
@@ -244,13 +233,11 @@ function App() {
   });
   useRevealedThreads({ threadsByFile, filesByPath, chunksOf, diffDataVersion, expandLines });
 
-  // State to trigger comment creation from keyboard
   const [commentTrigger, setCommentTrigger] = useState<{
     fileIndex: number;
     chunkIndex: number;
     lineIndex: number;
   } | null>(null);
-  // Track which file the mouse is over so `v` works without a cursor
   const hoveredFileIndexRef = useRef<number | null>(null);
   const getHoveredFileIndex = useCallback(() => hoveredFileIndexRef.current, []);
 
@@ -263,7 +250,6 @@ function App() {
       onToggleReviewed: toggleFileReviewed,
       onToggleWholeFile: toggleWholeFile,
       getHoveredFileIndex,
-      // A round has its own keys; `[` and `]` step rounds once there are any.
       enabled: viewRound === null && lookAt === null,
       onLook: (file, line) => openLook({ file, start: line, end: line }),
       bracketsStepFiles: rounds.length === 0,
@@ -279,9 +265,6 @@ function App() {
       onRefresh: () => void fetchDiffData(),
     });
 
-  // Viewed button in the diff header: silently remember the toggled file as
-  // the navigation position, so keyboard navigation resumes from it without
-  // showing any keyboard UI for a mouse interaction
   const handleViewedButtonToggle = useCallback(
     (filePath: string) => {
       void toggleFileReviewed(filePath);
@@ -352,7 +335,6 @@ function App() {
     await sending.catch(() => {});
   };
 
-  // Asks the agent to hide what the reviewer described. It waits in the bar like any comment.
   const handleDescribeNoise = (description: string) =>
     report(handleAddComment(WHOLE_REVIEW, 1, `${NOISE_REQUEST_PREFIX} ${description}`));
 
@@ -365,9 +347,7 @@ function App() {
     }
   };
 
-  // Jumps to a thread in the whole change and flashes it, so the eye lands on it.
   const handleSelectConversation = (thread: CommentThread) => {
-    // A plan thread opens its page and scrolls to the block.
     const page = (diffData?.widgets ?? [])
       .filter(isPlanWidget)
       .findIndex((plan, index) => planThreadPath(plan, index) === thread.file);
@@ -381,7 +361,6 @@ function App() {
     flashThread(thread.id);
   };
 
-  // Goes to where an unsent comment is: a follow-up on its ask, a new comment on its line.
   const handleJumpToDraft = (thread: CommentThread) => {
     const asked = [...split.contents]
       .reverse()
@@ -396,20 +375,16 @@ function App() {
       return;
     }
     setViewRound(null);
-    // The whole change has to be on screen before it can scroll.
     window.setTimeout(() => handleSelectConversation(thread), 50);
   };
 
   const handleGlobalClick = (e: React.MouseEvent) => {
-    // Clear cursor position
     setCursorPosition(null);
 
-    // Check if clicking on a comment button
     const target = e.target as HTMLElement;
     const isCommentButton = target.closest('[data-comment-button="true"]');
     const isShiftRangeClick = e.shiftKey && target.closest('[data-diff-line-row="true"]');
 
-    // Close empty comment forms (unless clicking on a comment button)
     if (!isCommentButton && !isShiftRangeClick) {
       closeEmptyCommentForms(target);
     }
@@ -654,7 +629,6 @@ function App() {
                         fileCount={diffData.files.length}
                       >
                         <CodeViewTabs view={codeView.view} onChange={codeView.setView} />
-                        {/* Hidden code is never hidden quietly: the control shows while anything is. */}
                         {(noise.hideImports || noise.hiddenPaths.length > 0) && (
                           <NoiseFilterButton
                             noise={noise}

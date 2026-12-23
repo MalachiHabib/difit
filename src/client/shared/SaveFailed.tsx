@@ -1,6 +1,5 @@
 import { X } from 'lucide-react';
 
-/** Says that something you did never reached the server, so the page still shows how it was. */
 export function SaveFailed({ onDismiss }: { onDismiss: () => void }) {
   return (
     <div

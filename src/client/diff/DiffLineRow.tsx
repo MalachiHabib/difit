@@ -22,14 +22,11 @@ interface DiffLineRowProps {
   onClick?: (e: React.MouseEvent<HTMLTableRowElement>) => void;
   filename?: string;
   diffSegments?: DiffSegment[];
-  /** A line of a file shown whole: one line number column, no +/- column. */
   isWholeFile?: boolean;
-  /** Extra element ids in the gutter, so keyboard navigation finds the row in either column. */
   anchorIds?: string[];
 }
 
 const getLineClass = (line: DiffLine | ExpandedLine) => {
-  // Expanded lines have a subtle different background
   if ('isExpanded' in line && line.isExpanded) {
     return 'bg-github-bg-tertiary/80';
   }

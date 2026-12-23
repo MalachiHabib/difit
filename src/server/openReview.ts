@@ -21,28 +21,22 @@ import { fileRoutes } from './routes/files.js';
 import { reviewRoutes } from './routes/review.js';
 import { settingsRoutes } from './routes/settings.js';
 
-/** One open review: its API, and what the server needs to list it and end it. */
 export type ServedReview = {
-  /** The review's API, under `/api`. */
   router: Router;
   isEmpty: boolean;
   summary: () => Omit<ReviewSummary, 'id' | 'startedAt'>;
   state: () => ReviewState;
-  /** The comments as text, for the terminal the review was started from. */
   commentsText: () => string;
-  /** Stops watching files. */
   close: () => Promise<void>;
 };
 
 const hashOf = (text: string) => createHash('sha256').update(text).digest('hex');
 
-/** Gets the name of the branch under review. If the target is the working tree, returns the checked-out branch, or the target itself when that can't be read. */
 function branchLabel(repoPath: string, target: string): string {
   if (!isWorkingTreeTarget(target)) return target;
   return tryGit(repoPath, ['rev-parse', '--abbrev-ref', 'HEAD']) ?? target;
 }
 
-/** Opens a review of one diff. It keeps everything it knows to itself, so one server can hold many. */
 export async function openReview(options: ReviewOptions, hue: number): Promise<ServedReview> {
   const repoPath = resolve(options.repoPath ?? process.cwd());
   const diff = await ReviewedDiff.open(options, repoPath);
@@ -85,12 +79,8 @@ export async function openReview(options: ReviewOptions, hue: number): Promise<S
   const router = express.Router();
   router.use(express.json());
 
-  // Every CLI call an agent makes carries its name, so a comment or a commit proposal also shows
-  // the agent is at work, and no call for a while means it has stopped. This has to come before
-  // the routes, so it sees each call first.
   router.use((req, _res, next) => {
     const name = req.get(AGENT_HEADER);
-    // Asking whether anything was sent is waiting, not work.
     if (name !== undefined && req.query.agent === undefined) review.agent.noteCall(name);
     next();
   });

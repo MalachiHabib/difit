@@ -7,7 +7,6 @@ import { fileTextQuery } from '../api/fileService';
 import { useReviewAddress } from '../page/ReviewAddressContext';
 import { askPlace, contextChunk, focusChunks, type Ask } from './askReview';
 
-/** The code for an ask: the round's change near it, or its lines as they stood. */
 export function useAskChunks(ask: Ask, content: RoundContent, history: ThreadHistory | undefined) {
   const review = useReviewAddress();
   const n = content.round.n;
@@ -22,7 +21,6 @@ export function useAskChunks(ask: Ask, content: RoundContent, history: ThreadHis
   const { data: text } = useQuery({
     ...fileTextQuery(review, file, ref),
     enabled: needsText && start !== undefined,
-    // The same file stays on screen while another copy of it loads.
     placeholderData: (previous, query) => (query?.queryKey[2] === file ? previous : undefined),
   });
   const standing = useMemo(

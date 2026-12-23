@@ -5,7 +5,6 @@ import { GitDiffParser } from './git-diff';
 
 const TEST_REPO_PATH = resolve('/test/repo');
 
-// Mock simple-git
 vi.mock('simple-git', () => ({
   simpleGit: vi.fn(() => ({
     revparse: vi.fn(),
@@ -14,7 +13,6 @@ vi.mock('simple-git', () => ({
   })),
 }));
 
-// Mock child_process
 vi.mock('child_process', async (importOriginal) => {
   const actual = await importOriginal<typeof import('child_process')>();
 
@@ -26,7 +24,6 @@ vi.mock('child_process', async (importOriginal) => {
   };
 });
 
-// Mock fs
 vi.mock('fs', async (importOriginal) => {
   const actual = (await importOriginal()) as any;
   return {
@@ -46,7 +43,6 @@ describe('GitDiffParser', () => {
     parser = new GitDiffParser(TEST_REPO_PATH);
     vi.clearAllMocks();
 
-    // Get mocked functions
     const childProcess = await import('child_process');
     const fs = await import('fs');
     mockExecFileSync = childProcess.execFileSync;
@@ -88,9 +84,7 @@ describe('GitDiffParser', () => {
       const blobHash = 'abc123def456';
       const mockBuffer = Buffer.from('git content');
 
-      mockExecFileSync
-        .mockReturnValueOnce(blobHash + '\n') // First call for rev-parse
-        .mockReturnValueOnce(mockBuffer); // Second call for cat-file
+      mockExecFileSync.mockReturnValueOnce(blobHash + '\n').mockReturnValueOnce(mockBuffer);
 
       const result = await parser.getBlobContent('test.txt', 'HEAD');
 
@@ -188,7 +182,6 @@ describe('GitDiffParser', () => {
         binary: true,
       };
 
-      // Access private method for testing
       const result = (parser as any).parseFileBlock(diffLines.join('\n'), summary);
 
       expect(result).toEqual({
@@ -197,7 +190,7 @@ describe('GitDiffParser', () => {
         status: 'added',
         additions: 0,
         deletions: 0,
-        chunks: [], // Binary files should have empty chunks
+        chunks: [],
         isGenerated: false,
       });
     });
@@ -680,7 +673,7 @@ describe('GitDiffParser', () => {
         'diff --git a/test.txt b/test.txt',
         'new file mode 100644',
         'index 0000000..abc123',
-        '--- a/test.txt', // This might confuse simple parsers
+        '--- a/test.txt',
         '+++ b/test.txt',
       ];
 
@@ -703,7 +696,7 @@ describe('GitDiffParser', () => {
         'deleted file mode 100644',
         'index abc123..0000000',
         '--- a/test.txt',
-        '+++ b/test.txt', // This might confuse simple parsers
+        '+++ b/test.txt',
       ];
 
       const summary = {
@@ -942,7 +935,6 @@ index 0000000..1234567
         `+new`,
       ];
 
-      // Mock git.diff
       const gitDiff = (parser as any).git.diff;
       gitDiff.mockResolvedValue(diffLines.join('\n'));
       (parser as any).git.revparse.mockResolvedValue('abc1234567890abcdef1234567890abcdef12');

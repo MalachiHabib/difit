@@ -5,7 +5,6 @@ import type { DiffFile } from '../../types/diff';
 import { fileTextQuery } from '../api/fileService';
 import { useReviewAddress } from '../page/ReviewAddressContext';
 
-/** One side of the file, or nothing when that side has no file to read. */
 function useSide(path: string, ref: string | undefined, isThere: boolean) {
   const review = useReviewAddress();
   const canRead = isThere && Boolean(ref) && ref !== 'stdin';
@@ -17,12 +16,10 @@ function useSide(path: string, ref: string | undefined, isThere: boolean) {
     canRead,
     isLoading,
     text: canRead ? (data ?? null) : null,
-    // Text that was read stays, even if reading it again fails.
     error: canRead && data === undefined ? error : null,
   };
 }
 
-/** Loads a Markdown file whole on both sides of the diff. If one side fails, keeps the other and says so. */
 export function useMarkdownSources(
   file: DiffFile,
   baseCommitish: string | undefined,
@@ -32,7 +29,6 @@ export function useMarkdownSources(
   const target = useSide(file.path, targetCommitish, file.status !== 'deleted');
   const isPreviewLoading = base.isLoading || target.isLoading;
 
-  // Both sides show at once, so a preview never flashes with one of them missing.
   const baseText = isPreviewLoading ? null : base.text;
   const targetText = isPreviewLoading ? null : target.text;
   const contents = useMemo(() => ({ base: baseText, target: targetText }), [baseText, targetText]);

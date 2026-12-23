@@ -6,7 +6,6 @@ import { linkDiagramToFiles } from './diagramMarks';
 
 const file = (path: string, status: DiffFile['status']) => ({ path, status }) as DiffFile;
 
-// Mirrors the ids Mermaid gives flowchart nodes, class nodes and sequence participants.
 function buildSvg() {
   document.body.innerHTML = `
     <svg id="m1">
@@ -37,10 +36,8 @@ describe('linkDiagramToFiles', () => {
 
     const node = (id: string) => svg.querySelector(`#m1-${id}`) as SVGGElement;
     expect(node('flowchart-OrderService-0').classList).toContain('added');
-    // An explicit mark wins over the file status.
     expect(node('flowchart-Ledger-1').classList).toContain('assumed');
     expect(node('flowchart-Ledger-1').classList).not.toContain('changed');
-    // Two files share the name, so the link would be ambiguous.
     expect(node('classId-index-2').classList).not.toContain('reins-file-link');
     expect(node('flowchart-Unrelated-3').classList).not.toContain('reins-file-link');
 

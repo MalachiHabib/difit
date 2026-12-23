@@ -4,7 +4,6 @@ type RepositoryPath =
   | { ok: true; path: string }
   | { ok: false; error: 'Invalid file path' | 'File path outside repository' };
 
-/** Checks a file path from a request stays inside the repository, and writes it with forward slashes. */
 export function repositoryRelativePath(repoPath: string, filepath: unknown): RepositoryPath {
   if (typeof filepath !== 'string' || filepath.length === 0) {
     return { ok: false, error: 'Invalid file path' };

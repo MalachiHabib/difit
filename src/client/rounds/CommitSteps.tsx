@@ -9,7 +9,6 @@ type Props = {
   onAct: (step: 'request' | 'approve' | 'push', message?: string) => Promise<void>;
 };
 
-/** What the end of the review says. If nothing is committed or pushed, returns undefined. */
 export function commitHeading({ request, repo }: CommitState): string | undefined {
   const isCommitted = request?.status === 'committed' || request?.status === 'pushing';
   if (!repo || (request && !isCommitted)) return undefined;
@@ -17,7 +16,6 @@ export function commitHeading({ request, repo }: CommitState): string | undefine
   return !repo.isDirty && repo.canPush ? 'Committed' : undefined;
 }
 
-/** The one next step to finish the work: ask for a commit, approve its message, then push. */
 export function CommitSteps({ state: { request, repo }, isBusy, onAct }: Props) {
   if (!repo) return null;
   switch (request?.status) {

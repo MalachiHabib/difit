@@ -5,27 +5,19 @@ import { diffLines } from 'diff';
 import type { DiffChunk, DiffLine } from '../../types/diff';
 import { optionAnswer } from '../comments/threadState';
 
-/**
- * What happened to an ask in a round, worked out from the code alone: its lines changed, stayed
- * as they were, or were removed. A whole-review ask has no lines, so it was answered or not.
- */
 export type AskOutcome = 'changed' | 'unchanged' | 'removed' | 'silent' | 'answered';
 
-/** One comment you sent in a round, with what reins knows about it. */
 export type Ask = {
   part: RoundThread;
   outcome: AskOutcome;
-  /** Lines added and removed near it in this round. */
   added: number;
   removed: number;
 };
 
-/** The reviewer's own mark on an ask. The agent never sets it. */
 export type AskMark = 'ok' | 'follow';
 
 const isGeneral = (part: RoundThread) => part.thread.file === WHOLE_REVIEW;
 
-/** Works out an ask's outcome in round `n` from its history. */
 export function askOutcome(
   part: RoundThread,
   history: ThreadHistory | undefined,
@@ -41,7 +33,6 @@ export function askOutcome(
   return { outcome: answered ? 'unchanged' : 'silent', added, removed };
 }
 
-/** A round's asks in reading order: whole-review asks first, then by file and line. */
 export function asksOf(content: RoundContent, histories: Record<string, ThreadHistory>): Ask[] {
   const line = (part: RoundThread) =>
     histories[part.thread.id]?.at[content.round.n]?.start ??
@@ -57,10 +48,6 @@ export function asksOf(content: RoundContent, histories: Record<string, ThreadHi
 const span = (range: { start: number; end: number }) =>
   range.start === range.end ? `${range.start}` : `${range.start}–${range.end}`;
 
-/**
- * Where an ask points in round `n`, never as a stale line number. Lines a round removed show
- * where they were before it, with the round that removed them.
- */
 export function askPlace(
   file: string,
   history: ThreadHistory | undefined,
@@ -109,10 +96,6 @@ function hunkRanges(patch: string): HunkRange[] {
   });
 }
 
-/**
- * Cuts chunks down to the changes in `patch` with `context` lines around them. A round's chunks
- * can hold other comments' changes nearby; an ask shows only its own.
- */
 export function focusChunks(chunks: DiffChunk[], patch: string, context = 3): DiffChunk[] {
   const ranges = hunkRanges(patch);
   if (ranges.length === 0) return chunks;
@@ -156,10 +139,6 @@ export function focusChunks(chunks: DiffChunk[], patch: string, context = 3): Di
   return found ? result : chunks;
 }
 
-/**
- * Finds the one change marked at new-side `line`, as a patch header `focusChunks` can cut to.
- * Removed lines leave nothing to mark, so they're marked on the line now in their place.
- */
 export function changeAt(chunks: DiffChunk[], line: number): string | undefined {
   for (const chunk of chunks) {
     let oldLine = chunk.oldStart;
@@ -191,16 +170,12 @@ export function changeAt(chunks: DiffChunk[], line: number): string | undefined 
   return undefined;
 }
 
-/** A comment behind a change, and where the rounds show it. */
 export type ChangeSource = {
   part: RoundThread;
-  /** The latest round it took part in. */
   round: number;
-  /** What to open there: its ask, or what the agent started. */
   item: string;
 };
 
-/** The comments a round's `change` in `file` came from. Empty when no comment explains it. */
 export function sourcesOf(
   change: string,
   file: string,
@@ -230,18 +205,12 @@ export function sourcesOf(
   return [...sources.values()];
 }
 
-/** A comment whose lines the agent changed after it was sent, and what it changed for it. */
 export type Addressed = ChangeSource & {
-  /** Where its lines are now. */
   start: number;
   end: number;
   segment: ThreadSegment;
 };
 
-/**
- * The comments that are done with: you sent something on them, the round it went out in is over,
- * and that round changed their lines. One answered in words alone, or waiting, isn't.
- */
 export function addressedComments(
   { contents, drafts }: { contents: RoundContent[]; drafts: RoundThread[] },
   histories: Record<string, ThreadHistory>,
@@ -252,12 +221,10 @@ export function addressedComments(
     for (const part of threads) {
       const { id, side } = part.thread;
       if (seen.has(id) || part.sent.length === 0) continue;
-      // Only the latest thing you said counts.
       seen.add(id);
       const history = histories[id];
       const segment = history?.segments.find((s) => s.round === round.n);
       if (side === 'old' || !history || !segment || !(round.doneAt || next)) continue;
-      // Options you haven't picked from still need you.
       const options = optionAnswer(part.thread);
       if (options && !options.answerId) continue;
       const { start, end } = history;
@@ -280,10 +247,8 @@ function chunkOf(lines: DiffLine[]): DiffChunk {
   };
 }
 
-/** A row of a side-by-side view: the old line on the left, the new on the right. */
 export type SideRow = { left?: DiffLine; right?: DiffLine };
 
-/** Pairs a chunk's lines for a side-by-side view: removals beside the additions that follow. */
 export function sideBySide(lines: DiffLine[]): SideRow[] {
   const rows: SideRow[] = [];
   let deletes: DiffLine[] = [];
@@ -297,7 +262,6 @@ export function sideBySide(lines: DiffLine[]): SideRow[] {
   };
   for (const line of lines) {
     if (line.type === 'delete') {
-      // A removal after additions starts a new pair.
       if (adds.length > 0) flush();
       deletes.push(line);
     } else if (line.type === 'add') {
@@ -311,7 +275,6 @@ export function sideBySide(lines: DiffLine[]): SideRow[] {
   return rows;
 }
 
-/** Lines `range` of a file's text, with `context` lines around, as one unchanged chunk. */
 export function contextChunk(
   text: string,
   range: { start: number; end: number },
@@ -335,7 +298,6 @@ export function contextChunk(
   };
 }
 
-/** The view ids whose lens covers any of `range` in `file`, from `// lens` lines in the source. */
 export function lensViewsFor(
   source: string | undefined,
   file: string,
@@ -353,7 +315,6 @@ export function lensViewsFor(
   return ids;
 }
 
-/** The view ids a message names in backticks, like `userFlow`, that exist in `known`. */
 export function viewsNamed(body: string, known: ReadonlySet<string>): string[] {
   const ids: string[] = [];
   for (const match of body.matchAll(/`(\w+)`/g)) {
@@ -363,18 +324,11 @@ export function viewsNamed(body: string, known: ReadonlySet<string>): string[] {
   return ids;
 }
 
-/** What you said on an ask after its round: in which later round, or not sent yet. */
 export type FollowUp = {
-  /** The round it went out in. Undefined while it waits for the next send. */
   round?: number;
-  /** Replies on the ask, and comments on lines, which say where they are. */
   messages: { id: string; body: string; place?: string }[];
 };
 
-/**
- * Finds what you did about an ask after round `n`, from your own messages: replies on it, and the
- * line comments `isLinked` says were written from its file. If you did nothing, returns undefined.
- */
 export function followUpOn(
   threadId: string,
   n: number,
@@ -398,10 +352,6 @@ export function followUpOn(
   return messages.length > 0 ? { messages } : undefined;
 }
 
-/**
- * The next ask still open after `from`, going round to the start. Returns null when every ask is
- * settled.
- */
 export function nextOpen(ids: string[], isSettled: (id: string) => boolean, from: string | null) {
   const start = from === null ? -1 : ids.indexOf(from);
   for (let step = 1; step <= ids.length; step += 1) {
@@ -411,15 +361,10 @@ export function nextOpen(ids: string[], isSettled: (id: string) => boolean, from
   return null;
 }
 
-/**
- * A whole file as it stood after a round, with the round's changes in place: added lines marked,
- * and removed lines put back, struck, where they were. `chunks` are the round's chunks for the file.
- */
 export function wholeFileRows(text: string, chunks: DiffChunk[]): DiffLine[] {
   const all = text.split('\n');
   if (all.at(-1) === '') all.pop();
   const added = new Set<number>();
-  // Removed lines, by the line now in their place.
   const removedBefore = new Map<number, DiffLine[]>();
   for (const chunk of chunks) {
     chunk.lines.forEach((line, index) => {
@@ -447,7 +392,6 @@ export function wholeFileRows(text: string, chunks: DiffChunk[]): DiffLine[] {
   return rows;
 }
 
-/** What waits for the next send, in words: "2 line comments, 1 on the whole change". */
 export function draftSummary(drafts: RoundThread[]): string {
   const whole = drafts.filter(isGeneral).length;
   const lines = drafts.length - whole;
@@ -458,7 +402,6 @@ export function draftSummary(drafts: RoundThread[]): string {
   return parts.join(', ');
 }
 
-/** Finds where a line of `then` is in `now`, or undefined when it has changed or gone. */
 export function lineNow(then: string, now: string): (line: number) => number | undefined {
   const found = new Map<number, number>();
   let old = 1;

@@ -28,7 +28,6 @@ const mockThread: CommentThread = {
   ],
 };
 
-// A thread whose reply the user wrote, so the reply shows its delete action.
 function userReplyProps({ onRemoveMessage = vi.fn() }: { onRemoveMessage?: () => void }) {
   return {
     thread: {
@@ -213,7 +212,6 @@ describe('CommentThreadCard', () => {
 
     await user.click(screen.getByRole('button', { name: 'Collapse thread' }));
 
-    // Messages and actions are hidden; a one-line summary with the count remains
     expect(screen.queryByText('Reply comment')).not.toBeInTheDocument();
     expect(screen.getByText('Root comment')).toBeInTheDocument();
     expect(screen.getByLabelText('2 messages in thread')).toBeInTheDocument();
@@ -283,7 +281,6 @@ describe('CommentThreadCard', () => {
     await user.click(screen.getByRole('button', { name: 'Reply' }));
 
     expect(onReplyToThread).toHaveBeenCalledWith('thread-1', 'A new reply');
-    // Collapses back to the trigger after submitting
     expect(screen.getByRole('button', { name: 'Write a reply...' })).toBeInTheDocument();
   });
 

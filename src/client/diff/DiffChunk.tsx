@@ -52,17 +52,14 @@ interface DiffChunkProps {
   commentTrigger?: CommentTrigger | null;
   onCommentTriggerHandled?: () => void;
   filename?: string;
-  /** The chunk is a whole file: plain source in one column, whatever the diff layout. */
   isWholeFile?: boolean;
 }
 
-// Every line has one row, so a comment asked for on it goes there.
 const placeOf = (line: DiffLine): LineSelection | null => {
   const lineNumber = line.newLineNumber || line.oldLineNumber;
   return lineNumber ? { side: line.type === 'delete' ? 'old' : 'new', lineNumber } : null;
 };
 
-/** One chunk of a diff, in the layout the reviewer chose. */
 export const DiffChunk = memo(function DiffChunk({
   mode = DEFAULT_DIFF_VIEW_MODE,
   isWholeFile = false,
@@ -115,14 +112,12 @@ function UnifiedDiffChunk({
       return '';
     }
 
-    // Show selection during drag, on either side: the two share one column
     if (dragRange && lineNumber >= dragRange.start && lineNumber <= dragRange.end) {
       const first = lineNumber === dragRange.start ? ' drag-selected-first' : '';
       const last = lineNumber === dragRange.end ? ' drag-selected-last' : '';
       return `drag-selected${first}${last}`;
     }
 
-    // Show selection for existing comment
     if (
       commentRange?.side === side &&
       lineNumber >= commentRange.start &&
@@ -134,8 +129,6 @@ function UnifiedDiffChunk({
     return '';
   };
 
-  // Compute word-level diff for unified mode
-  // Maps line index to diff segments for that line
   const wordLevelDiffMap = useMemo(() => {
     const map = new Map<number, DiffSegment[]>();
     const lines = chunk.lines;
@@ -149,7 +142,6 @@ function UnifiedDiffChunk({
       }
 
       if (line.type === 'delete') {
-        // Look ahead for corresponding add lines
         let j = i + 1;
         while (j < lines.length && lines[j]?.type === 'delete') {
           j++;
@@ -167,7 +159,6 @@ function UnifiedDiffChunk({
           j++;
         }
 
-        // Pair delete and add lines and compute word-level diff
         const maxLines = Math.max(deleteLines.length, addLines.length);
         for (let k = 0; k < maxLines; k++) {
           const deleteLine = deleteLines[k];
@@ -203,19 +194,13 @@ function UnifiedDiffChunk({
           {chunk.lines.map((line, index) => {
             const currentLineNumber = line.newLineNumber || line.oldLineNumber || 0;
             const currentLineSide: DiffSide = line.type === 'delete' ? 'old' : 'new';
-            // Determine which line number and side to use for fetching comments
-            // Delete lines: use oldLineNumber and 'old' side
-            // Add/normal lines: use newLineNumber and 'new' side
             const commentLineNumber =
               line.type === 'delete' ? line.oldLineNumber : line.newLineNumber;
             const commentSide: DiffSide = line.type === 'delete' ? 'old' : 'new';
             const lineThreads = commentLineNumber
               ? threadsOnLine(threads, commentLineNumber, commentSide)
               : [];
-            // Generate ID for all lines to match the format used in useKeyboardNavigation
             const baseLineId = `file-${fileIndex}-chunk-${chunkIndex}-line-${index}`;
-            // Keyboard navigation in the split layout looks for a side suffix; a whole file has
-            // one column, so it answers to both.
             const isSplitWholeFile = isWholeFile && mode === 'split';
             const lineId = isSplitWholeFile ? `${baseLineId}-right` : baseLineId;
             const isCurrentLine =
@@ -250,7 +235,6 @@ function UnifiedDiffChunk({
                   isWholeFile={isWholeFile}
                   anchorIds={isSplitWholeFile ? [`${baseLineId}-left`] : undefined}
                   onClick={(e) => {
-                    // Determine the side based on line type for unified mode
                     const side = line.type === 'delete' ? 'left' : 'right';
                     if (e.shiftKey) {
                       e.preventDefault();

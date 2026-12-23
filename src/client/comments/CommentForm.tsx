@@ -7,7 +7,6 @@ import type { AppearanceSettings } from '../settings/appearanceSettings';
 interface CommentFormProps {
   onSubmit: (body: string) => Promise<void>;
   onCancel: () => void;
-  /** Opens design mode on these lines, asking what's typed. Left out where there's no code to look at. */
   onLook?: (question: string) => void;
   selectedCode?: string;
   syntaxTheme?: AppearanceSettings['syntaxTheme'];

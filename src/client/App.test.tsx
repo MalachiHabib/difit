@@ -11,7 +11,6 @@ import { render } from './api/testing';
 import App from './App';
 import { useViewedFiles } from './diff/useViewedFiles';
 
-// Mock the useViewport hook
 vi.mock('./shared/useViewport', () => ({
   useViewport: vi.fn(() => ({ isMobile: false })),
 }));
@@ -21,7 +20,6 @@ vi.mock('./useReview', () => ({
   useReview: vi.fn(() => ({ comments: mockComments, rounds: [], looks: [], send: mockSend })),
 }));
 
-// Mock the useViewedFiles hook
 const mockClearViewedFiles = vi.fn();
 const mockToggleFileViewed = vi.fn();
 let mockViewedFiles = new Set<string>();
@@ -44,7 +42,6 @@ vi.mock('./page/usePageState', () => ({
   }),
 }));
 
-// Mock window.confirm
 const mockConfirm = vi.fn();
 Object.defineProperty(window, 'confirm', {
   writable: true,
@@ -73,7 +70,6 @@ function createMockThread({
   };
 }
 
-// Helper to render App with HotkeysProvider
 const renderApp = () => {
   return render(
     <HotkeysProvider initiallyActiveScopes={['navigation']}>

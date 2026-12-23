@@ -11,7 +11,6 @@ const TONES = {
   plain: 'bg-github-bg-tertiary text-github-text-primary',
 };
 
-/** The only kind of button on a phone: full width, one thumb high. */
 export function BigButton({
   tone = 'plain',
   className = '',
@@ -26,7 +25,6 @@ export function BigButton({
   );
 }
 
-/** A big block. With `onClick`, all of it is the target. */
 export function Block({
   onClick,
   className = '',
@@ -46,7 +44,6 @@ export function Block({
   );
 }
 
-/** A screen: a title with a way back, content that scrolls, and what to do next under the thumb. */
 export function Screen({
   title,
   subtitle,
@@ -60,11 +57,8 @@ export function Screen({
   title: ReactNode;
   subtitle?: ReactNode;
   onBack?: () => void;
-  /** Goes at the end of the title row. */
   action?: ReactNode;
-  /** How far along you are, 0 to 1. */
   progress?: number;
-  /** Passed for a long page of code, which then goes from edge to edge. */
   scrollRef?: RefObject<HTMLElement | null>;
   footer?: ReactNode;
   children: ReactNode;
@@ -111,7 +105,6 @@ export function Screen({
   );
 }
 
-/** A panel that comes up from the bottom. Tapping outside or Escape puts it away. */
 export function Sheet({
   label,
   onClose,
@@ -140,7 +133,6 @@ export function Sheet({
   );
 }
 
-/** Text to write in. 16px, or iOS zooms the page. */
 export function BigText(props: ComponentProps<'textarea'>) {
   return (
     <textarea

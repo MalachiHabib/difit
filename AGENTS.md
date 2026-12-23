@@ -31,5 +31,7 @@ every review. Goal: work on several changes at once, understand the code, and st
 - `pnpm install`, then `pnpm dev`, `pnpm test`, `pnpm build`. Versions are pinned in `mise.toml`.
 - `pnpm check`, `pnpm format`, `pnpm knip`, `pnpm test` and `pnpm build` must pass. GitHub
   runs them on every pull request (`.github/workflows/pr.yml`); nothing runs them on commit.
+- **No code comments** unless one is absolutely essential: a directive or type a tool reads, or a
+  trap the code can't show and a reader would get wrong. Say it with names and small functions.
 - Strict TypeScript, no `any`, `import type` for types. Components in PascalCase.
 - Conventional commit prefixes (`feat:`, `fix:`, `docs:`, `refactor:`).

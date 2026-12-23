@@ -12,23 +12,17 @@ import {
 } from './threadHistory.js';
 
 type Options = {
-  /** Reads the review as it is now. */
   read: () => ReviewContents;
   store: ReviewStore | undefined;
   repoPath: string;
   parser: GitDiffParser;
 };
 
-/**
- * What each round changed in the code. It's all worked out from saved copies of the code, never
- * from what the agent says.
- */
 export class RoundChanges {
   private readonly patches = new Map<string, string>();
 
   constructor(private readonly options: Options) {}
 
-  /** For each comment: where its lines are now, and what changed near them round by round, with each change as chunks the diff viewer can draw. */
   histories() {
     const now = this.options.store?.snapshotNow();
     if (!now) return {};
@@ -44,7 +38,6 @@ export class RoundChanges {
     );
   }
 
-  /** The hunks of a round's own diff that sit near none of its comments. Often the most telling part. */
   unexplained(n: number) {
     const { from, to } = this.stretch(n);
     const now = this.now();
@@ -60,18 +53,15 @@ export class RoundChanges {
       const hunks = parseHunks(patch).filter((hunk) => !explained.has(`${path}:${hunk.oldStart}`));
       if (hunks.length === 0) return [];
       const chunks = this.chunksOf(hunksHolding(this.patch(from, to, now, [path], 3), hunks, path));
-      // The changes alone, so the page can cut the chunks down to them.
       const changes = hunks.map((hunk) => hunk.text).join('\n');
       return chunks.length > 0 ? [{ path, chunks, patch: changes }] : [];
     });
   }
 
-  /** The files and new-side lines that changed in the working tree since round `n` was sent. */
   since(n: number) {
     return parseChanges(patchBetween(this.options.repoPath, this.stretch(n).from, this.now()));
   }
 
-  /** A round's own diff: what changed between its send and the next one, or now. */
   diff(n: number) {
     const { from, to } = this.stretch(n);
     const patch = patchBetween(this.options.repoPath, from, to);
@@ -84,7 +74,6 @@ export class RoundChanges {
     return now;
   }
 
-  /** The saved copies of the code a round ran between. */
   private stretch(n: number): { from: string; to: string } {
     const { rounds } = this.options.read();
     const snapshotOf = (wanted: number) => rounds.find((round) => round.n === wanted)?.snapshot;
@@ -115,7 +104,6 @@ export class RoundChanges {
     });
   }
 
-  /** Gets the patch between two copies of the code. Remembers it unless it runs to the code as it is now. */
   private patch(from: string, to: string, now: string, paths: string[], context: number): string {
     const key = `${from}:${to}:${context}:${paths.join('\0')}`;
     const known = this.patches.get(key);
@@ -125,7 +113,6 @@ export class RoundChanges {
     return patch;
   }
 
-  /** Turns patch text for one file into the chunks the diff viewer draws. */
   private chunksOf(patch: string) {
     return patch ? (this.options.parser.parseStdinDiff(patch).files[0]?.chunks ?? []) : [];
   }

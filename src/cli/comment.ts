@@ -6,14 +6,12 @@ import type { ReviewContents } from '../review/model.js';
 import { callReview, failCommand, readReviewText, reviewOption } from './reviewClient.js';
 import { detectStdinSource, parseCommentJson, readStdin } from './utils.js';
 
-/** Tells the agent how to answer a design question, at the moment it has one. */
 const howToAnswer = (review: string) =>
   [
     `Answer with: reins look answer --review ${review} <id> "<markdown>" (or on stdin).`,
     "Show it rather than describe it: a ```mermaid diagram, or a line that is only `path:from-to`, which reins draws as that code. Don't change any code; the reviewer sends a comment when they want it built.",
   ].join('\n');
 
-/** Prints what a command did, for the agent to read. */
 const print = (result: unknown) => console.log(JSON.stringify(result));
 
 async function readCommentJson(): Promise<string> {
@@ -27,7 +25,6 @@ async function readCommentJson(): Promise<string> {
 
 type WaitOptions = { review: string; after?: number; interval: number; agent?: string };
 
-/** Waits for the reviewer's next send or design question, and prints it. */
 async function wait({ review, interval, ...options }: WaitOptions): Promise<void> {
   const name = options.agent?.trim() || detectAgentName() || '';
   const readState = () =>
@@ -35,8 +32,6 @@ async function wait({ review, interval, ...options }: WaitOptions): Promise<void
 
   const { count } = await readState();
   const after = options.after ?? count;
-  // Waiting again means the agent has finished its turn, unless a send is already queued.
-  // With --after it has also dealt with that send, so the round is ready to review.
   if (count <= after) {
     await callReview(review, '/api/sends/done', 'POST', { after: options.after });
   }

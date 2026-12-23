@@ -10,11 +10,9 @@ import { useReviewAddress } from './page/ReviewAddressContext';
 const NOTHING_YET: SavedReview = { version: -1, comments: [], rounds: [], looks: [] };
 const REVIEW_KEY = ['review'];
 
-/** Answers can come back out of order, so an older one never replaces a newer one. */
 const keepNewest = (shown: unknown, next: unknown) =>
   shown && (next as SavedReview).version <= (shown as SavedReview).version ? shown : next;
 
-/** An action on the review. What the server answers with is what shows. If it fails, it throws. */
 function useAction<Args extends unknown[], Answer extends SavedReview>(
   action: (review: string, ...args: Args) => Promise<Answer>,
 ) {
@@ -27,11 +25,6 @@ function useAction<Args extends unknown[], Answer extends SavedReview>(
   return mutateAsync;
 }
 
-/**
- * The review's comments, rounds and design questions, and everything the page can do to them. The
- * server keeps them and the page only shows them. Loads again when `version` is newer than what
- * shows.
- */
 export function useReview(version: number | undefined) {
   const review = useReviewAddress();
   const { data: saved = NOTHING_YET, refetch } = useQuery({
@@ -57,7 +50,6 @@ export function useReview(version: number | undefined) {
 
   const actions = useMemo(
     () => ({
-      /** Adds a comment and gives its id. */
       addThread: async (comment: NewComment) => (await add([comment])).ids[0] ?? '',
       replyToThread: async (threadId: string, body: string) => {
         await reply([threadId, body]);
@@ -74,9 +66,7 @@ export function useReview(version: number | undefined) {
       send: async () => {
         await send([]);
       },
-      /** Asks about a spot, or asks more in a look that's already open. */
       ask: async (question: Question) => (await ask([question])).look,
-      /** Turns an answer into a comment. */
       buildLook: async (id: string, answerId: string, note?: string) => {
         await build([id, answerId, note]);
       },

@@ -24,17 +24,14 @@ export interface DiffLine {
   newLineNumber?: number;
 }
 
-/** The lines a change touched in one file, on the new side. */
 export interface FileChange {
   path: string;
-  /** Line ranges on the new side, inclusive. A pure deletion marks the line it happened before. */
   ranges: { start: number; end: number }[];
   added: number;
   removed: number;
 }
 
 export type DiffViewMode = 'split' | 'unified';
-/** What a file shows: its changes, or the whole file as it is now. */
 export type CodeView = 'diff' | 'file';
 export type DiffSide = 'old' | 'new';
 
@@ -47,7 +44,6 @@ export interface DiffSelection {
 }
 
 export interface DiffResponse {
-  /** How many times the code had changed when this was read. */
   codeVersion?: number;
   commit: string;
   files: DiffFile[];
@@ -60,30 +56,20 @@ export interface DiffResponse {
   requestedBaseMode?: BaseMode;
   clearComments?: boolean;
   repositoryId?: string;
-  /** Same for every worktree of a repo, so hidden files carry across worktrees. */
   sharedRepositoryId?: string;
   title?: string;
-  /** A short summary of the change, shown in the review banner. */
   description?: string;
-  /** The repository folder's name. */
   repoName?: string;
-  /** The branch or revision under review. */
   branch?: string;
-  /** The review's colour, as a hue from 0 to 359. */
   hue?: number;
   widgets?: ReviewWidget[];
-  /** The view the review was launched with (`--view`), over the reviewer's saved choice. */
   view?: CodeView;
 }
 
-/** A diagram or other visual shown in the review overview above the files. */
 export interface ReviewWidget {
-  /** Picks the renderer, for example `mermaid`. */
   type: string;
   title?: string;
-  /** The content the renderer draws, for example Mermaid diagram text. */
   source: string;
-  /** The file the widget was read from, with its full text. When set, its source lines take comments. */
   file?: { path: string; content: string };
 }
 
@@ -103,35 +89,34 @@ export interface LineSelection {
 
 export interface ViewedFileRecord {
   filePath: string;
-  viewedAt: string; // ISO 8601 format
-  diffContentHash: string; // SHA-256 hash
+  viewedAt: string;
+  diffContentHash: string;
 }
 
 export interface ViewedHashIndexEntry {
   filePath: string;
   diffContentHash: string;
   hashVersion: 1;
-  viewedAt: string; // ISO 8601 format
+  viewedAt: string;
 }
 
 export interface ViewedHashIndex {
   version: 1;
-  lastModifiedAt: string; // ISO 8601 format
+  lastModifiedAt: string;
   entries: ViewedHashIndexEntry[];
 }
 
 export interface DiffContextStorage {
-  version: 2; // Schema version
+  version: 2;
   baseCommitish: string;
   targetCommitish: string;
   baseMode?: BaseMode;
-  createdAt: string; // ISO 8601 format
-  lastModifiedAt: string; // ISO 8601 format
+  createdAt: string;
+  lastModifiedAt: string;
 
   viewedFiles: ViewedFileRecord[];
 }
 
-// Expanded lines types for showing more context in diffs
 export interface ExpandedLinesState {
   [filePath: string]: FileExpandedState;
 }

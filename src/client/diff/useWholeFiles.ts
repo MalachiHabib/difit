@@ -9,28 +9,20 @@ import { useReviewAddress } from '../page/ReviewAddressContext';
 interface UseWholeFilesOptions {
   targetCommitish?: string;
   baseCommitish?: string;
-  /** Changes on every diff load, so a reload reads files again. */
   diffIdentity?: string | number;
 }
 
 interface UseWholeFilesResult {
   wholeFiles: ReadonlyMap<string, WholeFile>;
-  /** Reads the file from the target revision, once per diff load. */
   loadWholeFile: (file: DiffFile) => void;
 }
 
-/**
- * Whole files for the File view, read the same way Full Preview reads them: from the target
- * revision, or from disk for the working tree. A file is read only when it is shown, and a reload
- * keeps the old text on screen until the new text arrives.
- */
 export function useWholeFiles({
   baseCommitish,
   targetCommitish,
   diffIdentity,
 }: UseWholeFilesOptions): UseWholeFilesResult {
   const [wholeFiles, setWholeFiles] = useState<ReadonlyMap<string, WholeFile>>(new Map());
-  // Which path was read for which diff load, so each is read once per load.
   const requestedRef = useRef(new Map<string, string | number | undefined>());
   const revisionRef = useRef(0);
   const review = useReviewAddress();

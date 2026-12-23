@@ -7,15 +7,12 @@ import type { OpenedReview, ReviewOptions } from '../types/reviews.js';
 
 import { ensureHub, hubUrl } from './hub.js';
 
-/** The option every command that talks to a review takes. */
 export const reviewOption = () =>
   new Option('--review <id>', 'the review, as printed at launch').makeOptionMandatory();
 
-/** Gets the address of a review's page, or of a path in its API. */
 export const reviewUrl = (id: string, path = ''): string =>
   `${hubUrl()}/r/${encodeURIComponent(id)}${path}`;
 
-/** Prints why a command failed and exits. */
 export function failCommand(error: unknown): never {
   const isUnreachable = error instanceof TypeError && error.message.includes('fetch failed');
   const reason = error instanceof Error ? error.message : 'Unknown error';
@@ -25,10 +22,6 @@ export function failCommand(error: unknown): never {
   process.exit(1);
 }
 
-/**
- * Calls a review's API. Inside an agent, the call carries its name, so the page can tell the agent
- * is at work. If the review refuses, throws its reason.
- */
 async function request(id: string, path: string, method: string, body?: unknown) {
   const response = await fetch(reviewUrl(id, path), {
     method,
@@ -43,11 +36,9 @@ async function request(id: string, path: string, method: string, body?: unknown)
 export const callReview = async <T>(id: string, path: string, method = 'GET', body?: unknown) =>
   (await (await request(id, path, method, body)).json()) as T;
 
-/** Gets the review's comments and what else the agent has to act on, as text. */
 export const readReviewText = async (id: string): Promise<string> =>
   (await request(id, '/api/comments/text', 'GET')).text();
 
-/** Opens a review on the server, starting the server if it isn't running. */
 export async function openReview(options: ReviewOptions): Promise<OpenedReview> {
   await ensureHub();
   const response = await fetch(`${hubUrl()}/api/reviews`, {
@@ -60,7 +51,6 @@ export async function openReview(options: ReviewOptions): Promise<OpenedReview> 
   return result;
 }
 
-/** Closes a review. Its comments stay saved for the next launch. */
 export async function closeReview(id: string): Promise<void> {
   const response = await fetch(`${hubUrl()}/api/reviews/${encodeURIComponent(id)}`, {
     method: 'DELETE',
@@ -70,10 +60,6 @@ export async function closeReview(id: string): Promise<void> {
   throw new Error(error ?? 'Failed to close the review');
 }
 
-/**
- * Ties a review to this terminal: it ends when this process does. Gives the comments once the
- * review ends. Uses `http` because `fetch` gives up on a quiet response after five minutes.
- */
 export function attachTerminal(id: string): Promise<string> {
   return new Promise((resolve, reject) => {
     get(`${hubUrl()}/api/reviews/${encodeURIComponent(id)}/terminal`, (response) => {

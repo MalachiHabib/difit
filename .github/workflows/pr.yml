@@ -6,13 +6,11 @@ on:
 permissions:
   contents: read
 
-# A new push replaces the run it makes out of date.
 concurrency:
   group: pr-${{ github.event.pull_request.number }}
   cancel-in-progress: true
 
 jobs:
-  # One job, because each job is billed separately and would install again.
   checks:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -24,7 +22,6 @@ jobs:
       - id: install
         run: pnpm install --frozen-lockfile
 
-      # Each check runs even if an earlier one failed, so one run reports everything.
       - run: pnpm run check
         if: ${{ !cancelled() && steps.install.outcome == 'success' }}
       - run: pnpm run format

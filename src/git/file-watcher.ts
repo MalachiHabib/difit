@@ -41,7 +41,7 @@ const MODE_WATCH_CONFIGS: Record<DiffMode, ModeWatchConfig> = {
     ],
   },
   [DiffMode.SPECIFIC]: {
-    watchPaths: [], // No watching for specific commits
+    watchPaths: [],
     ignore: [],
   },
 };
@@ -60,10 +60,8 @@ export class FileWatcherService {
   ): Promise<void> {
     this.config = { watchPath, diffMode, debounceMs, onChange };
 
-    // Stop existing watchers
     await this.stop();
 
-    // No watching for specific commit comparisons
     if (diffMode === DiffMode.SPECIFIC) {
       console.log('🔍 File watching disabled (specific commit comparison)');
       return;
@@ -71,7 +69,6 @@ export class FileWatcherService {
 
     const modeConfig = MODE_WATCH_CONFIGS[diffMode];
 
-    // Initialize git instance for .gitignore checking
     this.git = simpleGit(watchPath);
 
     try {
@@ -83,15 +80,11 @@ export class FileWatcherService {
   }
 
   private async setupWatchers(modeConfig: ModeWatchConfig, basePath: string): Promise<void> {
-    // Loaded lazily so environments without a native @parcel/watcher binding
-    // (e.g. an unsupported platform) degrade to no live reload instead of
-    // failing at module load time.
     const { subscribe } = await import('@parcel/watcher');
 
     for (const watchPath of modeConfig.watchPaths) {
       let fullPath = join(basePath, watchPath);
 
-      // Resolve git worktree path for .git directory
       if (watchPath === '.git') {
         fullPath = await this.resolveGitDir(basePath);
       }
@@ -105,15 +98,12 @@ export class FileWatcherService {
               return;
             }
 
-            // Filter out ignored files and check for relevant changes
             const relevantEvents = [];
             for (const event of events) {
               if (this.shouldIgnoreEvent(event.path, modeConfig.ignore)) {
                 continue;
               }
 
-              // Saving a copy of the code writes inside .git, which changes no code. The .git
-              // watch picks up the few files there that matter.
               if (
                 watchPath === '.' &&
                 /[/\\]\.git([/\\]|$)/.test(event.path.replace(basePath, ''))
@@ -121,12 +111,10 @@ export class FileWatcherService {
                 continue;
               }
 
-              // For working directory watching, also apply .gitignore patterns
               if (watchPath === '.' && (await this.isGitignored(event.path, basePath))) {
                 continue;
               }
 
-              // For git directory watching, only care about specific files
               if (watchPath === '.git') {
                 const fileName = event.path.replace(/.*[/\\]/, '');
                 const isRelevantGitFile = this.isRelevantGitFile(fileName, this.config?.diffMode);
@@ -150,22 +138,16 @@ export class FileWatcherService {
         this.subscriptions.push(subscription);
       } catch (error) {
         console.warn(`⚠️  Could not watch ${fullPath}:`, error);
-        // Continue with other watchers even if one fails
       }
     }
   }
 
-  /**
-   * Resolve the actual git directory path, handling git worktrees.
-   * Uses git rev-parse --git-dir which correctly handles both normal repos and worktrees.
-   */
   private async resolveGitDir(basePath: string): Promise<string> {
     try {
       const git = simpleGit(basePath);
       const gitDir = await git.revparse(['--git-dir']);
       return resolve(basePath, gitDir.trim());
     } catch {
-      // Fallback to default .git path
       return join(basePath, '.git');
     }
   }
@@ -175,7 +157,6 @@ export class FileWatcherService {
   }
 
   private matchesPattern(filePath: string, pattern: string): boolean {
-    // Simple glob pattern matching
     const regex = pattern.replace(/\*\*/g, '.*').replace(/\*/g, '[^/]*');
     return new RegExp(regex).test(filePath);
   }
@@ -205,13 +186,11 @@ export class FileWatcherService {
   }
 
   async stop(): Promise<void> {
-    // Clear debounce timer
     if (this.debounceTimer) {
       clearTimeout(this.debounceTimer);
       this.debounceTimer = null;
     }
 
-    // Unsubscribe from all watchers
     await Promise.all(
       this.subscriptions.map(async (subscription) => {
         try {
@@ -227,14 +206,12 @@ export class FileWatcherService {
   private async isGitignored(filePath: string, basePath: string): Promise<boolean> {
     if (!this.git) return false;
 
-    // Get relative path from base directory
     const relativePath = filePath.replace(basePath + '/', '');
 
     try {
       const result = await this.git.checkIgnore([relativePath]);
       return result.length > 0;
     } catch {
-      // checkIgnore throws an error when no files are ignored
       return false;
     }
   }

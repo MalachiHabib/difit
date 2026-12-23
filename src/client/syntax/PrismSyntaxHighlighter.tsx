@@ -14,10 +14,6 @@ export interface PrismSyntaxHighlighterProps {
   className?: string;
   syntaxTheme?: AppearanceSettings['syntaxTheme'];
   filename?: string;
-  /**
-   * Pre-computed tokens per line. When provided, these tokens are
-   * rendered instead of tokenizing `code` per line.
-   */
   precomputedTokens?: Token[][] | null;
   renderToken?: (
     token: Token,
@@ -44,7 +40,6 @@ export const PrismSyntaxHighlighter = React.memo(function PrismSyntaxHighlighter
   const theme = getSyntaxTheme(syntaxTheme);
   const hasPrecomputed = !!precomputedTokens;
 
-  // Memoize the render function to prevent recreation on every render.
   const renderHighlight = useCallback(
     ({ style, tokens, getLineProps, getTokenProps }: RenderProps) => {
       const lines = precomputedTokens ?? tokens;
@@ -61,8 +56,6 @@ export const PrismSyntaxHighlighter = React.memo(function PrismSyntaxHighlighter
         >
           {lines.map((line, i) => (
             <React.Fragment key={i}>
-              {/* prism-react-renderer strips the trailing newline from each line and
-                  the line spans are inline, so the separator must be re-inserted here */}
               {i > 0 ? '\n' : null}
               <span {...getLineProps({ line })}>
                 {line.map((token, key) =>

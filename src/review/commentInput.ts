@@ -1,11 +1,9 @@
 import { WHOLE_REVIEW } from './comments.js';
 import { type Comment, ReviewError } from './model.js';
 
-/** A comment or a reply to add, once its JSON has been checked. */
 export type NewComment = {
   isReply: boolean;
   id?: string;
-  /** The comment to reply to, for when several share a place. */
   threadId?: string;
   on?: Comment['on'];
   body: string;
@@ -60,9 +58,5 @@ function parseComment(value: unknown): NewComment {
   };
 }
 
-/**
- * Checks comments given as JSON, one or a list. This is the format of `reins comment add` and of
- * the page's own calls. If something is wrong, throws and names the field.
- */
 export const parseComments = (input: unknown): NewComment[] =>
   (Array.isArray(input) ? input : [input]).map(parseComment);

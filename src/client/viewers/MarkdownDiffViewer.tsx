@@ -155,8 +155,6 @@ const MarkdownDiffPreview = ({
     const baseData = baseAvailable ? extractFrontmatter(baseContent).data : null;
     const targetData = targetAvailable ? extractFrontmatter(targetContent).data : null;
 
-    // When both sides needed for the diff are available we render a structured
-    // table and strip the raw frontmatter lines from the preview blocks below.
     const canDiff =
       fileStatus === 'added'
         ? targetAvailable
@@ -165,9 +163,6 @@ const MarkdownDiffPreview = ({
           : baseAvailable && targetAvailable;
 
     if (canDiff) {
-      // Stripping only applies when the diff actually reaches the top of the
-      // file; otherwise leading body lines that merely look like frontmatter
-      // (e.g. a `---` horizontal rule) would be stripped by mistake.
       const stripBaseLines =
         !diffStartsAtFileTop || fileStatus === 'added'
           ? []
@@ -186,8 +181,6 @@ const MarkdownDiffPreview = ({
       return { view, stripBaseLines, stripTargetLines };
     }
 
-    // partial fetch failure or stdin — snapshot fallback with explanatory label.
-    // The raw frontmatter lines are retained in the preview blocks.
     if (targetAvailable && targetData !== null) {
       return {
         view: (
@@ -316,9 +309,6 @@ export function MarkdownDiffViewer(props: DiffViewerBodyProps) {
     hasFullPreview,
   } = useMarkdownSources(file, baseCommitish, targetCommitish);
   const previewBlocks = useMemo(() => buildPreviewBlocks(mergedChunks), [mergedChunks]);
-  // Frontmatter can only appear in the diff when the first chunk starts at the
-  // top of the file; a chunk starting mid-file must be body content even if its
-  // leading lines happen to match the frontmatter (e.g. a `---` horizontal rule).
   const diffStartsAtFileTop = useMemo(() => {
     const firstChunk = mergedChunks[0];
     return firstChunk !== undefined && (firstChunk.oldStart <= 1 || firstChunk.newStart <= 1);

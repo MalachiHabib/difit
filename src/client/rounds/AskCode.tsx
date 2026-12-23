@@ -9,7 +9,6 @@ import type { AppearanceSettings } from '../settings/appearanceSettings';
 const CODE =
   'min-w-0 flex-1 whitespace-pre-wrap break-all px-3 [&_code]:!bg-transparent [&_pre]:m-0 [&_pre]:!bg-transparent [&_pre]:p-0';
 
-/** Whether an element is at least `min` pixels wide, kept up to date as it resizes. */
 function useWide<T extends HTMLElement>(min: number) {
   const ref = useRef<T>(null);
   const [wide, setWide] = useState(true);
@@ -29,17 +28,11 @@ type Props = {
   chunks: DiffChunk[];
   file: string;
   syntaxTheme?: AppearanceSettings['syntaxTheme'];
-  /** The lines the ask is on, on the new side, marked in the gutter. */
   mark?: { start: number; end: number };
 };
 
-/**
- * A stretch of code before and after a round, with line numbers and syntax colour. Side by side
- * when there's room, one column otherwise.
- */
 export function AskCode({ chunks, file, syntaxTheme, mark }: Props) {
   const [ref, roomy] = useWide<HTMLDivElement>(820);
-  // Code that didn't change reads best once, in one column.
   const still = chunks.every((chunk) => chunk.lines.every((line) => line.type === 'normal'));
   const wide = roomy && !still;
   const marked = (line: DiffLine | undefined) =>

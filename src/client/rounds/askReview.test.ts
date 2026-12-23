@@ -103,7 +103,6 @@ const line = (type: DiffLine['type'], oldN?: number, newN?: number): DiffLine =>
 });
 
 describe('focusChunks', () => {
-  // Two changes far apart in one chunk: line 2 and line 12.
   const lines: DiffLine[] = [
     line('normal', 1, 1),
     line('delete', 2),

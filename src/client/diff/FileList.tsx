@@ -121,20 +121,16 @@ function buildFileTree(files: DiffFile[]): TreeNode {
     }
   });
 
-  // Collapse single child directories
   const collapseDirectories = (node: TreeNode): TreeNode => {
     if (!node.isDirectory || !node.children) {
       return node;
     }
 
-    // First, recursively collapse children
     node.children = node.children.map(collapseDirectories);
 
-    // If this directory has only one child directory (no files), collapse them
     if (node.children.length === 1 && node.children[0]?.isDirectory && node.children[0]?.children) {
       const child = node.children[0];
       if (child) {
-        // Don't collapse the root node - keep the full path structure
         if (!node.name) {
           return node;
         }
@@ -173,7 +169,6 @@ export const FileList = memo(function FileList({
     '--dir-row-height': 'calc(var(--spacing, 0.25rem) * 9)',
   } as CSSProperties;
 
-  // Initialize with all directories expanded
   const [expandedDirs, setExpandedDirs] = useState<Set<string>>(
     () => new Set(getAllDirectoryPaths(fileTree)),
   );
@@ -210,7 +205,6 @@ export const FileList = memo(function FileList({
     [fileTree, reviewedFiles],
   );
 
-  // Filter the file tree based on search text
   const filteredFileTree = useMemo(() => {
     const normalizedFilter = filterText.trim().toLowerCase();
 
@@ -227,7 +221,6 @@ export const FileList = memo(function FileList({
         }
         return null;
       } else if (node.file) {
-        // Check if file name matches filter
         if (node.file.path.toLowerCase().includes(normalizedFilter)) {
           return node;
         }
@@ -274,7 +267,6 @@ export const FileList = memo(function FileList({
   const isAllExpanded = expandedDirs.size === allPaths.length && allPaths.length > 0;
 
   const toggleAllDirectories = () => {
-    // If all directories are expanded, collapse all. Otherwise, expand all.
     if (isAllExpanded) {
       setExpandedDirs(new Set());
     } else {

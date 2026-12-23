@@ -23,7 +23,6 @@ const clamp = (rect: Rect): Rect => ({
   y: Math.min(Math.max(rect.y, 0), window.innerHeight - 32),
 });
 
-/** Follows the pointer from a mousedown until mouseup, calling onMove with how far it has moved. */
 function track(event: React.MouseEvent, onMove: (dx: number, dy: number) => void) {
   event.preventDefault();
   const startX = event.clientX;
@@ -36,7 +35,6 @@ function track(event: React.MouseEvent, onMove: (dx: number, dy: number) => void
     shield.remove();
   };
   document.body.style.userSelect = 'none';
-  // Over the whole page, so a frame in the window can't swallow the pointer.
   const shield = document.createElement('div');
   shield.style.cssText = 'position: fixed; inset: 0; z-index: 2147483647;';
   shield.style.cursor = getComputedStyle(event.target as Element).cursor;
@@ -45,7 +43,6 @@ function track(event: React.MouseEvent, onMove: (dx: number, dy: number) => void
   window.addEventListener('mouseup', up);
 }
 
-/** A place in the middle of the page for a window up to `w` by `h`. */
 export function centered(w: number, h: number): Rect {
   const width = Math.min(w, window.innerWidth - 32);
   const height = Math.min(h, window.innerHeight - 32);
@@ -58,31 +55,18 @@ export function centered(w: number, h: number): Rect {
 }
 
 type Props = {
-  /** Shown in the title bar, which drags the window and maximizes it on double-click. */
   title: ReactNode;
-  /** Buttons at the right of the title bar. */
   actions?: ReactNode;
-  /** Where the window first opens. */
   initial: Rect;
-  /** Names the window for screen readers. */
   label?: string;
-  /**
-   * Makes the window as tall as its content, up to `initial.h`, until it's resized. It grows down
-   * from the top of `initial`, or up from the bottom.
-   */
   fit?: 'down' | 'up';
-  /** Called when the window is dragged or resized. */
   onPlaced?: () => void;
-  /** When set, shows a close button in the title bar. */
   onClose?: () => void;
-  /** Names the close button. */
   closeLabel?: string;
-  /** Raises the window over other windows. */
   zIndex?: number;
   children: ReactNode;
 };
 
-/** A window over the page that can be dragged by its title bar, resized from any edge or corner, and maximized or restored by double-clicking the title bar. */
 export function FloatingWindow({
   title,
   actions,
@@ -107,7 +91,6 @@ export function FloatingWindow({
       : { ...rect, y: root.current?.offsetTop ?? rect.y };
     track(event, (dx, dy) => {
       if (maximized) setMaximized(false);
-      // From here on the top edge is the one that stays put.
       if (fit) setFit('down');
       onPlaced?.();
       setRect(clamp({ ...from, x: from.x + dx, y: from.y + dy }));

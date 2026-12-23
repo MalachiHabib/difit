@@ -16,7 +16,6 @@ export interface SideBySideLine {
   wordLevelDiff?: WordLevelDiffResult;
 }
 
-/** Pairs a chunk's removed lines with the added lines that follow them, for the split layout. */
 export function toSideBySideLines({ lines, oldStart, newStart }: DiffChunk): SideBySideLine[] {
   const result: SideBySideLine[] = [];
   let oldLineNum = oldStart;
@@ -43,7 +42,6 @@ export function toSideBySideLines({ lines, oldStart, newStart }: DiffChunk): Sid
       newLineNum++;
       i++;
     } else if (line.type === 'delete') {
-      // Look ahead for corresponding add
       let j = i + 1;
       while (j < lines.length && lines[j]?.type === 'delete') {
         j++;
@@ -54,7 +52,6 @@ export function toSideBySideLines({ lines, oldStart, newStart }: DiffChunk): Sid
       const addLines: DiffLine[] = [];
       const addStartIndex = j;
 
-      // Collect corresponding add lines
       while (j < lines.length && lines[j]?.type === 'add') {
         const addLine = lines[j];
         if (addLine) {
@@ -63,13 +60,11 @@ export function toSideBySideLines({ lines, oldStart, newStart }: DiffChunk): Sid
         j++;
       }
 
-      // Pair delete and add lines
       const maxLines = Math.max(deleteLines.length, addLines.length);
       for (let k = 0; k < maxLines; k++) {
         const deleteLine = deleteLines[k];
         const addLine = addLines[k];
 
-        // Compute word-level diff if both lines exist
         let wordLevelDiff: WordLevelDiffResult | undefined;
         if (deleteLine && addLine) {
           if (shouldComputeWordDiff(deleteLine.content, addLine.content)) {

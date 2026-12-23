@@ -3,7 +3,6 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { PageScroll, ZoomPane } from './DiagramZoom';
 
-// The test DOM drops modifier keys from wheel events, so they're set by hand.
 const wheel = (target: Element, deltaY: number, key?: 'ctrlKey' | 'metaKey') => {
   const event = new WheelEvent('wheel', { deltaY, bubbles: true, cancelable: true });
   if (key) Object.defineProperty(event, key, { value: true });

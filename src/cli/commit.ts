@@ -2,7 +2,6 @@ import { Command } from 'commander';
 
 import { failCommand, callReview, reviewOption } from './reviewClient.js';
 
-/** Creates the `commit` command, which an agent uses to propose a commit message to the reviewer. */
 export function createCommitCommand(): Command {
   const commit = new Command('commit').description(
     'Propose a commit message to the reviewer on an open review',

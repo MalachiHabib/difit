@@ -9,7 +9,6 @@ const LINE_TONES: Partial<Record<DiffLine['type'], string>> = {
   delete: 'border-github-danger bg-diff-deletion-bg',
 };
 
-/** Code as a block: wrapped, with a coloured edge for what changed. Lines can take a tap. */
 export function CodeLines({
   lines,
   file,
@@ -21,10 +20,8 @@ export function CodeLines({
   lines: DiffLine[];
   file: string;
   syntaxTheme?: AppearanceSettings['syntaxTheme'];
-  /** Tighter, with line numbers, and no frame of its own. */
   isCondensed?: boolean;
   onTap?: (line: DiffLine) => void;
-  /** Goes under a line, like the comments on it. */
   after?: (line: DiffLine) => ReactNode;
 }) {
   return (

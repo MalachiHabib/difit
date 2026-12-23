@@ -56,7 +56,6 @@ export function getGitRoot(): string {
   }
 }
 
-/** Reads comment JSON, for one comment or a list. The server checks what's in it. */
 export function parseCommentJson(value: string): unknown[] {
   try {
     return [JSON.parse(value) as unknown].flat();
@@ -70,7 +69,6 @@ export async function findUntrackedFiles(git: SimpleGit): Promise<string[]> {
   return status.not_added;
 }
 
-// Add files with --intent-to-add to make them visible in `git diff` without staging content
 export async function markFilesIntentToAdd(git: SimpleGit, files: string[]): Promise<void> {
   await git.add(['--intent-to-add', ...files]);
 }
@@ -84,7 +82,6 @@ export async function promptUser(message: string): Promise<boolean> {
   const answer = await rl.question(message);
   rl.close();
 
-  // Empty string (Enter) or 'y', 'yes' return true
   const trimmed = answer.trim().toLowerCase();
   return trimmed === '' || ['y', 'yes'].includes(trimmed);
 }

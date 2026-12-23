@@ -19,7 +19,6 @@ const TARGET = /^\s*\/\/\s*lens\s+(\w+)\s*:\s*(\S+):(\d+)-(\d+)/;
 const LINK = /^\s*\/\/\s*lines\s+([\w.]+)\s*->\s*([\w.]+)\s*@\s*(\S+):([\d,\s]+)/;
 const FILES = /^\s*\/\/\s*files\s+([\w.]+)\s*@\s*(.+)$/;
 
-/** Reads the lens comments from LikeC4 source: `// lens <view>: <file>:<from>-<to>` (the code a view explains), `// lines <a> -> <b> @ <file>:<n>,<n>` (the lines behind an arrow) and `// files <element> @ <file>, <file>` (the files behind a box). */
 export function readLensLinks(source: string) {
   const targets: Target[] = [];
   const links: Link[] = [];
@@ -60,7 +59,6 @@ tr.lens-lit > td:first-child { box-shadow: inset 3px 0 #a371f7; }
 const sameElement = (id: string, fqn: string) =>
   id === fqn || id.endsWith(`.${fqn}`) || fqn.endsWith(`.${id}`);
 
-/** Keeps a slot at the end of each target's first row, so a chip can be portalled into it. Rows come and go as files render, so it re-checks. */
 function useChipSlots(targets: Target[], scrollRef: RefObject<HTMLElement | null>) {
   const [slots, setSlots] = useState<Map<string, HTMLElement>>(new Map());
   useEffect(() => {
@@ -102,7 +100,6 @@ type Props = {
   onComment?: (line: number, body: string) => Promise<void>;
 };
 
-/** Puts a Diagram chip on each piece of code a diagram explains. Clicking it opens that diagram in its own floating window. */
 export default function CodeLens({ source, scrollRef, onComment }: Props) {
   const { targets, links, owners } = useMemo(() => readLensLinks(source), [source]);
   const { parsed } = useLikeC4Model(source);
@@ -110,7 +107,6 @@ export default function CodeLens({ source, scrollRef, onComment }: Props) {
   const [past, setPast] = useState<Required<OpenDiagramRequest>[]>([]);
   const slots = useChipSlots(targets, scrollRef);
 
-  // Rounds and replies open views by name; an earlier round brings the diagram as it was then.
   useEffect(
     () =>
       onOpenDiagram(({ viewId, source: pastSource }) => {
@@ -186,7 +182,6 @@ export default function CodeLens({ source, scrollRef, onComment }: Props) {
   );
 }
 
-/** A diagram view as it was in an earlier round. It takes no comments: the code has moved on. */
 function PastLensWindow({
   request,
   index,
@@ -214,7 +209,6 @@ function PastLensWindow({
   );
 }
 
-/** Opens large: most of the space left of the comments panel, with each further window stepped down and left. */
 function defaultRect(index: number) {
   const w = Math.min(1000, Math.max(480, window.innerWidth * 0.55));
   const h = Math.min(720, Math.max(360, window.innerHeight * 0.7));
@@ -235,11 +229,9 @@ type WindowProps = {
   owners: Owner[];
   onClose: () => void;
   onComment?: (line: number, body: string) => Promise<void>;
-  /** Marks a window showing the diagram as it was, like "as of send 1". */
   label?: string;
 };
 
-/** One diagram in a floating window. Hovering an arrow lights up its lines in the diff; hovering a box outlines its files. */
 function LensWindow({
   model,
   viewId,

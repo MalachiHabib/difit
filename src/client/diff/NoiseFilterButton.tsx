@@ -6,7 +6,6 @@ import { useClickOutside } from '../shared/useClickOutside';
 
 import { Checkbox } from '../shared/Checkbox';
 
-/** Shows a button that opens the noise settings, with a count of the files and hunks they hide. */
 export function NoiseFilterButton({
   noise,
   ignoreWhitespace,
@@ -16,7 +15,6 @@ export function NoiseFilterButton({
   noise: NoiseFilter;
   ignoreWhitespace: boolean;
   onIgnoreWhitespaceChange: (ignore: boolean) => void;
-  /** Asks the agent to hide what the reviewer described. */
   onDescribe?: (description: string) => void;
 }) {
   const [isOpen, setIsOpen] = useState(false);
@@ -51,7 +49,6 @@ export function NoiseFilterButton({
   };
   useClickOutside(ref, close, isOpen);
 
-  // Patterns the agent adds while the menu is open show up in the box, so closing keeps them.
   const savedPatterns = noise.hiddenPaths.join('\n');
   useEffect(() => {
     setDraft(savedPatterns);

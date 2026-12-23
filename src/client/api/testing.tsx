@@ -11,10 +11,8 @@ import { type ReactNode, useState } from 'react';
 import { http } from './api';
 import { createQueryClient } from './queryClient';
 
-// Answers reach the page at once, not a timer later, so a test sees them inside its own act().
 notifyManager.setScheduler(queueMicrotask);
 
-// Tests stand in for the server by replacing the global fetch, so axios asks that.
 http.defaults.adapter = async (config) => {
   const { method, responseType } = config;
   const body = config.data as string | undefined;
@@ -30,7 +28,6 @@ http.defaults.adapter = async (config) => {
   throw new AxiosError(`${answer.status} ${answer.statusText}`, undefined, config, null, response);
 };
 
-/** What the page puts around everything, for tests: a cache of its own, and no waiting on retries. */
 function ServerCache({ children }: { children: ReactNode }) {
   const [client] = useState(() => {
     const created = createQueryClient();
@@ -41,7 +38,6 @@ function ServerCache({ children }: { children: ReactNode }) {
   return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
 }
 
-/** Use these in place of the ones in @testing-library/react for anything that calls the server. */
 export const render = (ui: ReactNode, options?: Omit<RenderOptions, 'wrapper' | 'queries'>) =>
   renderPlain(ui, { wrapper: ServerCache, ...options });
 

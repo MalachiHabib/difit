@@ -1,6 +1,4 @@
-/** Scrolls to a comment's card and flashes it, so the eye lands on it. */
 export function flashThread(threadId: string): void {
-  // The file may still be rendering, so look for the card a few times.
   const flash = (tries: number) => {
     const card = document.getElementById(`comment-thread-${threadId}`);
     if (!card) {
@@ -14,11 +12,9 @@ export function flashThread(threadId: string): void {
   window.setTimeout(() => flash(15), 50);
 }
 
-/** Closes the comment forms nothing was typed in, except one that holds `clicked`. */
 export function closeEmptyCommentForms(clicked: Node): void {
   const emptyForms = document.querySelectorAll('form[data-empty="true"]');
   emptyForms.forEach((form) => {
-    // Don't close if clicking inside the form itself
     if (!form.contains(clicked)) {
       const cancelButton = form.querySelector<HTMLButtonElement>('[data-comment-cancel="true"]');
       cancelButton?.click();

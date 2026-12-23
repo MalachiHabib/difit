@@ -6,13 +6,11 @@ import type { DiffLine } from '../../types/diff';
 import { CodeLines } from '../syntax/CodeLines';
 import { BigButton, BigText, Sheet, type SyntaxTheme } from './ui';
 
-/** The line a comment was left on and the side it counts on, as the thread records them. */
 export const placeOf = (line: DiffLine) =>
   line.type === 'delete'
     ? { side: 'old' as const, number: line.oldLineNumber }
     : { side: 'new' as const, number: line.newLineNumber };
 
-/** Says something about a step, or about one line of it. */
 export function CommentSheet({
   line,
   file = '',
@@ -26,7 +24,6 @@ export function CommentSheet({
   syntaxTheme?: SyntaxTheme;
   onClose: () => void;
   onAdd: (body: string) => Promise<void>;
-  /** Looks closer instead, with what you typed as the first question. */
   onLook?: (question?: string) => void;
 }) {
   const [text, setText] = useState('');

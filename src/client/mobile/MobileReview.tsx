@@ -28,7 +28,6 @@ const folderOf = (path: string) => path.split('/').slice(0, -1).join('/');
 const count = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
 const firstLine = (body: string) => body.replace(/[`*_>#]/g, '').split('\n')[0] ?? '';
 
-/** One thing to look at. */
 type Step = { key: string; title: string; subtitle: string; isDone: boolean } & (
   | { kind: 'ask'; ask: Ask; content: RoundContent }
   | { kind: 'agent'; thread: CommentThread }
@@ -36,20 +35,12 @@ type Step = { key: string; title: string; subtitle: string; isDone: boolean } & 
   | { kind: 'file'; path: string }
 );
 
-/** The page, sizing the parts shared with the desktop for a thumb. */
 const PHONE =
   'flex h-dvh flex-col bg-github-bg-primary [&_button]:min-h-12 [&_button]:min-w-12 [&_figcaption]:text-sm [&_pre]:whitespace-pre-wrap [&_pre]:break-words [&_pre]:text-[13px] [&_textarea]:text-base';
 
-/** After the last step: send what you wrote, or commit. */
 const END = 'end';
-/** The scroll of every file. */
 const WHOLE = 'whole';
 
-/**
- * The review on a phone: the same stages as the desktop, the whole change and then each round,
- * one at a time. The whole change is one scroll of files. A round goes through its asks and what else
- * it changed. Each ends in what to do next: send, open the next round, or commit.
- */
 export function MobileReview(props: MobileReviewProps) {
   const { threads, rounds, histories, viewedFiles, syntaxTheme, look, round, onRound } = props;
   const { markOf, setMark, linkComment, isLinked } = useAskMarks(props.reviewKey);
@@ -58,7 +49,6 @@ export function MobileReview(props: MobileReviewProps) {
   const isOut = latest !== undefined && !latest.doneAt;
   const content = split.contents.find((item) => item.round.n === round);
   const isLatest = content !== undefined && !content.next;
-  // A later send closes a round too, even if the agent never said it was done.
   const isReady = content !== undefined && (content.round.doneAt !== undefined || !isLatest);
 
   const followUpOf = (id: string, n: number) =>
@@ -112,7 +102,6 @@ export function MobileReview(props: MobileReviewProps) {
     }),
   );
   const steps = round === null ? files : isReady ? [...asksIn(content), ...fromAgent, ...also] : [];
-  // The latest round also answers for what earlier rounds left open.
   const earlier = isLatest
     ? split.contents
         .filter((item) => item.round.n < content.round.n)
@@ -123,7 +112,6 @@ export function MobileReview(props: MobileReviewProps) {
   const drafts = split.drafts.flatMap(({ thread, sent }) =>
     sent.map((message) => ({ thread, message })),
   );
-  // Where you are, and how you got there. Null is the first thing not looked at yet.
   const [at, setAt] = useState<string | null>(null);
   const [trail, setTrail] = useState<string[]>([]);
   const isWhole = round === null && at !== END;
@@ -136,7 +124,6 @@ export function MobileReview(props: MobileReviewProps) {
   const [comment, setComment] = useState<{
     line?: DiffLine;
     path?: string;
-    /** The thread it replies to. */
     threadId?: string;
   } | null>(null);
 
@@ -166,14 +153,12 @@ export function MobileReview(props: MobileReviewProps) {
   };
   useBackGesture(canGoBack, back, (look ? 1 : 0) + trail.length > 1);
 
-  // With no rounds there's nothing to open, so a change you had no comments on ends here.
   const canCommit =
     (here === END || isWhole) &&
     !isOut &&
     drafts.length === 0 &&
     earlier.length === 0 &&
     (isLatest || rounds.length === 0);
-  // Where the desktop says a round has arrived, or takes you on from an older one.
   const later = rounds.filter((item) => item.n > (round ?? 0) && item.doneAt !== undefined);
   const onward = round === null ? later.at(-1) : later[0];
   const commit = useCommit(canCommit, props.commitVersion);
@@ -185,7 +170,6 @@ export function MobileReview(props: MobileReviewProps) {
         ? undefined
         : step?.path;
   const addComment = async (body: string) => {
-    // Answering settles an ask, but you stay on it until you say Next.
     setAt(here);
     const line = comment?.line;
     const path = comment?.path ?? stepPath;
@@ -194,7 +178,6 @@ export function MobileReview(props: MobileReviewProps) {
       const { side, number } = placeOf(line);
       if (number === undefined) return;
       const id = await props.onLineComment(path, number, body, line.content, side);
-      // Like on the desktop, a comment in an ask's code follows up on the ask.
       if (step?.kind === 'ask') linkComment(id, step.content.round.n, step.ask.part.thread.id);
     } else if (step?.kind === 'ask') await props.onReply(step.ask.part.thread.id, body);
     else await props.onWholeComment(path ? `\`${path}\`: ${body}` : body);
@@ -254,7 +237,6 @@ export function MobileReview(props: MobileReviewProps) {
         </div>
       )}
       {round === null && (
-        // Kept while you send, so it keeps its place.
         <div className={isWhole ? 'contents' : 'hidden'}>
           <Screen
             title={props.title}
@@ -476,10 +458,6 @@ export function MobileReview(props: MobileReviewProps) {
   );
 }
 
-/**
- * Makes the phone's own back gesture go back a step, not out of the review. One history entry
- * stands for "there's a step behind", and is put back while there still is one.
- */
 function useBackGesture(canGoBack: boolean, onBack: () => void, hasMore: boolean) {
   const latest = useRef({ onBack, hasMore });
   latest.current = { onBack, hasMore };

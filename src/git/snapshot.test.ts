@@ -41,7 +41,6 @@ describe('parseChanges', () => {
 
 describe('snapshotWorkingTree', () => {
   let repo: string;
-  // Inside a git hook these point at the real repository; the test must not touch it.
   const env = Object.fromEntries(
     Object.entries(process.env).filter(([name]) => !name.startsWith('GIT_')),
   );
@@ -69,7 +68,6 @@ describe('snapshotWorkingTree', () => {
     expect(before).toBeDefined();
     const changes = parseChanges(patchBetween(repo, before!, after!));
     expect(changes.map((change) => change.path).sort()).toEqual(['a.txt', 'b.txt']);
-    // b.txt stays untracked: the snapshot used its own copy of the index.
     expect(git('status', '--porcelain', 'b.txt')).toBe('?? b.txt');
   });
 });

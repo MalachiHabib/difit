@@ -4,7 +4,6 @@ import type { ComponentProps, MouseEvent } from 'react';
 import { FileList } from '../diff/FileList';
 
 interface ReviewSidebarProps extends ComponentProps<typeof FileList> {
-  /** A round takes over the page, so the sidebar folds away. */
   isHidden: boolean;
   width: number;
   isResizing: boolean;
@@ -12,7 +11,6 @@ interface ReviewSidebarProps extends ComponentProps<typeof FileList> {
   onOpenHelp: () => void;
 }
 
-/** The file tree, with the handle that resizes it. */
 export function ReviewSidebar({
   isHidden,
   width,

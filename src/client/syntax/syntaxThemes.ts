@@ -2,7 +2,6 @@ import { type PrismTheme, themes } from 'prism-react-renderer';
 
 import { zedGruvboxDark, zedGruvboxLight } from '../settings/zedPalette';
 
-// Helper function to remove background colors from theme
 function removeBackgrounds(theme: PrismTheme) {
   return {
     ...theme,
@@ -20,7 +19,6 @@ function removeBackgrounds(theme: PrismTheme) {
 export function getSyntaxTheme(syntaxTheme: string) {
   let baseTheme;
 
-  // Map theme IDs to prism-react-renderer built-in themes
   switch (syntaxTheme) {
     case 'github':
       baseTheme = themes.github;
@@ -62,7 +60,7 @@ export function getSyntaxTheme(syntaxTheme: string) {
       baseTheme = zedGruvboxDark;
       break;
     default:
-      baseTheme = themes.vsDark; // Default to VS Dark
+      baseTheme = themes.vsDark;
   }
 
   return removeBackgrounds(baseTheme);

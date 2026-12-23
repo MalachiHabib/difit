@@ -3,13 +3,8 @@ import { hasSuggestionBlock, parseSuggestionBlocks } from '../utils/suggestionUt
 import { placeOf } from './comments.js';
 import type { Comment } from './model.js';
 
-/** Whether a path belongs to a comment on a plan page, written as `plan:<page title>`. */
 export const isPlanPath = (path: string): boolean => path.startsWith('plan:');
 
-/**
- * Formats a comment's place as file and line. On a plan page, adds the block's text below as a
- * quote. On the whole review, returns "General".
- */
 function formatPlace({ on, code }: Comment): string {
   if (on === 'review') return 'General';
   const place = `${placeOf({ on })}${on.side === 'old' ? ' (old)' : ''}`;
@@ -48,7 +43,6 @@ function formatCommentContent(body: string, codeContent?: string): string {
   return body;
 }
 
-/** Formats one comment for the agent: its place, what it says, and the replies. */
 export const formatComment = (comment: Comment): string =>
   [
     formatPlace(comment),

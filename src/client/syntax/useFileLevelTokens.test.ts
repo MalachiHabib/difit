@@ -163,7 +163,6 @@ describe('useFileLevelTokens', () => {
       }),
     );
 
-    // Wait until the blob fetch has resolved so the tokens memo has run.
     await waitFor(() => {
       expect(global.fetch).toHaveBeenCalled();
     });

@@ -13,21 +13,13 @@ import { CommentForm } from '../comments/CommentForm';
 import { commitHeading, CommitSteps } from './CommitSteps';
 
 type Props = {
-  /** What you wrote since the last send. */
   drafts: RoundThread[];
   onWholeComment: (body: string) => Promise<void>;
-  /** Goes to where a comment is. */
   onJump: (thread: CommentThread) => void;
-  /** Takes back a message that hasn't been sent. */
   onRemove: (threadId: string, messageId: string) => void;
   onSend: () => Promise<void>;
-  /** Design conversations still open, and where to go back to one. */
   looks: Look[];
   onLook: (look: Look) => void;
-  /**
-   * Changes when the commit may have. Null once there are rounds: then the last one ends in the
-   * commit.
-   */
   commitVersion: string | null;
 };
 
@@ -37,10 +29,6 @@ const placeOf = ({ thread }: RoundThread) => {
   return `${thread.file.split('/').at(-1)}:${line}`;
 };
 
-/**
- * The one place feedback goes out from, on every screen: what waits for the next send, a comment
- * on the whole change, and Send. With nothing to say about a change, it's where you commit it.
- */
 export function SendBar(props: Props) {
   const { drafts, onWholeComment, onJump, onRemove, onSend, looks, onLook } = props;
   const [panel, setPanel] = useState<'list' | 'whole' | 'commit' | null>(null);
@@ -50,7 +38,6 @@ export function SendBar(props: Props) {
   const canCommit = props.commitVersion !== null && drafts.length === 0;
   const { state, isBusy, act } = useCommit(canCommit, props.commitVersion ?? '');
   const commit = state?.repo && (state.request || state.repo.isDirty) ? state : null;
-  // The list has nothing to show once its last comment is gone, nor the commit once you write one.
   const isGone = (panel === 'list' && drafts.length === 0) || (panel === 'commit' && !commit);
   const open = isGone ? null : panel;
 
@@ -69,7 +56,6 @@ export function SendBar(props: Props) {
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== 'Enter' || !(event.metaKey || event.ctrlKey)) return;
-      // In a comment box the same keys add the comment.
       if (event.target instanceof Element && event.target.closest('input, textarea')) return;
       event.preventDefault();
       void sendRef.current();
@@ -126,7 +112,6 @@ export function SendBar(props: Props) {
             draft.sent.map((message) => {
               const isNew = draft.thread.messages[0]?.id === message.id;
               const isWhole = draft.thread.file === WHOLE_REVIEW;
-              // A new comment on the whole change lives only here, so there's nowhere to go.
               const isHere = isWhole && isNew;
               const text = (
                 <>

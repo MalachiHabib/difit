@@ -242,7 +242,6 @@ describe('MobileReview', () => {
     );
     show();
     fireEvent.click(await screen.findByRole('button', { name: 'Commit' }));
-    // The whole change stays behind it, hidden by CSS, with the button that led here.
     expect(screen.getAllByRole('button', { name: 'Commit' })).toHaveLength(2);
   });
 

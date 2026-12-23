@@ -4,7 +4,6 @@ import { WHOLE_REVIEW } from './comments.js';
 import type { Look, Round } from './model.js';
 import type { SavedReview } from './reviewStore.js';
 
-/** A review as reins saved it before messages named their round. */
 export type OldReview = {
   threads: {
     id: string;
@@ -19,7 +18,6 @@ export type OldReview = {
   looks?: (Look & { threadId?: string })[];
 };
 
-/** Reads a review saved the old way, working out each message's round from the times. */
 export function fromOldFormat(old: OldReview): SavedReview {
   const rounds = (old.rounds ?? []).map((round) => ({ ...round, send: round.send ?? round.n }));
   const roundOf = (author: string | undefined, at: string) =>

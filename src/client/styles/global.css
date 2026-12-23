@@ -25,14 +25,12 @@
   --color-comment-text: #e6edf3;
 }
 
-/* CSS Custom Properties for dynamic theming */
 :root {
   --app-font-size: 14px;
   --app-font-family:
     -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif;
 }
 
-/* Global styles */
 html,
 body {
   background-color: var(--color-github-bg-primary);
@@ -42,14 +40,12 @@ body {
   font-size: var(--app-font-size);
 }
 
-/* Sizes are in rem: at 16px a phone's buttons fit a thumb and iOS doesn't zoom into text boxes. */
 @media (max-width: 767px) {
   html {
     font-size: 16px;
   }
 }
 
-/* Enable smooth transition from fixed width to auto (Chrome/Edge 129+ only) */
 :root {
   interpolate-size: allow-keywords;
 }
@@ -64,8 +60,6 @@ button {
   max-width: 100%;
 }
 
-/* Review diagram marks (`A:::added`), coloured like the diff. Mermaid scopes its own styles by
-   svg id, so these need !important to win. */
 :root {
   --diagram-added-fill: var(--color-diff-addition-bg);
   --diagram-added-stroke: var(--color-diff-addition-border);
@@ -109,7 +103,6 @@ button {
   font-style: italic;
 }
 
-/* Module boundaries (subgraphs) take the mark on their border only. */
 .mermaid-diagram .cluster:is(.added, .changed, .removed, .assumed) > rect {
   stroke-width: 2px !important;
 }
@@ -162,14 +155,12 @@ button {
   border-color: var(--diagram-assumed-stroke);
 }
 
-/* Fullscreen view scales the diagram to fit the dialog. */
 .mermaid-fullscreen .mermaid-diagram svg {
   width: 100%;
   height: 100%;
   max-width: none !important;
 }
 
-/* Add smooth transitions for theme changes only to elements that change colors */
 html,
 body,
 .bg-github-bg-primary,
@@ -186,12 +177,10 @@ body,
     border-color 0.3s ease;
 }
 
-/* Keyboard navigation cursor styles for unified mode (tr level) */
 tr.keyboard-cursor td {
   position: relative;
 }
 
-/* Keyboard navigation highlight overlay for unified mode table cells */
 tr.keyboard-cursor td::before {
   content: "";
   position: absolute;
@@ -201,7 +190,6 @@ tr.keyboard-cursor td::before {
   z-index: 1;
 }
 
-/* Add border to the first cell only (unified mode) */
 tr.keyboard-cursor td:first-child::before {
   box-shadow:
     inset 1px 0 0 0 rgba(255, 253, 84, 0.4),
@@ -209,7 +197,6 @@ tr.keyboard-cursor td:first-child::before {
     inset 0 -1px 0 0 rgba(255, 253, 84, 0.4);
 }
 
-/* Add border to the last cell only (unified mode) */
 tr.keyboard-cursor td:last-child::before {
   box-shadow:
     inset -1px 0 0 0 rgba(255, 253, 84, 0.4),
@@ -217,31 +204,23 @@ tr.keyboard-cursor td:last-child::before {
     inset 0 -1px 0 0 rgba(255, 253, 84, 0.4);
 }
 
-/* Add border to middle cells (unified mode) */
 tr.keyboard-cursor td:not(:first-child):not(:last-child)::before {
   box-shadow:
     inset 0 1px 0 0 rgba(255, 253, 84, 0.4),
     inset 0 -1px 0 0 rgba(255, 253, 84, 0.4);
 }
 
-/* Focused-file indicator for keyboard navigation: highlights the header of
-   the file that currently holds the cursor, so the focused file stays visible
-   even when its diff is collapsed */
 .keyboard-focused-file-header {
-  /* #3fb950: brighter green than --color-github-accent so the focused header
-     stands out from the accent-colored top border every file header has */
   background-image: linear-gradient(rgba(63, 185, 80, 0.1), rgba(63, 185, 80, 0.1));
   box-shadow:
     inset 3px 0 0 0 #3fb950,
     inset 0 0 0 1px rgba(63, 185, 80, 0.45);
 }
 
-/* Keyboard navigation cursor styles for split mode (td level) */
 td.keyboard-cursor {
   position: relative;
 }
 
-/* Keyboard navigation highlight overlay for split mode cells */
 td.keyboard-cursor::before {
   content: "";
   position: absolute;
@@ -252,8 +231,6 @@ td.keyboard-cursor::before {
   z-index: 1;
 }
 
-/* WebKit ignores position:relative on <tr>, so the selection overlays below are
-   anchored to each td instead of the row, like the keyboard-cursor styles above */
 tr.comment-selected td {
   position: relative;
 }
@@ -274,7 +251,6 @@ tr.drag-selected td {
   position: relative;
 }
 
-/* Colors match the Tailwind blue-100 / blue-500 utilities used in split mode */
 tr.drag-selected td::after {
   content: "";
   position: absolute;
@@ -297,7 +273,6 @@ tr.drag-selected-last td::after {
   border-bottom-width: 2px;
 }
 
-/* Word highlighting styles */
 .word-token {
   cursor: pointer;
   position: relative;
@@ -309,7 +284,6 @@ tr.drag-selected-last td::after {
   border-radius: 2px;
 }
 
-/* Browser native UI color scheme (scrollbars, form elements, etc.) */
 [data-theme="dark"] {
   color-scheme: dark;
 }
@@ -318,17 +292,14 @@ tr.drag-selected-last td::after {
   color-scheme: light;
 }
 
-/* Dark theme word highlight */
 [data-theme="dark"] {
   --word-highlight-color: rgba(255, 253, 84, 0.3);
 }
 
-/* Light theme word highlight */
 [data-theme="light"] {
   --word-highlight-color: #fffd54;
 }
 
-/* Word-level diff highlighting */
 .word-diff-added {
   background-color: var(--word-diff-added-bg);
   border-radius: 2px;
@@ -341,20 +312,17 @@ tr.drag-selected-last td::after {
   padding: 0 1px;
 }
 
-/* Dark theme word-level diff colors (GitHub-like) */
 :root,
 [data-theme="dark"] {
   --word-diff-added-bg: rgba(63, 185, 80, 0.4);
   --word-diff-removed-bg: rgba(248, 81, 73, 0.4);
 }
 
-/* Light theme word-level diff colors */
 [data-theme="light"] {
   --word-diff-added-bg: rgba(63, 185, 80, 0.5);
   --word-diff-removed-bg: rgba(248, 81, 73, 0.5);
 }
 
-/* Zed's word-level diff colors: its added and deleted colors at 35% */
 [data-palette="zed"][data-theme="dark"] {
   --word-diff-added-bg: #b7bb2659;
   --word-diff-removed-bg: #fb4a3559;
@@ -365,12 +333,10 @@ tr.drag-selected-last td::after {
   --word-diff-removed-bg: #9d030859;
 }
 
-/* The browser's own scrollbar track is white or grey. Let the panel behind it show instead. */
 [data-palette="zed"] {
   scrollbar-color: color-mix(in srgb, var(--color-github-text-muted) 50%, transparent) transparent;
 }
 
-/* Zed's dark accent is a pale blue, so what sits on it is dark instead of white. */
 [data-palette="zed"][data-theme="dark"]
   :is(.bg-github-accent.text-white:not(:disabled), .bg-github-accent > .text-white) {
   color: #282828;
@@ -386,7 +352,6 @@ tr.drag-selected-last td::after {
     inset 0 0 0 1px color-mix(in srgb, var(--color-github-accent) 45%, transparent);
 }
 
-/* Deuteranopia (red-green colorblind) word-level diff colors: blue/orange */
 [data-color-vision="deuteranopia"][data-theme="dark"] {
   --word-diff-added-bg: rgba(88, 166, 255, 0.4);
   --word-diff-removed-bg: rgba(210, 153, 34, 0.4);
@@ -397,7 +362,6 @@ tr.drag-selected-last td::after {
   --word-diff-removed-bg: rgba(191, 135, 0, 0.3);
 }
 
-/* Mermaid leaves an empty tooltip at the end of the page, which would make the page scroll. */
 body > .mermaidTooltip {
   position: absolute;
   top: 0;

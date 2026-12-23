@@ -4,16 +4,13 @@ import { isReviewer } from '../utils/reviewProtocol.js';
 import type { NewComment } from './commentInput.js';
 import type { Comment, Message } from './model.js';
 
-/** Stands in for a file path in a comment that's on the whole review. */
 export const WHOLE_REVIEW = 'general';
 
-/** Writes a comment's place the way agents name it, like "src/app.ts:L4-L9". */
 export function placeOf({ on }: Pick<Comment, 'on'>): string {
   if (on === 'review') return WHOLE_REVIEW;
   return `${on.file}:L${on.start}${on.end === on.start ? '' : `-L${on.end}`}`;
 }
 
-/** Whether `name` is a comment's id, or its place as file and last line. */
 export function isNamed({ id, on }: Comment, name: string): boolean {
   if (name === id) return true;
   if (on === 'review') return name === WHOLE_REVIEW || name === `${WHOLE_REVIEW}:L1`;
@@ -31,7 +28,6 @@ const isSameMessage = (message: Message, { id, author, body, at }: NewComment): 
     message.body === body &&
     (at === undefined || message.at === at));
 
-/** Finds what a reply answers. Of several comments on a place, it's the one last spoken on. */
 function findTarget(comments: Comment[], { threadId, on }: NewComment): Comment | undefined {
   if (threadId) return comments.find(({ id }) => id === threadId);
   const lastAt = ({ messages }: Comment) => messages.at(-1)?.at ?? '';
@@ -43,10 +39,6 @@ function findTarget(comments: Comment[], { threadId, on }: NewComment): Comment 
     );
 }
 
-/**
- * Adds comments and replies. What was already said isn't said again, so a relaunch can bring the
- * same comments. `round` is the latest one, which is where an agent's message belongs.
- */
 export function addComments(existing: Comment[], added: NewComment[], round: number) {
   let comments = existing;
   const ids: string[] = [];
@@ -67,7 +59,6 @@ export function addComments(existing: Comment[], added: NewComment[], round: num
         continue;
       }
       ids.push(target.id);
-      // The reviewer can give the same answer twice, just not twice in a row.
       const said = isReviewer(item.author) ? target.messages.slice(-1) : target.messages;
       if (said.some((other) => isSameMessage(other, item))) continue;
       comments = comments.map((comment) =>
@@ -86,7 +77,6 @@ export function addComments(existing: Comment[], added: NewComment[], round: num
   return { comments, ids, warnings };
 }
 
-/** Rewrites one message. If it isn't there, returns null. */
 export function editMessage(
   comments: Comment[],
   id: string,
@@ -103,7 +93,6 @@ export function editMessage(
   return comments.map((other) => (other === comment ? { ...comment, messages } : other));
 }
 
-/** Removes a comment, or with `messageId`, one message of it. Without its first message there's no comment left. If it isn't there, returns null. */
 export function removeComment(
   comments: Comment[],
   id: string,

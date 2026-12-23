@@ -11,7 +11,6 @@ describe('reins comment', () => {
   let printed: string[];
   let failed: string[];
 
-  /** Runs `reins comment <args> --review a1b2` against the answers set for each call. */
   const run = (...args: string[]) =>
     createCommentCommand().parseAsync(['node', 'reins', ...args, '--review', 'a1b2']);
   const paths = () => calls.map(({ method, path }) => `${method} ${path}`);
@@ -33,7 +32,6 @@ describe('reins comment', () => {
         agent,
       });
       const known = answers[`${method} ${path}`] ?? new TypeError('fetch failed');
-      // A list is answered in turn, and its last one from then on.
       const answer = Array.isArray(known) && known.length > 1 ? known.shift() : [known].flat()[0];
       if (answer instanceof Error) return Promise.reject(answer);
       if (typeof answer === 'string') return Promise.resolve(new Response(answer));

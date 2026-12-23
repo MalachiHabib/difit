@@ -20,10 +20,6 @@ import {
 import type { CommentNavigationItem } from './types';
 import { getStartPosition, findNextMatchingPosition } from './navigationCore';
 
-/**
- * Keyboard navigation hook for diff viewer
- * Provides Gerrit-style keyboard shortcuts for navigating through diffs
- */
 export function useKeyboardNavigation({
   files,
   comments,
@@ -41,8 +37,6 @@ export function useKeyboardNavigation({
   const [cursor, setCursor] = useState<CursorPosition | null>(null);
   const [isHelpOpen, setIsHelpOpen] = useState(false);
 
-  // Remember the last cursor so navigation resumes from it after the cursor
-  // is cleared (e.g. by a mouse click) instead of restarting from the top
   const lastCursorRef = useRef<CursorPosition | null>(null);
   useEffect(() => {
     if (cursor) {
@@ -50,11 +44,8 @@ export function useKeyboardNavigation({
     }
   }, [cursor]);
 
-  // Create scroll function
   const scrollToElement = useMemo(() => createScrollToElement(), []);
 
-  // Chunks change under the cursor when a file switches between its diff and the whole file: keep
-  // the cursor on the same code, and in view.
   const cursorLineRef = useRef<{ cursor: CursorPosition; line: CursorLine } | null>(null);
   useEffect(() => {
     if (!cursor) {
@@ -77,7 +68,6 @@ export function useKeyboardNavigation({
     cursorLineRef.current = line && { cursor, line };
   }, [cursor, files, viewMode, scrollToElement]);
 
-  // Build comment index for efficient lookup
   const commentIndex = useMemo(() => {
     const index = new Map<string, CommentNavigationItem[]>();
     comments.forEach((thread) => {
@@ -91,13 +81,11 @@ export function useKeyboardNavigation({
     return index;
   }, [comments]);
 
-  // Create navigation filters
   const filters = useMemo(
     () => createNavigationFilters(files, commentIndex, viewMode, reviewedFiles),
     [files, commentIndex, viewMode, reviewedFiles],
   );
 
-  // Core navigation function - finds next/prev position matching filter
   const navigate = useCallback(
     (direction: NavigationDirection, filter: NavigationFilter): NavigationResult => {
       if (files.length === 0) {
@@ -110,7 +98,6 @@ export function useKeyboardNavigation({
     [cursor, files, viewMode],
   );
 
-  // Create navigation commands
   const createNavigationCommand = useCallback(
     (filter: NavigationFilter) => {
       return (direction: NavigationDirection) => {
@@ -126,7 +113,6 @@ export function useKeyboardNavigation({
     [navigate, scrollToElement],
   );
 
-  // Navigation commands
   const navigateToLine = useMemo(
     () => createNavigationCommand(filters.line),
     [createNavigationCommand, filters.line],
@@ -142,43 +128,33 @@ export function useKeyboardNavigation({
     [createNavigationCommand, filters.file],
   );
 
-  // Navigation to comments
   const navigateToComment = useMemo(
     () => createNavigationCommand(filters.comment),
     [createNavigationCommand, filters.comment],
   );
 
-  // Switch between left and right sides in split mode
   const switchSide = useCallback(
     (side: 'left' | 'right') => {
       if (!cursor || viewMode !== 'split') return;
 
-      // Create new cursor with the requested side
       let newCursor = { ...cursor, side };
 
-      // Special handling for delete/add pairs in split view
-      // These appear on the same visual line but are different line indices
       const currentLine =
         files[cursor.fileIndex]?.chunks[cursor.chunkIndex]?.lines[cursor.lineIndex];
       if (currentLine) {
-        // If switching from right (add) to left (delete), check if previous line is a delete
         if (side === 'left' && currentLine.type === 'add' && cursor.lineIndex > 0) {
           const prevLine =
             files[cursor.fileIndex]?.chunks[cursor.chunkIndex]?.lines[cursor.lineIndex - 1];
           if (prevLine?.type === 'delete') {
-            // Move to the delete line that pairs with this add line
             newCursor = { ...newCursor, lineIndex: cursor.lineIndex - 1 };
             setCursor(newCursor);
             scrollToElement(getElementId(newCursor, viewMode));
             return;
           }
-        }
-        // If switching from left (delete) to right (add), check if next line is an add
-        else if (side === 'right' && currentLine.type === 'delete') {
+        } else if (side === 'right' && currentLine.type === 'delete') {
           const nextLine =
             files[cursor.fileIndex]?.chunks[cursor.chunkIndex]?.lines[cursor.lineIndex + 1];
           if (nextLine?.type === 'add') {
-            // Move to the add line that pairs with this delete line
             newCursor = { ...newCursor, lineIndex: cursor.lineIndex + 1 };
             setCursor(newCursor);
             scrollToElement(getElementId(newCursor, viewMode));
@@ -187,16 +163,12 @@ export function useKeyboardNavigation({
         }
       }
 
-      // Check if the new position has content
       if (!hasContentOnSide(newCursor, files)) {
-        // Find the nearest line with content on the target side
         const file = files[cursor.fileIndex];
         if (!file) return;
 
-        // First, try to find a line in the current chunk
         const currentChunk = file.chunks[cursor.chunkIndex];
         if (currentChunk) {
-          // Search forward from current position
           for (let i = cursor.lineIndex + 1; i < currentChunk.lines.length; i++) {
             const testPos = { ...newCursor, lineIndex: i };
             if (hasContentOnSide(testPos, files)) {
@@ -205,7 +177,6 @@ export function useKeyboardNavigation({
             }
           }
 
-          // If not found forward, search backward
           if (!hasContentOnSide(newCursor, files)) {
             for (let i = cursor.lineIndex - 1; i >= 0; i--) {
               const testPos = { ...newCursor, lineIndex: i };
@@ -217,9 +188,7 @@ export function useKeyboardNavigation({
           }
         }
 
-        // If still no content found in current chunk, search other chunks
         if (!hasContentOnSide(newCursor, files)) {
-          // Search forward chunks
           for (let chunkIdx = cursor.chunkIndex + 1; chunkIdx < file.chunks.length; chunkIdx++) {
             const chunk = file.chunks[chunkIdx];
             if (!chunk) continue;
@@ -237,7 +206,6 @@ export function useKeyboardNavigation({
             if (hasContentOnSide(newCursor, files)) break;
           }
 
-          // If still not found, search backward chunks
           if (!hasContentOnSide(newCursor, files)) {
             for (let chunkIdx = cursor.chunkIndex - 1; chunkIdx >= 0; chunkIdx--) {
               const chunk = file.chunks[chunkIdx];
@@ -259,16 +227,13 @@ export function useKeyboardNavigation({
         }
       }
 
-      // Update cursor and scroll
       setCursor(newCursor);
       scrollToElement(getElementId(newCursor, viewMode));
     },
     [cursor, viewMode, scrollToElement, files],
   );
 
-  // Move cursor to center of viewport
   const moveToCenterOfViewport = useCallback(() => {
-    // Get the scrollable container
     const scrollContainer = document.querySelector(
       NAVIGATION_SELECTORS.SCROLL_CONTAINER,
     ) as HTMLElement | null;
@@ -277,15 +242,12 @@ export function useKeyboardNavigation({
     const containerRect = scrollContainer.getBoundingClientRect();
     const centerY = containerRect.top + containerRect.height / 2;
 
-    // Find all diff line elements
     let closestDistance = Infinity;
     let closestPosition: CursorPosition | null = null;
 
-    // Iterate through all files and lines to find the one closest to center
     files.forEach((file, fileIndex) => {
       file.chunks.forEach((chunk, chunkIndex) => {
         chunk.lines.forEach((_, lineIndex) => {
-          // Check both sides in split mode
           const sides = viewMode === 'split' ? (['left', 'right'] as const) : (['right'] as const);
 
           for (const side of sides) {
@@ -296,7 +258,6 @@ export function useKeyboardNavigation({
               side,
             };
 
-            // Skip positions without content in split mode
             if (viewMode === 'split' && !hasContentOnSide(position, files)) {
               continue;
             }
@@ -309,7 +270,6 @@ export function useKeyboardNavigation({
               const elementCenterY = rect.top + rect.height / 2;
               const distance = Math.abs(elementCenterY - centerY);
 
-              // Check if element is visible
               if (rect.top < containerRect.bottom && rect.bottom > containerRect.top) {
                 if (distance < closestDistance) {
                   closestDistance = distance;
@@ -322,21 +282,17 @@ export function useKeyboardNavigation({
       });
     });
 
-    // Set cursor to the closest position
     if (closestPosition) {
       setCursor(closestPosition);
-      // Don't scroll since we're moving to already visible content
     }
   }, [files, viewMode, setCursor]);
 
-  // Set cursor position from external source (e.g., mouse click)
   const setCursorPosition = useCallback(
     (position: CursorPosition | null) => {
       if (!position) {
         setCursor(null);
         return;
       }
-      // Fix the side if necessary
       const fixedPosition = fixSide(position, files);
       setCursor(fixedPosition);
       scrollToElement(getElementId(fixedPosition, viewMode));
@@ -344,7 +300,6 @@ export function useKeyboardNavigation({
     [files, viewMode, scrollToElement],
   );
 
-  // Common options for all hotkeys
   const hotkeyOptions = {
     enabled,
     scopes: 'navigation',
@@ -352,24 +307,19 @@ export function useKeyboardNavigation({
     preventDefault: true,
   };
 
-  // Line navigation
   useHotkeys('j, down', () => navigateToLine('next'), hotkeyOptions, [navigateToLine]);
   useHotkeys('k, up', () => navigateToLine('prev'), hotkeyOptions, [navigateToLine]);
 
-  // Chunk navigation
   useHotkeys('n', () => navigateToChunk('next'), hotkeyOptions, [navigateToChunk]);
   useHotkeys('p', () => navigateToChunk('prev'), hotkeyOptions, [navigateToChunk]);
 
-  // Comment navigation
   useHotkeys('shift+n', () => navigateToComment('next'), hotkeyOptions, [navigateToComment]);
   useHotkeys('shift+p', () => navigateToComment('prev'), hotkeyOptions, [navigateToComment]);
 
-  // File navigation
   const bracketOptions = { ...hotkeyOptions, useKey: true, enabled: enabled && bracketsStepFiles };
   useHotkeys(']', () => navigateToFile('next'), bracketOptions, [navigateToFile]);
   useHotkeys('[', () => navigateToFile('prev'), bracketOptions, [navigateToFile]);
 
-  // Jump to first/last file
   useHotkeys(
     '{',
     () => {
@@ -428,7 +378,6 @@ export function useKeyboardNavigation({
     [files, viewMode, scrollToElement],
   );
 
-  // Side switching (split mode only)
   useHotkeys(
     'h, left',
     () => switchSide('left'),
@@ -442,8 +391,6 @@ export function useKeyboardNavigation({
     [switchSide, viewMode],
   );
 
-  // Move the cursor to the first unviewed file after the given index,
-  // wrapping around but never landing back on the starting file
   const focusNextUnviewedFile = useCallback(
     (afterIndex: number) => {
       const totalFiles = files.length;
@@ -470,10 +417,6 @@ export function useKeyboardNavigation({
     [files, reviewedFiles, viewMode, scrollToElement],
   );
 
-  // Update only the remembered navigation position, without showing the
-  // keyboard cursor. Used by mouse interactions (e.g. the Viewed button) so
-  // keyboard navigation resumes from that file while mouse-only usage never
-  // surfaces keyboard UI.
   const rememberFilePosition = useCallback(
     (fileIndex: number) => {
       const file = files[fileIndex];
@@ -492,8 +435,6 @@ export function useKeyboardNavigation({
     [files, viewMode],
   );
 
-  // File review toggle - targets the cursor file, or the hovered file when
-  // there is no cursor (e.g. after a mouse click cleared it)
   useHotkeys(
     'v',
     () => {
@@ -509,12 +450,9 @@ export function useKeyboardNavigation({
     [cursor, files, onToggleReviewed, getHoveredFileIndex],
   );
 
-  // Switch the current (or hovered) file between its diff and the whole file
   useHotkeys(
     'space',
     (event) => {
-      // A control reached with the keyboard keeps Space for itself. One that was only clicked
-      // doesn't, or Space would stop working right after a click.
       const control =
         event.target instanceof Element &&
         event.target.closest('button, a, summary, [role="button"], [role="checkbox"]');
@@ -522,7 +460,6 @@ export function useKeyboardNavigation({
 
       const fileIndex = cursor?.fileIndex ?? getHoveredFileIndex?.() ?? null;
       const file = fileIndex === null ? undefined : files[fileIndex];
-      // With no file to switch, Space still scrolls the page.
       if (!file || !onToggleWholeFile) return;
       event.preventDefault();
       if (!event.repeat) onToggleWholeFile(file.path);
@@ -531,7 +468,6 @@ export function useKeyboardNavigation({
     [cursor, files, onToggleWholeFile, getHoveredFileIndex],
   );
 
-  // Mark current file as viewed (collapse) and move to the next unviewed file
   useHotkeys(
     'shift+v',
     () => {
@@ -550,7 +486,6 @@ export function useKeyboardNavigation({
     [cursor, files, reviewedFiles, onToggleReviewed, getHoveredFileIndex, focusNextUnviewedFile],
   );
 
-  // Refresh
   useHotkeys(
     'shift+r',
     () => {
@@ -562,14 +497,11 @@ export function useKeyboardNavigation({
     [onRefresh],
   );
 
-  // Comment creation
   useHotkeys(
     'c',
     () => {
       if (cursor && onCreateComment) {
-        // Get the current line
         const line = files[cursor.fileIndex]?.chunks[cursor.chunkIndex]?.lines[cursor.lineIndex];
-        // Only create comment if not on a deleted line
         if (line && line.type !== 'delete') {
           onCreateComment();
         }
@@ -592,20 +524,16 @@ export function useKeyboardNavigation({
     [cursor, files, onLook],
   );
 
-  // Help toggle
   useHotkeys('?', () => setIsHelpOpen(!isHelpOpen), { ...hotkeyOptions, useKey: true }, [
     isHelpOpen,
   ]);
 
-  // Move to center of viewport - only if no modifier keys are pressed
   useHotkeys(
     '.',
     (event) => {
-      // Don't execute if any modifier keys are pressed
       if (event.ctrlKey || event.altKey || event.shiftKey || event.metaKey) {
         return;
       }
-      // Execute for standalone '.' key and prevent other handlers
       moveToCenterOfViewport();
       event.preventDefault();
     },

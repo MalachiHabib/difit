@@ -17,7 +17,6 @@ import {
 } from './appearanceTheme';
 import { getDefaultSyntaxTheme, isSyntaxThemeForResolvedTheme } from '../syntax/themeLoader';
 
-// Key for appearance settings inside the server-persisted client settings object.
 const APPEARANCE_SETTINGS_KEY = 'appearance';
 
 const normalizeStoredSettings = (raw: unknown): AppearanceSettings | null => {
@@ -47,7 +46,6 @@ const cacheSettings = (settings: AppearanceSettings) => {
 interface UseAppearanceSettingsReturn {
   settings: AppearanceSettings;
   updateSettings: (newSettings: AppearanceSettings) => void;
-  /** Shows settings changed in another review. A change made here and not yet saved wins. */
   applyRemoteSettings: (appearance: unknown) => void;
 }
 
@@ -67,8 +65,6 @@ export function useAppearanceSettings(): UseAppearanceSettingsReturn {
     return DEFAULT_APPEARANCE_SETTINGS;
   });
 
-  // Hydrate from the server-persisted settings (shared across ports); if the
-  // server has none yet but localStorage does, seed the server from it.
   useFirstClientSettings((client) => {
     const remote = normalizeStoredSettings(client[APPEARANCE_SETTINGS_KEY]);
     if (remote) {
@@ -80,9 +76,7 @@ export function useAppearanceSettings(): UseAppearanceSettingsReturn {
     let hasLocalSettings = false;
     try {
       hasLocalSettings = localStorage.getItem(APPEARANCE_STORAGE_KEY) !== null;
-    } catch {
-      // Treat unreadable localStorage as empty.
-    }
+    } catch {}
     if (hasLocalSettings) {
       saveClientSettings({ [APPEARANCE_SETTINGS_KEY]: settings });
     }
@@ -114,25 +108,19 @@ export function useAppearanceSettings(): UseAppearanceSettingsReturn {
     [],
   );
 
-  // Apply settings to document
   useEffect(() => {
     const root = document.documentElement;
 
-    // Apply font size
     root.style.setProperty('--app-font-size', `${settings.fontSize}px`);
 
-    // Apply font family
     root.style.setProperty('--app-font-family', settings.fontFamily);
 
-    // Apply theme
     const colorVision = settings.colorVision ?? 'normal';
     const applyResolvedAppearance = (resolvedTheme: ResolvedTheme) => {
       applyTheme(resolvedTheme, colorVision, settings.palette);
 
       const nextSettings = getSettingsForResolvedTheme(settings, resolvedTheme);
       if (nextSettings !== settings) {
-        // Kept to this page: on auto, a dark phone and a light laptop would otherwise keep
-        // overwriting each other's saved syntax theme.
         setSettings(nextSettings);
         cacheSettings(nextSettings);
       }

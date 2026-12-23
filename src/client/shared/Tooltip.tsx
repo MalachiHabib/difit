@@ -31,7 +31,6 @@ interface TooltipProps {
   children: ReactElement<TooltipChildProps>;
 }
 
-// Opens above its trigger, or below when there's no room above.
 const getClosedTransform = (side: string) =>
   side === 'top' ? 'translateY(4px)' : 'translateY(-4px)';
 

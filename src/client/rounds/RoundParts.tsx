@@ -8,10 +8,8 @@ import { viewsOf } from '../widgets/diagramEvents';
 
 export const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`;
 
-/** The colour of the agent's words and of diagrams. */
 export const PURPLE = 'text-[#a371f7]';
 
-/** A comment's first line without its Markdown marks. */
 export const firstLine = (messages: Message[]) =>
   (messages[0]?.body ?? '').replace(/[`*_>#]/g, '').split('\n')[0] ?? '';
 
@@ -23,13 +21,8 @@ export function Kbd({ children }: { children: ReactNode }) {
   );
 }
 
-/** The name of the stretch a change happened in. */
 const segmentLabel = (round: number) => (round === 0 ? 'Before you sent it' : `Round ${round}`);
 
-/**
- * Marks what reins worked out from the code itself, as against what the agent says. Facts are
- * plain and grey; the agent's words are quoted and labelled.
- */
 function Fact({ children }: { children: ReactNode }) {
   return (
     <span
@@ -41,7 +34,6 @@ function Fact({ children }: { children: ReactNode }) {
   );
 }
 
-/** Diff chunks with line numbers on both sides, as a compact unified diff. */
 function ChunksView({ chunks }: { chunks: DiffChunk[] }) {
   return (
     <div className="overflow-x-auto rounded border border-github-border font-mono text-[12px] leading-5">
@@ -83,7 +75,6 @@ function ChunksView({ chunks }: { chunks: DiffChunk[] }) {
   );
 }
 
-/** A patch as coloured lines. */
 function PatchView({ patch }: { patch: string }) {
   return (
     <pre className="overflow-x-auto rounded border border-github-border bg-github-bg-secondary py-1 font-mono text-[11px] leading-4">
@@ -105,7 +96,6 @@ function PatchView({ patch }: { patch: string }) {
   );
 }
 
-/** One stretch of a comment's history: "Round 2 · +3 −1", opening to the patch. */
 function SegmentRow({ segment, open }: { segment: ThreadSegment; open?: boolean }) {
   const [isOpen, setIsOpen] = useState(open ?? false);
   return (
@@ -135,10 +125,6 @@ function SegmentRow({ segment, open }: { segment: ThreadSegment; open?: boolean 
   );
 }
 
-/**
- * What changed near a comment since you wrote it, round by round, from saved copies of the code.
- * `only` limits it to one round.
- */
 function ThreadChanges({
   history,
   only,
@@ -159,13 +145,11 @@ function ThreadChanges({
   );
 }
 
-/** Under each comment in the diff: what changed near it since you wrote it. */
 export function ThreadChangesFooter({
   history,
   only,
 }: {
   history: ThreadHistory | undefined;
-  /** Shows one round's changes alone. */
   only?: number;
 }) {
   if (!history) return null;
@@ -176,7 +160,6 @@ export function ThreadChangesFooter({
   );
 }
 
-/** The view ids in the current diagram source, for linking names in replies. */
 export function viewIdsOf(source: string | undefined): ReadonlySet<string> {
   return new Set(source ? viewsOf(source).keys() : []);
 }

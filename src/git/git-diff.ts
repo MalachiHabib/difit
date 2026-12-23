@@ -45,7 +45,6 @@ export class GitDiffParser {
       normalizeBaseMode(selection.baseMode) === 'merge-base' ? 'merge-base' : undefined;
 
     try {
-      // Validate arguments
       const validation = validateDiffArguments(targetCommitish, baseCommitish);
       if (!validation.valid) {
         throw new Error(validation.error);
@@ -58,25 +57,20 @@ export class GitDiffParser {
       let resolvedTargetCommitish = targetCommitish;
       let attributesRef = targetCommitish;
 
-      // Handle target special chars (base is always a regular commit)
       if (targetCommitish === 'working') {
-        // Show unstaged changes (working vs staged)
         resolvedCommit = 'Working Directory (unstaged changes)';
         diffArgs = [];
       } else if (targetCommitish === 'staged') {
-        // Show staged changes against base commit
         const baseHash = await this.git.revparse([effectiveBaseCommitish]);
         resolvedCommit = `${shortHash(baseHash)} vs Staging Area (staged changes)`;
         resolvedBaseCommitish = shortHash(baseHash);
         diffArgs = ['--cached', effectiveBaseCommitish];
       } else if (targetCommitish === '.') {
-        // Show all uncommitted changes against base commit
         const baseHash = await this.git.revparse([effectiveBaseCommitish]);
         resolvedCommit = `${shortHash(baseHash)} vs Working Directory (all uncommitted changes)`;
         resolvedBaseCommitish = shortHash(baseHash);
         diffArgs = [effectiveBaseCommitish];
       } else {
-        // Both are regular commits: standard commit-to-commit comparison
         const targetHash = await this.git.revparse([targetCommitish]);
         const baseHash = await this.git.revparse([effectiveBaseCommitish]);
         resolvedCommit = `${shortHash(baseHash)}...${shortHash(targetHash)}`;
@@ -94,10 +88,8 @@ export class GitDiffParser {
         diffArgs.push(`-U${contextLines}`);
       }
 
-      // A user's external diff tool would print output parseUnifiedDiff can't read.
       diffArgs.push('--no-ext-diff', '--color=never');
 
-      // Single git invocation for better startup latency on large repositories.
       const diffRaw = await this.git.diff(diffArgs);
       const files = await this.markGitattributesGeneratedFiles(
         this.parseUnifiedDiff(diffRaw),
@@ -326,7 +318,7 @@ export class GitDiffParser {
           }
 
           bytes.push(parseInt(octal, 8));
-          i += read; // Skip consumed digits
+          i += read;
           continue;
         }
 
@@ -365,7 +357,7 @@ export class GitDiffParser {
             bytes.push(...Buffer.from(next, 'utf8'));
             break;
         }
-        i++; // Skip the escaped character
+        i++;
         continue;
       }
 
@@ -463,11 +455,9 @@ export class GitDiffParser {
 
     let status: DiffFile['status'] = 'modified';
 
-    // Check for new file mode (added files)
     const newFileMode = lines.find((line) => line.startsWith('new file mode'));
     const deletedFileMode = lines.find((line) => line.startsWith('deleted file mode'));
 
-    // Check for /dev/null which indicates added or deleted files
     if (newFileMode || minusLine?.includes('/dev/null')) {
       status = 'added';
     } else if (deletedFileMode || plusLine?.includes('/dev/null')) {
@@ -476,14 +466,12 @@ export class GitDiffParser {
       status = 'renamed';
     }
 
-    // Common properties for all files
     const baseFile = {
       path,
       oldPath: status === 'renamed' && oldPath !== newPath ? oldPath : undefined,
       status,
     };
 
-    // Parse chunks
     const chunks = this.parseChunks(lines);
 
     const { additions, deletions } = this.countLinesFromChunks(chunks);
@@ -572,7 +560,6 @@ export class GitDiffParser {
   async validateCommit(commitish: string): Promise<boolean> {
     try {
       if (commitish === '.' || commitish === 'working' || commitish === 'staged') {
-        // For working directory or staging area, just check if we're in a git repo
         await this.git.status();
         return true;
       }
@@ -595,7 +582,6 @@ export class GitDiffParser {
 
   async getBlobContent(filepath: string, ref: string): Promise<Buffer> {
     try {
-      // For working directory, read directly from filesystem
       if (ref === 'working' || ref === '.') {
         const fs = await import('fs');
         if (filepath.length === 0) {
@@ -617,24 +603,17 @@ export class GitDiffParser {
       if (!checked.ok) throw new Error(checked.error);
       const normalizedFilepath = checked.path;
 
-      // For git refs, we need to use child_process to execute git cat-file
-      // to properly handle binary data
       const { execFileSync } = await import('child_process');
 
-      // Handle staged files
       if (ref === 'staged') {
-        // For staged files, use git show :filepath
-        // Using execFileSync to prevent command injection
         const buffer = execFileSync('git', ['show', `:${normalizedFilepath}`], {
           cwd: this.repoPath,
-          maxBuffer: 10 * 1024 * 1024, // 10MB limit
+          maxBuffer: 10 * 1024 * 1024,
           windowsHide: true,
         });
         return buffer;
       }
 
-      // First, get the blob hash for the file at the given ref
-      // Using execFileSync to prevent command injection
       const blobHash = execFileSync('git', ['rev-parse', `${ref}:${normalizedFilepath}`], {
         cwd: this.repoPath,
         encoding: 'utf8',
@@ -642,17 +621,14 @@ export class GitDiffParser {
         windowsHide: true,
       }).trim();
 
-      // Then use git cat-file to get the raw binary content
-      // Increase maxBuffer to handle large files (default is 1024*1024 = 1MB)
       const buffer = execFileSync('git', ['cat-file', 'blob', blobHash], {
         cwd: this.repoPath,
-        maxBuffer: 10 * 1024 * 1024, // 10MB limit
+        maxBuffer: 10 * 1024 * 1024,
         windowsHide: true,
       });
 
       return buffer;
     } catch (error) {
-      // Check if it's a buffer size error
       if (
         error instanceof Error &&
         (error.message.includes('ENOBUFS') || error.message.includes('maxBuffer'))
@@ -677,9 +653,8 @@ export class GitDiffParser {
     const buffer = await this.getBlobContent(filepath, ref);
     let count = 0;
     for (let i = 0; i < buffer.length; i++) {
-      if (buffer[i] === 0x0a) count++; // newline byte
+      if (buffer[i] === 0x0a) count++;
     }
-    // If file doesn't end with newline, the last line still counts
     if (buffer.length > 0 && buffer[buffer.length - 1] !== 0x0a) {
       count++;
     }

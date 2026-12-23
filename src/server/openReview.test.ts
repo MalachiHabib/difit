@@ -4,19 +4,15 @@ import { join } from 'path';
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
-// Set environment variable to skip fetch mocking
 process.env.VITEST_SERVER_TEST = 'true';
 
 import { serveReview } from './testReview.js';
 import { readUserConfig } from '../utils/user-config.js';
 
-// Add fetch polyfill for Node.js test environment
 const { fetch } = await import('undici');
 globalThis.fetch = fetch as any;
 const parserInstances = vi.hoisted(() => [] as any[]);
 
-// Mock GitDiffParser
-// Keep reviews in memory, so tests don't write into the repository they run in.
 vi.mock('../review/reviewStore.js', () => {
   const reviews = new Map<string, unknown>();
   return {
@@ -98,17 +94,14 @@ describe('Server Integration Tests', () => {
   let originalProcessExit: any;
 
   beforeEach(() => {
-    // Mock process.exit to prevent tests from actually exiting
     originalProcessExit = process.exit;
     process.exit = vi.fn() as any;
     parserInstances.length = 0;
   });
 
   afterEach(async () => {
-    // Restore process.exit
     process.exit = originalProcessExit;
 
-    // Clean up any servers created during tests
     for (const server of servers) {
       if (server?.close) {
         await new Promise<void>((resolve) => {
@@ -332,7 +325,6 @@ describe('Server Integration Tests', () => {
         expect(response.ok).toBe(true);
       }
 
-      // The launch already parsed the one that keeps whitespace changes.
       expect(parser?.parseDiff).toHaveBeenCalledTimes(1);
       expect(parser?.parseDiff).toHaveBeenCalledWith(
         { targetCommitish: 'HEAD', baseCommitish: 'HEAD^' },
@@ -531,10 +523,7 @@ describe('Server Integration Tests', () => {
       }
     });
 
-    it('handles file not found errors', async () => {
-      // Skip this test as mocking GitDiffParser in an already running server is complex
-      // The error handling is already covered by the actual implementation
-    });
+    it('handles file not found errors', async () => {});
 
     it('rejects paths outside repository', async () => {
       const response = await fetch(`http://localhost:${port}/api/blob/..%2Foutside.txt?ref=HEAD`);

@@ -14,10 +14,8 @@ import type { AppearanceSettings } from '../settings/appearanceSettings';
 
 const InlineDiagram = lazy(() => import('../widgets/InlineDiagram'));
 
-/** An ask not settled yet, and the round it's in. */
 export type OpenAsk = { n: number; ask: Ask };
 
-/** What the round changed that no comment asked for. */
 export function AlsoPane({
   files,
   syntaxTheme,
@@ -49,7 +47,6 @@ export function AlsoPane({
   );
 }
 
-/** The diagram views the round added or changed. */
 export function DiagramsPane({
   views,
   source,
@@ -77,10 +74,6 @@ export function DiagramsPane({
   );
 }
 
-/**
- * The end of the round: what's still open, or that it's reviewed, and the way to the next. The end
- * of the latest round finishes the work: commit, then push.
- */
 export function DonePane({
   content,
   open,
@@ -93,7 +86,6 @@ export function DonePane({
 }: {
   content: RoundContent;
   open: OpenAsk[];
-  /** Whether nothing is open, unsent or still with the agent. */
   canFinish: boolean;
   commitVersion: string;
   isNextLatest: boolean;
@@ -102,7 +94,6 @@ export function DonePane({
   onStep: (n: number | null) => void;
 }) {
   const n = content.round.n;
-  // The send that closed this round is still with the agent, so there's nothing to go on to.
   const waiting = isNextLatest && nextRound !== undefined && !nextRound.doneAt;
   const done = open.length === 0;
   const commit = useCommit(canFinish, commitVersion);

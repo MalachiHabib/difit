@@ -3,7 +3,6 @@ import { useEffect, useState } from 'react';
 import { loadPrismLanguage } from './languageLoader';
 import Prism from './prism';
 
-// Languages that are included by default in prism-react-renderer v2
 const DEFAULT_LANGUAGES = [
   'markup',
   'html',
@@ -36,27 +35,22 @@ const DEFAULT_LANGUAGES = [
 
 export function useHighlightedCode(lang: string) {
   const [ready, setReady] = useState(() => {
-    // Check if language is already available
     return DEFAULT_LANGUAGES.includes(lang) || !!Prism.languages[lang];
   });
 
   useEffect(() => {
-    // If language is already ready, nothing to do
     if (ready) return;
 
-    // If it's a default language, it should be ready
     if (DEFAULT_LANGUAGES.includes(lang)) {
       setReady(true);
       return;
     }
 
-    // Try to load the language dynamically
     loadPrismLanguage(lang)
       .then(() => {
         setReady(true);
       })
       .catch(() => {
-        // Fall back silently - component will use 'text' language
         setReady(false);
       });
   }, [lang, ready]);

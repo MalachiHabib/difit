@@ -46,9 +46,7 @@ export function createCleanCommand(): Command {
           console.log('Nothing was deleted.');
           return;
         }
-        // An open review would save its comments again.
         await stopHub();
-        // Looks again: a review may have saved something since the question.
         deleteSavedReviews(findSavedReviews(process.cwd()));
         console.log('Done. Every review is closed and its comments are gone.');
       } catch (error) {

@@ -18,9 +18,6 @@ function compositeKey(filePath: string, diffContentHash: string): string {
 }
 
 export class StorageService {
-  /**
-   * Generate a filesystem-safe storage key from commitish references
-   */
   private generateStorageKey(
     baseCommitish: string,
     targetCommitish: string,
@@ -47,11 +44,7 @@ export class StorageService {
     return `${STORAGE_KEY_PREFIX}/${key}`;
   }
 
-  /**
-   * Normalize dynamic references like HEAD, branch names, etc.
-   */
   private normalizeCommitish(commitish: string, currentCommitHash?: string): string {
-    // Handle working directory and staged cases
     if (commitish === '.' || commitish === 'working') {
       return 'WORKING';
     }
@@ -59,14 +52,10 @@ export class StorageService {
       return 'STAGED';
     }
 
-    // Handle HEAD reference (including @ symbol which is git shorthand for HEAD)
     if ((commitish === 'HEAD' || commitish === '@') && currentCommitHash) {
       return currentCommitHash;
     }
 
-    // IMPORTANT: For commitish like @^, @~1, etc., we cannot normalize without commit hash
-    // These will use the literal string as key, which may cause collision across different commits
-    // Warn if this looks like a symbolic reference that couldn't be resolved
     if (
       commitish.startsWith('@') ||
       commitish.includes('^') ||
@@ -79,13 +68,9 @@ export class StorageService {
       );
     }
 
-    // Return as-is (likely a commit hash or unresolved symbolic ref)
     return commitish;
   }
 
-  /**
-   * Get the full localStorage key for a diff context
-   */
   private getStorageKey(
     baseCommitish: string,
     targetCommitish: string,
@@ -104,9 +89,6 @@ export class StorageService {
     return this.getFullStorageKey(repositoryId, key);
   }
 
-  /**
-   * Get diff context data from localStorage
-   */
   private getDiffContextData(
     baseCommitish: string,
     targetCommitish: string,
@@ -163,9 +145,6 @@ export class StorageService {
     return this.normalizeCommitish(targetCommitish, currentCommitHash);
   }
 
-  /**
-   * Save diff context data to localStorage
-   */
   private saveDiffContextData(
     baseCommitish: string,
     targetCommitish: string,
@@ -182,7 +161,6 @@ export class StorageService {
         repositoryId,
         baseMode,
       );
-      // Ensure data includes original commitish values
       const dataToSave: DiffContextStorage = {
         ...data,
         version: 2,
@@ -195,16 +173,12 @@ export class StorageService {
     } catch (error) {
       if (error instanceof DOMException && error.name === 'QuotaExceededError') {
         console.error('localStorage quota exceeded');
-        // Could implement cleanup here
       } else {
         console.error('Error saving diff context data:', error);
       }
     }
   }
 
-  /**
-   * Get viewed files for a specific diff context
-   */
   getViewedFiles(
     baseCommitish: string,
     targetCommitish: string,
@@ -222,9 +196,6 @@ export class StorageService {
     return data?.viewedFiles || [];
   }
 
-  /**
-   * Save viewed files for a specific diff context
-   */
   saveViewedFiles(
     baseCommitish: string,
     targetCommitish: string,
@@ -261,20 +232,10 @@ export class StorageService {
     );
   }
 
-  /**
-   * Get the localStorage key for the per-repository viewed-hash index.
-   */
   private getViewedHashIndexKey(repositoryId: string | undefined): string {
     return `${VIEWED_INDEX_PREFIX}/${repositoryId ?? DEFAULT_REPO_ID}`;
   }
 
-  /**
-   * Get the per-repository index of viewed-hash entries keyed by
-   * `(filePath, diffContentHash)`. Multiple hashes may exist per filePath so
-   * that the same file can keep independent viewed state across different
-   * comparison ranges (e.g. PR A vs PR B that both touch the same file with
-   * different diffs).
-   */
   getViewedHashIndex(repositoryId?: string): ViewedHashIndex {
     const empty: ViewedHashIndex = {
       version: 1,
@@ -308,10 +269,6 @@ export class StorageService {
     }
   }
 
-  /**
-   * Upsert entries into the per-repository viewed-hash index, then trim the
-   * oldest entries (by viewedAt) once the cap is exceeded.
-   */
   recordViewedHashes(repositoryId: string | undefined, entries: ViewedHashIndexEntry[]): void {
     if (entries.length === 0) return;
     const index = this.getViewedHashIndex(repositoryId);
@@ -335,11 +292,6 @@ export class StorageService {
     });
   }
 
-  /**
-   * Remove specific `(filePath, diffContentHash)` entries from the per-repository
-   * viewed-hash index. Only the matching entry is dropped, so a file viewed in
-   * other comparison ranges retains its hash entries.
-   */
   removeViewedHashes(
     repositoryId: string | undefined,
     entries: Array<{ filePath: string; diffContentHash: string }>,
@@ -361,9 +313,6 @@ export class StorageService {
     });
   }
 
-  /**
-   * Drop the entire per-repository viewed-hash index.
-   */
   clearViewedHashIndex(repositoryId?: string): void {
     try {
       localStorage.removeItem(this.getViewedHashIndexKey(repositoryId));
@@ -373,5 +322,4 @@ export class StorageService {
   }
 }
 
-// Export singleton instance
 export const storageService = new StorageService();

@@ -1,18 +1,12 @@
 const loaded: Record<string, Promise<void>> = {};
 
-/**
- * Dynamically load a PrismJS language (and its deps) exactly once.
- * Returns a promise that resolves when the grammar has registered itself.
- */
 export function loadPrismLanguage(lang: string): Promise<void> {
   if (!loaded[lang]) {
-    // Map specific languages to their import paths with dependencies
     const languageImports: Record<string, () => Promise<unknown>> = {
       bash: () => import('prismjs/components/prism-bash.js'),
       sh: () => import('prismjs/components/prism-bash.js'),
       shell: () => import('prismjs/components/prism-bash.js'),
       php: async () => {
-        // PHP requires markup-templating
         await import('prismjs/components/prism-markup-templating.js');
         return import('prismjs/components/prism-php.js');
       },
@@ -20,7 +14,6 @@ export function loadPrismLanguage(lang: string): Promise<void> {
       ruby: () => import('prismjs/components/prism-ruby.js'),
       java: () => import('prismjs/components/prism-java.js'),
       scala: async () => {
-        // Scala requires java
         await loadPrismLanguage('java');
         return import('prismjs/components/prism-scala.js');
       },
@@ -37,8 +30,6 @@ export function loadPrismLanguage(lang: string): Promise<void> {
       clojure: () => import('prismjs/components/prism-clojure.js'),
       gdscript: () => import('prismjs/components/prism-gdscript.js'),
       groovy: () => import('prismjs/components/prism-groovy.js'),
-      // Svelte grammar ships as a third-party plugin (not in prismjs core);
-      // it extends markup and embeds js/css, all available by default.
       svelte: () => import('prism-svelte'),
     };
 
@@ -49,9 +40,9 @@ export function loadPrismLanguage(lang: string): Promise<void> {
     }
 
     loaded[lang] = importFn()
-      .then(() => void 0) // we don't need the export
+      .then(() => void 0)
       .catch((err) => {
-        delete loaded[lang]; // allow re-try
+        delete loaded[lang];
         console.warn(`Failed to load language: ${lang}`, err);
         throw err;
       });

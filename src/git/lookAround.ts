@@ -1,9 +1,7 @@
 import { execFile } from 'child_process';
 
-/** A function, class or value near a spot. */
 export type LookPlace = { file: string; line: number; name: string };
 
-/** The code around a spot: what it sits in, what uses that, and what that uses. */
 export type LookAround = {
   file: string;
   start: number;
@@ -12,9 +10,6 @@ export type LookAround = {
   usedBy: LookPlace[];
   uses: LookPlace[];
 };
-
-// Works on names and indentation, not a parser, so it does something useful in any language and
-// never needs one set up. It can miss a use or name a wrong one; the code is a click away.
 
 const MAX_PLACES = 8;
 const MAX_HITS = 400;
@@ -43,14 +38,12 @@ function definedOn(line: string): { name: string; isValue: boolean } | undefined
   if (named?.[1] && named[2]) return { name: named[2], isValue: VALUE_KEYWORDS.has(named[1]) };
   if (NOT_METHODS.test(line)) return undefined;
   const method = METHOD.exec(line);
-  // A bare `name(` with nothing before it is a call that runs over lines, unless it opens a body.
   if (!method?.[1] || (!/\{\s*$/.test(line) && !/^\s*[\w$<>[\],.?@]+\s+\S/.test(line)))
     return undefined;
   if (/=>\s*\{\s*$/.test(line)) return undefined;
   return { name: method[1], isValue: false };
 }
 
-/** The last line of the block that starts on `start`, going by indentation. Lines count from 1. */
 function blockEnd(lines: string[], start: number): number {
   const indent = indentOf(lines[start - 1] ?? '');
   let end = start;
@@ -63,13 +56,11 @@ function blockEnd(lines: string[], start: number): number {
     }
     if (indentOf(line) < indent || !/^\s*[)\]}]/.test(line)) break;
     end = n;
-    // `}) {` closes the parameters and opens the body, so the block goes on.
     if (!/[{(:]\s*$/.test(line)) break;
   }
   return end;
 }
 
-/** Gets the function or class that holds a line. If nothing does, returns undefined. */
 export function enclosing(lines: string[], line: number): Definition | undefined {
   let value: Definition | undefined;
   for (let n = Math.min(line, lines.length); n >= 1; n -= 1) {
@@ -79,7 +70,6 @@ export function enclosing(lines: string[], line: number): Definition | undefined
     const end = blockEnd(lines, n);
     if (end < line) continue;
     const definition = { ...found, start: n, end, indent: indentOf(text) };
-    // A local value inside a function is a detail of it; the function is what others use.
     if (!found.isValue || definition.indent === 0) return definition;
     value ??= definition;
   }
@@ -88,7 +78,6 @@ export function enclosing(lines: string[], line: number): Definition | undefined
 
 const escape = (name: string) => name.replace(/\$/g, '\\$');
 
-// Prose that happens to use a name isn't the code.
 const NOT_CODE = /\.(?:md|mdx|txt|json|lock|ya?ml|html|css|svg)$/i;
 
 type Hit = { file: string; line: number; text: string };
@@ -99,7 +88,6 @@ function grep(repoPath: string, ref: string | undefined, args: string[]): Promis
       'git',
       ['grep', '-nIz', ...(ref ? [] : ['--untracked']), ...args, ...(ref ? [ref] : [])],
       { cwd: repoPath, encoding: 'utf8', maxBuffer: 16 * 1024 * 1024, windowsHide: true },
-      // git grep exits with 1 when it finds nothing.
       (_error, stdout) => {
         const hits = stdout.split('\n').flatMap((row): Hit[] => {
           const [path, line, ...text] = row.split('\0');
@@ -113,7 +101,6 @@ function grep(repoPath: string, ref: string | undefined, args: string[]): Promis
   });
 }
 
-/** The text of a file's imports, lists over several lines included. */
 const importsOf = (text: string) =>
   (text.match(/^\s*(?:import|from|use|using|#include)\b[^;'"]*(?:['"][^'"\n]*['"])?/gm) ?? []).join(
     '\n',
@@ -122,7 +109,6 @@ const importsOf = (text: string) =>
 const hasWord = (text: string, word: string) =>
   new RegExp(`(?<![\\w$])${escape(word)}(?![\\w$])`).test(text);
 
-/** What other files call this one: its name, or its folder's when the name says nothing. */
 function moduleName(file: string): string {
   const parts = file.split('/');
   const base = (parts.at(-1) ?? '').split('.')[0] ?? '';
@@ -138,16 +124,13 @@ const byCode = (from: string) => (a: { file: string }, b: { file: string }) => {
 
 type Options = {
   repoPath: string;
-  /** The commit to look in, or undefined for the working tree. */
   ref: string | undefined;
   read: (file: string) => Promise<string>;
   file: string;
   line: number;
-  /** What the line was in, to find it again after lines moved. */
   name?: string;
 };
 
-/** Finds the code around a line: what it sits in, what uses that, and what that uses. */
 export async function lookAround(options: Options): Promise<LookAround> {
   const { repoPath, ref, file } = options;
   const texts = new Map<string, Promise<string[]>>();
@@ -182,7 +165,6 @@ export async function lookAround(options: Options): Promise<LookAround> {
       .filter((hit) => !IMPORT.test(hit.text) && !COMMENT.test(hit.text))
       .filter((hit) => !NOT_CODE.test(hit.file))
       .sort(byCode(file));
-    // A common name turns up all over, so files that mention this one come first.
     const related = new Set([file]);
     for (const other of new Set(hits.map((hit) => hit.file))) {
       const isNear = folderOf(other) === folderOf(file);
@@ -197,7 +179,6 @@ export async function lookAround(options: Options): Promise<LookAround> {
       const around = enclosing(await linesOf(hit.file), hit.line);
       const name = around?.name ?? hit.file.split('/').at(-1) ?? hit.file;
       const key = `${hit.file}:${name}`;
-      // In a list of imported names, the line is only the name.
       if (/^\s*[\w$]+,?\s*$/.test(hit.text) && !around) continue;
       if (!places.has(key)) places.set(key, { file: hit.file, line: hit.line, name });
     }
@@ -226,20 +207,17 @@ export async function lookAround(options: Options): Promise<LookAround> {
     const isReachable = (hit: Hit, name: string) =>
       hit.file === file ||
       hasWord(imports, name) ||
-      // A type in the same package, or a method called on something, has no import of its own.
       (!TEST_PATH.test(hit.file) &&
         (/^[A-Z]/.test(name) || new RegExp(`\\.${escape(name)}\\s*\\(`).test(body)));
     const places = new Map<string, LookPlace>();
     for (const hit of hits.sort(byCode(file))) {
       const found = definedOn(hit.text);
       if (!found || !names.includes(found.name) || places.has(found.name)) continue;
-      // Another function's local value has nothing to do with this one.
       if (found.isValue && indentOf(hit.text) > 0) continue;
       if (hit.file === file && hit.line >= start && hit.line <= end) continue;
       if (!isReachable(hit, found.name) || NOT_CODE.test(hit.file)) continue;
       places.set(found.name, { file: hit.file, line: hit.line, name: found.name });
     }
-    // In the order the code mentions them.
     return names.flatMap((name) => places.get(name) ?? []).slice(0, MAX_PLACES);
   };
 
@@ -247,7 +225,6 @@ export async function lookAround(options: Options): Promise<LookAround> {
   return { file, start, end, name: spot?.name, usedBy, uses };
 }
 
-/** Names the function or class a line sits in. If it's in none, or the file can't be read, returns undefined. */
 export async function nameAt(
   code: { readFile: (path: string) => Promise<string> },
   file: string,

@@ -22,7 +22,6 @@ interface UseReviewThreadsOptions {
   widgetFilePaths: Set<string>;
 }
 
-/** The comments as the page shows them: on the lines they're about now, by file and by round. */
 export function useReviewThreads({
   comments,
   threadHistories,
@@ -45,11 +44,9 @@ export function useReviewThreads({
       comments.map(({ id, on, code, messages }) => {
         const written =
           on === 'review' ? { file: WHOLE_REVIEW, side: 'new' as const, start: 1, end: 1 } : on;
-        // A comment stays on the code it was written about as lines move above or inside it.
         const pinned = threadHistories[id];
         const place = pinned ? { ...written, start: pinned.start, end: pinned.end } : written;
         const newMessageIds = getNewMessageIds(messages, latest);
-        // Plan, general and diagram comments have no file in the diff, so they never go out of date.
         const isInDiff =
           on !== 'review' && !isPlanPath(place.file) && !widgetFilePaths.has(place.file);
         return {
@@ -62,7 +59,6 @@ export function useReviewThreads({
           isNew: newMessageIds.length > 0,
           newMessageIds,
           isUnsent: isUnsent(messages.at(-1)),
-          // Removed lines say where they were, never a line number that's now other code.
           wasAt:
             pinned?.removedIn === undefined
               ? undefined
@@ -91,8 +87,6 @@ export function useReviewThreads({
     return map;
   }, [normalizedThreads]);
 
-  // A comment that has been dealt with leaves only its bar in the gutter, which opens it. In a
-  // deleted file there's no line to put the bar on.
   const addressed = useMemo(
     () =>
       addressedComments(split, threadHistories).filter(({ part }) => {

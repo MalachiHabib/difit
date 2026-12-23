@@ -2,7 +2,6 @@ import type { Server } from 'node:http';
 
 import { afterEach, beforeEach, expect, it } from 'vitest';
 
-// Set environment variable to skip fetch mocking
 process.env.VITEST_SERVER_TEST = 'true';
 
 import type { Comment } from '../review/model.js';
@@ -11,7 +10,6 @@ import { serveReview } from './testReview.js';
 
 const { fetch } = await import('undici');
 
-// What a review does is tested in src/review. This is about what the API answers.
 let server: Server;
 let url: string;
 beforeEach(async () => {

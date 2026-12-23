@@ -116,8 +116,6 @@ const getCommentMarkdownComponents = (syntaxTheme?: AppearanceSettings['syntaxTh
   h6: ({ children }: { children?: React.ReactNode }) => (
     <h6 className="text-sm font-semibold mt-3 mb-1 first:mt-0">{children}</h6>
   ),
-  // whitespace-pre-wrap keeps consecutive spaces/tabs inside a paragraph, which the
-  // pre-markdown plain-text rendering preserved (e.g. agent comments aligned with spaces).
   p: ({ children }: { children?: React.ReactNode }) => (
     <p className="my-2 first:mt-0 last:mb-0 whitespace-pre-wrap">{children}</p>
   ),
@@ -178,7 +176,6 @@ interface CommentBodyRendererProps {
   syntaxTheme?: AppearanceSettings['syntaxTheme'];
 }
 
-/** The diagram views in the review, by id, so a reply that names one in backticks links to it. */
 export const DiagramViewsContext = createContext<ReadonlySet<string>>(new Set());
 
 function InlineCode({ children }: { children?: React.ReactNode }) {

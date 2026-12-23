@@ -6,7 +6,6 @@ export type ColorVisionMode = 'normal' | 'deuteranopia';
 
 export type ResolvedTheme = 'light' | 'dark';
 
-/** The set of colours to use. Each palette has a light and a dark version. */
 export type Palette = 'github' | 'zed';
 
 type ThemeStorage = Pick<Storage, 'getItem'>;
@@ -190,8 +189,6 @@ export function getResolvedTheme(
   );
 }
 
-// Color overrides for deuteranopia (red-green color blindness)
-// Uses blue for additions and orange for deletions instead of green/red
 const DEUTERANOPIA_DARK_OVERRIDES: Record<string, string> = {
   '--color-github-accent': '#58a6ff',
   '--color-github-danger': '#d29922',

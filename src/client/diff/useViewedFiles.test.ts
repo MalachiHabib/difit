@@ -10,7 +10,6 @@ import {
 
 import { useViewedFiles } from './useViewedFiles';
 
-// Mock StorageService
 const mockGetViewedFiles = vi.fn((): ViewedFileRecord[] => []);
 const mockSaveViewedFiles = vi.fn();
 const mockGetViewedHashIndex = vi.fn(
@@ -47,13 +46,11 @@ vi.mock('./StorageService', () => ({
   },
 }));
 
-// Mock diffUtils
 vi.mock('./diffUtils', () => ({
   generateDiffHash: vi.fn(async (content: string) => `hash-${content.slice(0, 10)}`),
   getDiffContentForHashing: vi.fn((file: DiffFile) => `${file.path}-${file.status}`),
 }));
 
-// Helper to create a mock DiffFile
 function createMockDiffFile(
   path: string,
   status: 'modified' | 'added' | 'deleted' | 'renamed' = 'modified',
@@ -186,12 +183,10 @@ describe('useViewedFiles', () => {
         expect(result.current.viewedFiles.size).toBe(2);
       });
 
-      // The saved records should include the existing one plus the new deleted file
       const saveCall = mockSaveViewedFiles.mock.calls[0];
       const savedRecords = saveCall?.[2] as ViewedFileRecord[];
       expect(savedRecords).toHaveLength(2);
 
-      // The existing record should keep its original hash
       const existingRecord = savedRecords?.find((r) => r.filePath === 'package-lock.json');
       expect(existingRecord?.diffContentHash).toBe('existing-hash');
     });
@@ -281,7 +276,6 @@ describe('useViewedFiles', () => {
       const entries = mockRecordViewedHashes.mock.calls[0]![1];
       expect(entries).toHaveLength(1);
       expect(entries[0]!.filePath).toBe('src/dir/b.ts');
-      // The already viewed file keeps its original record
       expect(mockSaveViewedFiles.mock.lastCall?.[2]).toContainEqual(
         expect.objectContaining({ filePath: 'src/dir/a.ts', diffContentHash: 'existing-hash' }),
       );
@@ -384,9 +378,6 @@ describe('useViewedFiles', () => {
   });
 
   describe('cross-comparison viewed-state carryover', () => {
-    // The mock generateDiffHash returns `hash-${path-status}.slice(0,10)`. For a
-    // file `src/foo.ts` with status `modified`, getDiffContentForHashing yields
-    // `src/foo.ts-modified` and the hash is `hash-src/foo.t`.
     const hashFor = (path: string, status: string) => {
       const content = `${path}-${status}`;
       return `hash-${content.slice(0, 10)}`;
@@ -432,14 +423,12 @@ describe('useViewedFiles', () => {
         version: 1,
         lastModifiedAt: new Date().toISOString(),
         entries: [
-          // A stale entry from a different comparison range (same path, different hash).
           {
             filePath: 'src/foo.ts',
             diffContentHash: 'some-other-hash',
             hashVersion: 1,
             viewedAt: '2026-01-01T00:00:00Z',
           },
-          // The matching entry for the current diff.
           {
             filePath: 'src/foo.ts',
             diffContentHash: hashFor('src/foo.ts', 'modified'),
@@ -492,7 +481,6 @@ describe('useViewedFiles', () => {
           {
             filePath: 'src/unchanged.ts',
             diffContentHash: hashFor('src/unchanged.ts', 'modified'),
-            // Cast through unknown to simulate a future version we don't understand.
             hashVersion: 999 as unknown as 1,
             viewedAt: '2026-01-01T00:00:00Z',
           },
@@ -571,14 +559,12 @@ describe('useViewedFiles', () => {
         version: 1,
         lastModifiedAt: new Date().toISOString(),
         entries: [
-          // Prior view of src/changed.ts had a different hash than the current diff.
           {
             filePath: 'src/changed.ts',
             diffContentHash: 'old-hash',
             hashVersion: 1,
             viewedAt: '2026-01-01T00:00:00Z',
           },
-          // Prior view of src/unchanged.ts matches the current hash, so it gets hydrated, not flagged.
           {
             filePath: 'src/unchanged.ts',
             diffContentHash: hashFor('src/unchanged.ts', 'modified'),

@@ -13,7 +13,6 @@ const MARK_LABELS: Record<DiagramMark, string> = {
   assumed: 'Assumed',
 };
 
-/** Renders Mermaid diagram text in reins' colours, with nodes linked to changed files and a legend. */
 export function MermaidWidget({ source, files, onOpenFile }: WidgetProps) {
   const [summary, setSummary] = useState<DiagramSummary | null>(null);
 

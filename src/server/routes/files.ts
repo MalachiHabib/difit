@@ -21,7 +21,6 @@ const CONTENT_TYPES: Record<string, string> = {
   heif: 'image/heif',
 };
 
-/** What the page asks about one file: its content, its length, whether it is generated, and the code around a spot in it. */
 export function fileRoutes({ diff, repoPath }: { diff: ReviewedDiff; repoPath: string }): Router {
   const router = Router();
 
@@ -97,7 +96,6 @@ export function fileRoutes({ diff, repoPath }: { diff: ReviewedDiff; repoPath: s
 
   router.get(/^\/api\/blob\/(.*)$/, async (req, res) => {
     try {
-      // If using stdin diff, blob content is not available
       if (diff.isStdin) {
         res.status(404).json({ error: 'Blob content not available for stdin diff' });
         return;

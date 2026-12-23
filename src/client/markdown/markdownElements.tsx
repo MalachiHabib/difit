@@ -5,7 +5,6 @@ import { extractMarkdownText, isElementWithCodeProps, isSafeUrl } from './markdo
 
 import { PrismSyntaxHighlighter } from '../syntax/PrismSyntaxHighlighter';
 
-/** Elements that look the same in a comment and in a Markdown file. Type sizes differ, so each keeps its own text elements. */
 export const sharedMarkdownElements = {
   a: ({ href, children }: { href?: string; children?: ReactNode }) => {
     const safeHref = href ?? '';
@@ -47,7 +46,6 @@ export const sharedMarkdownElements = {
   ),
 };
 
-/** Reads a fenced code block's language and text from what react-markdown puts in its `pre`. */
 export function readCodeBlock(children: ReactNode) {
   const nodes = Array.isArray(children) ? children : [children];
   const codeElement = nodes.find(isElementWithCodeProps);
@@ -56,7 +54,6 @@ export function readCodeBlock(children: ReactNode) {
   return { language, code };
 }
 
-/** A code block in the user's code colours. */
 export function MarkdownCodeBlock({
   className,
   syntaxTheme,

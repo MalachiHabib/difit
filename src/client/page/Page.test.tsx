@@ -13,7 +13,6 @@ import { Page } from './Page';
 
 const mounted = vi.fn();
 
-// The review itself has its own tests; here only which one shows matters.
 vi.mock('../App', () => ({
   default: function FakeReview() {
     const address = useReviewAddress();
@@ -36,7 +35,6 @@ const review = (id: string, startedAt = '2026-12-15T01:00:00.000Z'): ReviewSumma
   agent: 'listening',
 });
 let state: PageState = { reviews: [] };
-/** Changes what the server says, and lets the page ask again. */
 const answer = async (next: Partial<PageState>) => {
   state = { ...state, ...next };
   await act(() => vi.advanceTimersByTimeAsync(2000));

@@ -22,10 +22,6 @@ interface UseFileChunksOptions {
   collapsedFiles: Set<string>;
 }
 
-/**
- * The lines each file shows: its diff with whatever was expanded, or the whole file. Navigation,
- * comments and rendering all read them from here, so they agree.
- */
 export function useFileChunks({
   diffData,
   diffDataVersion,
@@ -50,8 +46,6 @@ export function useFileChunks({
     getMergedChunksRef.current = getMergedChunks;
   }, [getMergedChunks]);
 
-  // File view: a file shown whole takes the place of its diff chunks, so rendering, keyboard
-  // navigation and comments all work on the same lines.
   const codeView = useCodeView(diffData?.view);
   const { viewOf, toggleFile } = codeView;
   const { wholeFiles, loadWholeFile } = useWholeFiles({
@@ -84,7 +78,6 @@ export function useFileChunks({
     return map;
   }, [diffData]);
 
-  // Recompute merged chunks for the current fetched diff only.
   useEffect(() => {
     if (!diffData) {
       setMergedChunksState(EMPTY_MERGED_CHUNKS_STATE);
@@ -101,7 +94,6 @@ export function useFileChunks({
     );
   }, [diffData, diffDataVersion, filesByPath, renderedFilePaths, lastUpdatedAt, wholeChunksOf]);
 
-  // Read a whole file only once it is rendered and open, as the diff itself renders lazily.
   useEffect(() => {
     renderedFilePaths.forEach((path) => {
       const file = filesByPath.get(path);
@@ -111,7 +103,6 @@ export function useFileChunks({
     });
   }, [renderedFilePaths, filesByPath, collapsedFiles, wantsWholeFile, loadWholeFile]);
 
-  // Create files with merged chunks for keyboard navigation
   const navigableFiles = useMemo(() => {
     if (!diffData) return [];
     return diffData.files.map((file) => ({
@@ -157,10 +148,6 @@ interface UseRevealedThreadsOptions {
   expandLines: ReturnType<typeof useExpandedLines>['expandLines'];
 }
 
-/**
- * A comment written in a round's whole file can be on a line the diff leaves out: open it up, so
- * every comment shows on its code here too.
- */
 export function useRevealedThreads({
   threadsByFile,
   filesByPath,

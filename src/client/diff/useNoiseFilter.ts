@@ -25,7 +25,6 @@ function parseNoiseSettings(value: unknown): NoiseSettings {
   };
 }
 
-/** Filters noise out of a diff with the user's saved noise settings. Reads them again when `version` changes. */
 export function useNoiseFilter(rawDiff: DiffResponse | null, version: unknown): NoiseFilter {
   const [settings, setSettings] = useState<NoiseSettings>(DEFAULT_NOISE_SETTINGS);
   const repositoryId = rawDiff?.sharedRepositoryId ?? rawDiff?.repositoryId ?? '';

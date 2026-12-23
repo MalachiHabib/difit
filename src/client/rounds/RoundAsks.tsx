@@ -24,10 +24,8 @@ import { PURPLE } from './RoundParts';
 import { KeyHints, RailAsk, RailItem } from './RoundRail';
 import type { AppearanceSettings } from '../settings/appearanceSettings';
 
-/** What the pane shows: an ask by its thread id, or 'agent', 'also', 'diagrams' or 'done'. */
 type Item = string;
 
-/** Typing, or on a control that has its own use for the keys. */
 const isTyping = (target: EventTarget | null) =>
   target instanceof Element &&
   target.closest('input, textarea, select, [contenteditable="true"], [data-own-keys]') !== null;
@@ -39,35 +37,23 @@ type Props = {
   threads: CommentThread[];
   rounds: Round[];
   histories: Record<string, ThreadHistory>;
-  /** The diagrams as they are now. */
   diagramSource: string | undefined;
   alsoChanged: AlsoChangedFile[] | null;
   syntaxTheme?: AppearanceSettings['syntaxTheme'];
   reviewKey: string;
   onReply: (threadId: string, body: string) => Promise<void>;
-  /** Deletes a message, or its whole thread when it's the first one. */
   onRemoveMessage: (threadId: string, messageId: string) => void;
-  /** Draws a whole thread, to read and reply to. */
   renderThread: (thread: CommentThread) => ReactNode;
-  /** An ask, or another item, to open on, once. */
   focus: string | null;
   onFocused: () => void;
-  /** Adds a comment on a line and gives its id. */
   onLineComment: (file: string, line: number, body: string, code: string) => Promise<string>;
   onStep: (n: number | null) => void;
-  /** Opens an ask in another round. */
   onOpenAsk: (n: number, threadId: string) => void;
-  /** Changes whenever the code or the commit request does. */
   commitVersion: string;
 };
 
-/** What the peek shows: the focused ask's file, or a file the round also changed. */
 type Peek = { kind: 'ask' } | { kind: 'also'; file: string };
 
-/**
- * A round, one ask at a time: a slim index of the comments you sent, and the one in focus with
- * the agent's reply and what the code shows. Each ask is yours to settle, like an inbox.
- */
 export function RoundAsks(props: Props) {
   const { n, threads, rounds, histories, diagramSource, reviewKey } = props;
   const split = useMemo(() => splitRounds(threads, rounds), [threads, rounds]);
@@ -101,7 +87,6 @@ export function RoundAsks(props: Props) {
     'done',
   ];
 
-  // Opens on the first ask still open, or on the end card when they're all settled.
   const [selected, setSelected] = useState<Item | null>(null);
   const [replyingTo, setReplyingTo] = useState<string | null>(null);
   const [peek, setPeek] = useState<Peek | null>(null);
@@ -160,7 +145,6 @@ export function RoundAsks(props: Props) {
         canPeek: can,
       } = keyRef.current;
       if (isTyping(event.target) || event.metaKey || event.ctrlKey || event.altKey) return;
-      // Space opens the whole file around the ask; Space or Esc puts it away.
       if (open) {
         if (event.key === ' ' || event.key === 'Escape') {
           event.preventDefault();
@@ -194,7 +178,6 @@ export function RoundAsks(props: Props) {
     return () => window.removeEventListener('keydown', onKey);
   });
 
-  // Where the focused ask's lines are now. Lines that are gone have nothing to look at.
   const openLook = useContext(LookContext);
   const askHistory = currentAsk && histories[currentAsk.part.thread.id];
   const look =
@@ -212,7 +195,6 @@ export function RoundAsks(props: Props) {
 
   const settledCount = ids.filter((id) => isSettled(id)).length;
   const isLatest = !content.next;
-  // The latest round ends the review, so it also answers for what earlier rounds left open.
   const openAsks: OpenAsk[] = split.contents
     .filter((c) => c.round.n === n || (isLatest && c.round.n < n))
     .flatMap((c) =>

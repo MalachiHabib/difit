@@ -17,20 +17,15 @@ import type { AppearanceSettings } from '../settings/appearanceSettings';
 
 const MAX_MARKED_LINES = 3000;
 
-/** The lines to mark, by file. */
 type Marks = Pick<FileChange, 'path' | 'ranges'>[];
 
 type Props = {
-  /** What the latest round changed. */
   files: FileChange[];
-  /** The comments dealt with in any round, which show as a bar alone. */
   addressed: Addressed[];
-  /** The latest round. */
   n: number;
   contents: RoundContent[];
   histories: Record<string, ThreadHistory>;
   syntaxTheme?: AppearanceSettings['syntaxTheme'];
-  /** Opens an ask, or another item, in a round. */
   onOpen: (n: number, item: string) => void;
 };
 
@@ -42,7 +37,6 @@ const isMarked = (marks: Marks, path: string, line: number) =>
       file.path === path && file.ranges.some(({ start, end }) => line >= start && line <= end),
   );
 
-/** The marked line whose gutter was clicked, if one was. */
 function markedSpot(target: EventTarget | null, marks: Marks): Spot | null {
   const anchor =
     target instanceof Element
@@ -54,14 +48,9 @@ function markedSpot(target: EventTarget | null, marks: Marks): Spot | null {
   return isMarked(marks, path, line) ? { path, line, anchor } : null;
 }
 
-/**
- * Marks the diff lines that changed after the latest send, and the comments dealt with in any
- * round, with a bar in the gutter. The bar opens what changed there and why.
- */
 export function ChangedLines(props: Props) {
   const { files, addressed } = props;
   const [open, setOpen] = useState<{ spot: Spot; window: number } | null>(null);
-  // Once you've put the window somewhere, the next bar opens in it there.
   const isPlaced = useRef(false);
 
   const marks = useMemo<Marks>(
@@ -76,14 +65,12 @@ export function ChangedLines(props: Props) {
   );
   const css = useMemo(() => markCss(marks), [marks]);
 
-  // The code moved on, so the line may be another one now.
   const [openCss, setOpenCss] = useState(css);
   if (openCss !== css) {
     setOpenCss(css);
     setOpen(null);
   }
 
-  // Caught before the diff sees it, where a click on a line moves the cursor.
   useEffect(() => {
     const onClick = (event: MouseEvent) => {
       if (event.shiftKey) return;
@@ -150,7 +137,6 @@ function markCss(marks: Marks): string | null {
 ${hovered.join(',\n')} { box-shadow: inset 4px 0 #a371f7; background-image: linear-gradient(rgb(163 113 247 / 0.22), rgb(163 113 247 / 0.22)); }`;
 }
 
-/** The round's chunks for one file. Null while they load. */
 function useRoundChunks(n: number, path: string): DiffChunk[] | null {
   const { data, isPending } = useQuery(roundDiffQuery(useReviewAddress(), n));
   if (isPending) return null;
@@ -159,7 +145,6 @@ function useRoundChunks(n: number, path: string): DiffChunk[] | null {
 
 const GAP = 8;
 
-/** Where the window opens: under the line, or over it when there's more room there. */
 function placeBy(anchor: HTMLElement) {
   const box = anchor.getBoundingClientRect();
   const w = Math.min(900, window.innerWidth - 2 * GAP);
@@ -172,10 +157,8 @@ function placeBy(anchor: HTMLElement) {
   return { initial: { x, y, w, h }, fit: isUp ? ('up' as const) : ('down' as const) };
 }
 
-/** A change at the line, with the comments it came from. */
 type Change = { round: number; chunks: DiffChunk[]; sources: ChangeSource[] };
 
-/** What changed at one line and what was said about it, in a window you can put anywhere. */
 function ChangeWindow({
   spot,
   files,
@@ -226,7 +209,6 @@ function ChangeWindow({
   );
   const linkOf = (change: Change, source: ChangeSource | undefined) =>
     openButton(source?.round ?? change.round, source?.item ?? 'also');
-  // One thing to open goes in the title bar; more go beside what they open.
   const [first] = changes;
   const isSingle = changes.length === 1 && first !== undefined && first.sources.length < 2;
 
@@ -271,7 +253,6 @@ function ChangeWindow({
   );
 }
 
-/** What was said on a comment in its round, with the comment that started it. */
 function Conversation({ source, link }: { source: ChangeSource; link: ReactNode }) {
   const { thread, sent, replies } = source.part;
   const root = thread.messages.slice(0, 1);

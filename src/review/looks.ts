@@ -1,14 +1,11 @@
 import type { Look, LookMessage, LookSpot } from './model.js';
 
-/** Formats a spot as reins writes places everywhere, like "src/app.ts:L4-L9". */
 const formatSpot = ({ file, start, end }: LookSpot): string =>
   start === end ? `${file}:L${start}` : `${file}:L${start}-L${end}`;
 
-/** Whether a look is still being talked about. If its comment was removed, it opens again. */
 export const isOpenLook = (look: Look, commentIds: ReadonlySet<string>): boolean =>
   look.commentId === undefined || !commentIds.has(look.commentId);
 
-/** Whether the reviewer asked last, so the agent owes an answer. */
 export const isWaiting = (look: Look): boolean => look.messages.at(-1)?.from === 'reviewer';
 
 const formatMessage = (message: LookMessage) => {
@@ -17,7 +14,6 @@ const formatMessage = (message: LookMessage) => {
   return `${who}${where}: ${message.body}`;
 };
 
-/** Formats a look's questions for the agent, with the conversation so far when `isFirst`. */
 export function formatQuestion(look: Look, isFirst: boolean): string {
   const lastAnswer = look.messages.map((message) => message.from).lastIndexOf('agent');
   const messages = isFirst ? look.messages : look.messages.slice(lastAnswer + 1);
@@ -28,7 +24,6 @@ export function formatQuestion(look: Look, isFirst: boolean): string {
   ].join('\n');
 }
 
-/** Tells the agent which code is still being designed, so a round leaves it alone. */
 export function formatHeldSpots(looks: Look[]): string {
   if (looks.length === 0) return '';
   return [
@@ -37,7 +32,6 @@ export function formatHeldSpots(looks: Look[]): string {
   ].join('\n');
 }
 
-/** Writes the comment an answer turns into: what was asked, the answer, and any last words. */
 export function buildComment(look: Look, answerId: string, note = ''): string {
   const index = look.messages.findIndex((message) => message.id === answerId);
   const question = look.messages

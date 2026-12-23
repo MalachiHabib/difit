@@ -16,7 +16,6 @@ import type { AppearanceSettings } from '../settings/appearanceSettings';
 
 const InlineDiagram = lazy(() => import('../widgets/InlineDiagram'));
 
-/** One ask in full: what was said, the code it's about and your verdict on it. */
 export function AskPane({
   ask,
   onPeek,
@@ -57,7 +56,6 @@ export function AskPane({
   const { part } = ask;
   const file = part.thread.file;
   const { chunks, place } = useAskChunks(ask, content, history);
-  // The comment that started the thread, when it was sent in an earlier round.
   const earlier = part.thread.messages[0];
   const startedEarlier = earlier !== undefined && !part.sent.some((m) => m.id === earlier.id);
   const said = { syntaxTheme, rootId: earlier?.id, onDelete: onRemoveMessage };
@@ -155,7 +153,6 @@ function Said({
   messages: Message[];
   syntaxTheme?: AppearanceSettings['syntaxTheme'];
   muted?: boolean;
-  /** The message that started the thread: deleting it deletes the thread. */
   rootId: string | undefined;
   onDelete: (messageId: string) => void;
 }) {
@@ -187,7 +184,6 @@ function Said({
   );
 }
 
-/** Your one bit on an ask: it looks right, or you follow up. Yours alone; the agent can't set it. */
 function Verdict({
   mark,
   followUp,
@@ -282,7 +278,6 @@ function Verdict({
   );
 }
 
-/** Code that opens the whole file around it. Selecting text in it doesn't. */
 export function Peekable({
   onPeek,
   hint,

@@ -6,9 +6,7 @@ import { ZoomPane } from './DiagramZoom';
 
 type MermaidDiagramProps = {
   chart: string;
-  /** Replaces the default bordered frame classes. */
   className?: string;
-  /** Called with the rendered SVG, for example to link nodes to files. */
   onRender?: (svg: SVGSVGElement) => void;
 };
 
@@ -28,7 +26,6 @@ const readPaletteKey = () => {
   return `${getResolvedTheme()}:${root.getAttribute('data-color-vision') ?? ''}:${root.getAttribute('data-palette') ?? ''}`;
 };
 
-/** Builds Mermaid theme variables from reins' colour variables. If they are not set, returns null. */
 function getReinsThemeVariables(theme: ResolvedTheme): Record<string, string | boolean> | null {
   const style = getComputedStyle(document.documentElement);
   const read = (name: string) => style.getPropertyValue(name).trim();

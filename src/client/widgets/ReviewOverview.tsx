@@ -11,7 +11,6 @@ import type { AppearanceSettings } from '../settings/appearanceSettings';
 import { getWidgetComponent } from './registry';
 import { SaveImageButton } from './SaveImageButton';
 
-/** Comment threads and actions, so a widget read from a file takes comments on its source lines. */
 export type WidgetComments = {
   threadsByFile: Map<string, CommentThread[]>;
   showAuthorBadges?: boolean;
@@ -40,7 +39,6 @@ type WidgetView = 'diagram' | 'source';
 
 const widgetLabel = (widget: ReviewWidget, index: number) => widget.title ?? `Diagram ${index + 1}`;
 
-/** Shows the review's widgets as a page of their own, one tab per widget. */
 export function ReviewOverview({ widgets, files, onOpenFile, comments }: ReviewOverviewProps) {
   const [selected, setSelected] = useState(0);
   const [view, setView] = useState<WidgetView>('diagram');
@@ -51,7 +49,6 @@ export function ReviewOverview({ widgets, files, onOpenFile, comments }: ReviewO
   if (!active) return null;
 
   const activeThreads = (active.file && comments?.threadsByFile.get(active.file.path)) || [];
-  // An unknown widget type already shows its source, so it has nothing to switch to or save.
   const isKnown = getWidgetComponent(active.type) !== undefined;
 
   return (
@@ -170,10 +167,6 @@ function ViewToggle({
   );
 }
 
-/**
- * Shows a widget's source text with line numbers. If the widget was read from a file, each line
- * takes comments, stored against that file's path and line numbers.
- */
 function WidgetSource({
   source,
   filePath,
@@ -250,7 +243,6 @@ function WidgetSource({
   );
 }
 
-/** The line a thread sits under: its only line, or the last line of its range. */
 function threadEndLine(thread: CommentThread): number {
   return Array.isArray(thread.line) ? thread.line[1] : thread.line;
 }

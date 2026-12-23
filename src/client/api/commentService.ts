@@ -29,9 +29,7 @@ export const commentService = {
     api.post<SavedReview>(`${review}/api/comments`, { type: 'reply', threadId, body, author }),
   edit: (review: string, id: string, messageId: string, body: string) =>
     api.patch<SavedReview>(messagePath(review, id, messageId), { body }),
-  /** Removes a comment and everything under it. */
   remove: (review: string, id: string) => api.delete<SavedReview>(commentPath(review, id)),
-  /** Removes a message, or its whole comment when it's the first one. */
   removeMessage: (review: string, id: string, messageId: string) =>
     api.delete<SavedReview>(messagePath(review, id, messageId)),
 };

@@ -1,21 +1,17 @@
 const OPEN_DIAGRAM = 'reins:open-diagram';
 
-/** Which diagram view to open, and for an earlier round, the diagram source as it was then. */
 export type OpenDiagramRequest = { viewId: string; source?: string };
 
-/** Opens a diagram view in a floating window, the same as its ◇ Diagram chip on the code. */
 export function openDiagram(request: OpenDiagramRequest) {
   window.dispatchEvent(new CustomEvent<OpenDiagramRequest>(OPEN_DIAGRAM, { detail: request }));
 }
 
-/** Calls `onOpen` whenever something asks to open a diagram view. Returns the unsubscribe. */
 export function onOpenDiagram(onOpen: (request: OpenDiagramRequest) => void) {
   const listener = (event: Event) => onOpen((event as CustomEvent<OpenDiagramRequest>).detail);
   window.addEventListener(OPEN_DIAGRAM, listener);
   return () => window.removeEventListener(OPEN_DIAGRAM, listener);
 }
 
-/** One view's text in a LikeC4 source, keyed by view id. */
 export function viewsOf(source: string): Map<string, string> {
   const views = new Map<string, string>();
   const pattern = /\b(?:dynamic\s+|deployment\s+)?view\s+(\w+)[^{]*\{/g;
@@ -34,7 +30,6 @@ export function viewsOf(source: string): Map<string, string> {
   return views;
 }
 
-/** Compares two versions of the diagrams: the views added, and the views whose text changed. */
 export function diagramChanges(before: string, after: string) {
   const old = viewsOf(before);
   const next = viewsOf(after);

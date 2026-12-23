@@ -19,14 +19,11 @@ type Options = {
     codeContent?: string,
     side?: DiffSide,
   ) => Promise<void>;
-  /** The line a comment was asked for from the keyboard. */
   commentTrigger?: CommentTrigger | null;
   onCommentTriggerHandled?: () => void;
-  /** Where a comment asked for on a line goes, or null when the layout takes none there. Must keep its identity between renders. */
   placeOf: (line: DiffLine) => LineSelection | null;
 };
 
-/** Gets the threads that sit under a line, oldest first. A range sits under its last line. */
 export function threadsOnLine(threads: CommentThread[], lineNumber: number, side: DiffSide) {
   return threads.filter((thread) => {
     const line = Array.isArray(thread.line) ? thread.line[1] : thread.line;
@@ -37,10 +34,6 @@ export function threadsOnLine(threads: CommentThread[], lineNumber: number, side
 const rangeOf = (a: number, b: number): LineNumber =>
   a === b ? a : [Math.min(a, b), Math.max(a, b)];
 
-/**
- * Picks the lines a new comment goes on: from the + button, a drag over several lines, a
- * shift-click from the last line clicked, or the keyboard. The layout decides what each row means.
- */
 export function useLineCommenting({
   lines,
   filename,
@@ -56,13 +49,11 @@ export function useLineCommenting({
   } | null>(null);
   const [selectionAnchor, setSelectionAnchor] = useState<LineSelection | null>(null);
 
-  // Handle comment trigger from keyboard navigation
   useEffect(() => {
     const line = commentTrigger ? lines[commentTrigger.lineIndex] : undefined;
     if (!line || !(line.newLineNumber || line.oldLineNumber)) return;
     const place = placeOf(line);
     if (place) setCommentingLine(place);
-    // Spent even where the layout takes no comment, so a reload can't fire it on another line.
     onCommentTriggerHandled?.();
   }, [commentTrigger, lines, onCommentTriggerHandled, placeOf]);
 
@@ -74,7 +65,6 @@ export function useLineCommenting({
     [commentingLine],
   );
 
-  /** Comments on the lines from the last one clicked to this one, or on this one alone. */
   const openRangeComment = (selection: LineSelection) => {
     const from = selectionAnchor?.side === selection.side ? selectionAnchor : selection;
     toggleComment(selection.side, rangeOf(from.lineNumber, selection.lineNumber));
@@ -97,20 +87,15 @@ export function useLineCommenting({
     setDrag({ side, start: lineNumber, end: lineNumber });
   };
 
-  /** Stretches the drag to a line, on the side it started on. */
   const dragTo = (lineNumber: number) =>
     setDrag((current) =>
       current && current.end !== lineNumber ? { ...current, end: lineNumber } : current,
     );
 
-  // Global mouse up handler for drag selection: commit the selection wherever
-  // the mouse is released, not only on the comment button itself
   useEffect(() => {
     if (!drag) return undefined;
 
     const handleGlobalMouseUp = () => {
-      // Defer so the click event fired after mouseup doesn't immediately
-      // close the newly opened (still empty) comment form
       setTimeout(() => {
         toggleComment(drag.side, rangeOf(drag.start, drag.end));
         setDrag(null);
@@ -133,7 +118,6 @@ export function useLineCommenting({
       : commentingLine.lineNumber,
   };
 
-  // The code on the selected lines, for a suggestion to start from
   const getSelectedCode = () => {
     if (!commentRange) return '';
     const { side, start, end } = commentRange;
@@ -150,7 +134,6 @@ export function useLineCommenting({
   const selectedCode = getSelectedCode();
 
   const openLook = useContext(LookContext);
-  // Removed lines aren't in the code any more, so there's nothing to look at.
   const handleLook =
     openLook && filename && commentRange?.side === 'new'
       ? (question: string) => {
@@ -160,19 +143,16 @@ export function useLineCommenting({
       : undefined;
 
   return {
-    /** The lines being dragged over, lowest first. */
     dragRange: drag && {
       side: drag.side,
       start: Math.min(drag.start, drag.end),
       end: Math.max(drag.start, drag.end),
     },
-    /** The lines the open comment form is about. The form goes under the last one. */
     commentRange,
     setSelectionAnchor,
     openRangeComment,
     handleCommentButtonMouseDown,
     dragTo,
-    /** What the open comment form needs. */
     formProps: {
       onSubmit: async (body: string) => {
         if (!commentingLine) return;

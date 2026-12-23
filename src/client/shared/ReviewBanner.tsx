@@ -4,19 +4,12 @@ import type { ReactNode } from 'react';
 import { reviewHue } from '../page/reviewHue';
 
 type ReviewBannerProps = {
-  /** Only colours the banner, so two repos with the same branch name still differ. */
   repoName?: string;
   branch?: string;
-  /** The review's colour, as a hue from 0 to 359. */
   hue?: number;
-  /** What sits beside the branch: the review's rounds. */
   children?: ReactNode;
 };
 
-/**
- * Shows the review's branch in its own colour, with the rounds beside it: the top level of the
- * review. It says nothing about what the agent is doing; a round arriving is the only signal.
- */
 export function ReviewBanner({ repoName, branch, hue: ownHue, children }: ReviewBannerProps) {
   const hue = reviewHue({ repoName, branch, hue: ownHue });
   const accent = `hsl(${hue}, 70%, 50%)`;

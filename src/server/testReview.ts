@@ -7,7 +7,6 @@ import type { ReviewOptions } from '../types/reviews.js';
 
 import { openReview } from './openReview.js';
 
-/** Serves one review on a free port, for tests of its API. */
 export async function serveReview(options: ReviewOptions): Promise<{
   port: number;
   url: string;

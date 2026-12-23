@@ -6,7 +6,6 @@ import open from 'open';
 
 import { startHub } from '../server/hub.js';
 
-/** The server's port: `REINS_HUB_PORT`, else 4960. One server holds every review. */
 export function hubPort(env: NodeJS.ProcessEnv = process.env): number {
   const port = Number.parseInt(env.REINS_HUB_PORT ?? '', 10);
   return Number.isInteger(port) && port > 0 ? port : 4960;
@@ -24,7 +23,6 @@ async function answers(url: string): Promise<boolean> {
 
 const isHubUp = (url: string) => answers(`${url}/api/reviews`);
 
-/** Starts the server in the background unless it is already up, and waits until it answers. */
 export async function ensureHub(
   url = hubUrl(),
   port = hubPort(),
@@ -41,7 +39,6 @@ export async function ensureHub(
   spawn(
     process.execPath,
     [scriptPath, 'hub', '--no-open', '--port', String(port), '--host', host],
-    // It outlives the worktree it was started from, so it can't sit in that folder.
     { detached: true, windowsHide: true, stdio: 'ignore', cwd: homedir() },
   ).unref();
   for (let attempt = 0; attempt < 100; attempt++) {
@@ -51,7 +48,6 @@ export async function ensureHub(
   throw new Error(`reins did not start on ${url}`);
 }
 
-/** Closes every review and stops the server. Returns whether it was running. */
 export async function stopHub(url = hubUrl()): Promise<boolean> {
   if (!(await isHubUp(url))) return false;
   const response = await fetch(`${url}/api/server`, { method: 'DELETE' });

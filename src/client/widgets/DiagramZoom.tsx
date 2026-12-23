@@ -4,12 +4,10 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { FITTED, wheelFactor, zoomAt, type ZoomView } from './zoom';
 
 const STEP = 1.4;
-// A press that moves less than this is a click on the diagram, not a drag.
 const DRAG_PX = 4;
 
 const isZoomWheel = (event: WheelEvent) => event.ctrlKey || event.metaKey;
 
-/** Zoom in, zoom out and fit, in the corner of a diagram. */
 export function ZoomButtons({
   onIn,
   onOut,
@@ -42,10 +40,6 @@ export function ZoomButtons({
   );
 }
 
-/**
- * Wraps a diagram that takes every scroll over it, so a plain scroll moves the page instead. A
- * pinch or a ⌘-scroll still reaches the diagram.
- */
 export function PageScroll({ className, children }: { className: string; children: ReactNode }) {
   const frame = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -64,11 +58,9 @@ export function PageScroll({ className, children }: { className: string; childre
   );
 }
 
-/** How far down the frame the layer sits before it's zoomed or moved. */
 const offsetIn = (frame: HTMLElement | null, layer: HTMLElement | null) =>
   (layer?.offsetTop ?? 0) - (frame?.offsetTop ?? 0);
 
-/** Makes what's inside zoom with a pinch or a ⌘-scroll, and move with a drag. */
 export function ZoomPane({ className, children }: { className: string; children: ReactNode }) {
   const [view, setView] = useState<ZoomView>(FITTED);
   const frame = useRef<HTMLDivElement>(null);
@@ -79,14 +71,12 @@ export function ZoomPane({ className, children }: { className: string; children:
   useEffect(() => {
     const element = frame.current;
     if (!element) return;
-    // React's own wheel listener can't stop the browser from zooming the page.
     const onWheel = (event: WheelEvent) => {
       if (!isZoomWheel(event)) return;
       event.preventDefault();
       const box = element.getBoundingClientRect();
       const point = {
         x: event.clientX - box.left,
-        // A short diagram is centred, so it starts below the top of the frame.
         y: event.clientY - box.top - offsetIn(element, layer.current),
       };
       setView((current) => zoomAt(current, point, wheelFactor(event)));
@@ -111,7 +101,6 @@ export function ZoomPane({ className, children }: { className: string; children:
         className="flex h-full min-h-44 flex-col justify-center cursor-grab select-none active:cursor-grabbing"
         onPointerDown={(event) => {
           wasDragged.current = false;
-          // A finger scrolls the page.
           if (event.button !== 0 || event.pointerType === 'touch') return;
           drag.current = { x: event.clientX, y: event.clientY, from: view, moved: false };
         }}
@@ -138,7 +127,6 @@ export function ZoomPane({ className, children }: { className: string; children:
           if (!drag.current?.moved) drag.current = null;
         }}
         onClickCapture={(event) => {
-          // Letting go of a drag over a linked node doesn't open its file.
           if (wasDragged.current) event.stopPropagation();
           wasDragged.current = false;
         }}
@@ -154,7 +142,6 @@ export function ZoomPane({ className, children }: { className: string; children:
           {children}
         </div>
       </div>
-      {/* Thumb-sized, they'd hide a small diagram: on a phone they go under it. */}
       <div className="max-md:[&>div]:static max-md:[&>div]:w-fit">
         <ZoomButtons
           onIn={() => zoomBy(STEP)}

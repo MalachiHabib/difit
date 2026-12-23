@@ -8,7 +8,6 @@ import { getFileElementId } from '../shared/domUtils';
 import { FileStep } from './FileStep';
 import type { SyntaxTheme } from './ui';
 
-/** Every changed file in one scroll, like the desktop's, condensed to one column of code. */
 export function MobileWholeChange({
   files,
   renderedFiles,

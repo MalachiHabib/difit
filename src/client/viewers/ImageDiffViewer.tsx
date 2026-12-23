@@ -21,7 +21,6 @@ const describeImage = ({ width, height, size }: ImageInfo): string =>
     .filter(Boolean)
     .join(' | ');
 
-// Shows through transparent images
 const checkerboardStyle = {
   backgroundImage: `
       linear-gradient(45deg, #ccc 25%, transparent 25%, transparent 75%, #ccc 75%),
@@ -32,7 +31,6 @@ const checkerboardStyle = {
   backgroundColor: 'white',
 };
 
-/** One version of an image in a frame, with its dimensions and file size once it loads. */
 function ImagePanel({
   src,
   alt,
@@ -42,7 +40,6 @@ function ImagePanel({
   src: string;
   alt: string;
   caption: string;
-  /** Makes the frame as wide as its column rather than its image. */
   fillsColumn?: boolean;
 }) {
   const [dimensions, setDimensions] = useState<{ width: number; height: number } | null>(null);

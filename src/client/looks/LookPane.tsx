@@ -16,16 +16,12 @@ import type { AppearanceSettings } from '../settings/appearanceSettings';
 
 export type LookPaneProps = {
   spot: LookSpot;
-  /** The conversation on this spot, once there is one. */
   look: Look | undefined;
   agent: AgentState;
-  /** Files the change touches, to mark what's new around here. */
   changedFiles: ReadonlySet<string>;
   version: number;
   syntaxTheme?: AppearanceSettings['syntaxTheme'];
-  /** Sends a question. Gives false if it didn't go out. */
   onAsk: (body: string, viewing?: string) => Promise<boolean>;
-  /** Turns an answer into a comment for the next send. */
   onBuild: (answerId: string, note: string) => void;
   onDrop: () => void;
   onClose: () => void;
@@ -36,13 +32,8 @@ const shortName = (file: string) => file.split('/').at(-1) ?? file;
 const isTyping = (target: EventTarget | null) =>
   target instanceof Element && target.closest('input, textarea, select') !== null;
 
-/**
- * Design mode for one spot: the code, what uses it and what it uses, beside a conversation with the
- * agent. Nothing asked here starts a round. An answer gets built only when you say so.
- */
 export function LookPane(props: LookPaneProps) {
   const { spot, look, onClose } = props;
-  // Where you've walked to from the spot; the last one is on screen.
   const [trail, setTrail] = useState<LookPlace[]>([]);
   const at = trail.at(-1);
   const loaded = useLookView(
@@ -58,7 +49,6 @@ export function LookPane(props: LookPaneProps) {
     setTrail((walked) => [...walked, place]);
     code.current?.scrollTo({ top: 0 });
   }, []);
-  // Inside the pane, looking closer walks on from here instead of starting over.
   const walkTo = useCallback<OpenLook>(
     ({ file, start }) => walk({ file, line: start, name: shortName(file) }),
     [walk],
@@ -68,7 +58,6 @@ export function LookPane(props: LookPaneProps) {
   const keyRef = useRef({ back, onClose, hasTrail: false });
   keyRef.current = { back, onClose, hasTrail: trail.length > 0 };
   useEffect(() => {
-    // The page under the pane has its own keys; while the pane is open they'd act unseen.
     const onKey = (event: KeyboardEvent) => {
       if (event.metaKey || event.ctrlKey || event.altKey) return;
       if (event.key === 'Escape') {
@@ -167,7 +156,6 @@ export function LookPane(props: LookPaneProps) {
   );
 }
 
-/** The code with what uses it above and what it uses below. Each box walks there. */
 function Surroundings({
   view,
   mark,
@@ -273,7 +261,6 @@ function Conversation({
   const messages = look?.messages ?? [];
   const last = useRef<HTMLLIElement>(null);
   const count = messages.length;
-  // An answer can be taller than the pane, so start at its top.
   useEffect(() => {
     if (count > 0) last.current?.scrollIntoView({ block: 'start' });
   }, [count]);
@@ -326,7 +313,6 @@ function Conversation({
           aria-label="Ask about this code"
           value={text}
           rows={messages.length > 0 ? 2 : 4}
-          // On a phone the keyboard would cover what you came to see.
           autoFocus={window.matchMedia('(pointer: fine)').matches}
           onChange={(event) => setText(event.target.value)}
           onKeyDown={(event) => {

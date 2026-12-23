@@ -5,20 +5,13 @@ import { ReviewError } from './model.js';
 
 type CommitFlowOptions = {
   repoPath: string;
-  /** Whether the review is of the working tree. If not, there's nothing to commit or push. */
   isWorkingTree: boolean;
-  /** Wakes the agent waiting on the review, and returns the number of the send that did. */
   wakeAgent: () => number;
   onChange: () => void;
 };
 
-/**
- * The reviewer's request to commit, then push. Each step they take wakes the agent waiting on the
- * review, but it isn't feedback, so it doesn't start a round.
- */
 export class CommitFlow {
   request: CommitRequest | null = null;
-  // The commit the branch was on at approval, so reins can tell whether the agent committed.
   private headAtApproval: string | undefined;
 
   constructor(private readonly options: CommitFlowOptions) {}
@@ -28,12 +21,10 @@ export class CommitFlow {
     return { request: this.request, repo: isWorkingTree ? readRepoState(repoPath) : null };
   }
 
-  /** Whether the reviewer approved a commit, so the base may move under the review. */
   isCommitting(): boolean {
     return this.request?.status === 'approved' || this.request?.status === 'committed';
   }
 
-  /** What the agent has to do about send `send`, as text, or an empty string. */
   textFor(send: number): string {
     return this.request?.send === send ? formatCommitRequest(this.request) : '';
   }
@@ -60,7 +51,6 @@ export class CommitFlow {
     this.askAgent({ status: 'approved', message });
   }
 
-  /** The reviewer's yes to a push. Nothing else asks the agent to push. */
   askForPush(): void {
     const isBusy = this.request !== null && this.request.status !== 'committed';
     if (isBusy || !this.state().repo?.canPush) {
@@ -73,10 +63,6 @@ export class CommitFlow {
     this.set(null);
   }
 
-  /**
-   * Moves the request on once the agent has dealt with send `after`. Whether it committed comes
-   * from git, so a commit that failed goes back to the reviewer.
-   */
   settle(after: number): void {
     const { request } = this;
     if (!request || after < request.send) return;

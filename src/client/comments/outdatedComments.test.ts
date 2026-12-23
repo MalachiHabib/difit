@@ -33,7 +33,6 @@ const oldLine = (lineNumber: number, content: string): DiffLine => ({
   oldLineNumber: lineNumber,
 });
 
-/** Whether `code`, written about lines `start` on, is outdated now those lines read as `lines`. */
 const check = (code: string | undefined, lines: DiffLine[], side: 'old' | 'new' = 'new') => {
   const place = { file: 'src/app.ts', side, start: 10, end: 9 + (code ?? '').split('\n').length };
   return isOutdated(place, code, buildFileLineIndex(buildFile(lines)));

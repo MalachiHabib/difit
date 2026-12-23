@@ -8,10 +8,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ReviewStore } from './reviewStore.js';
 import { deleteSavedReviews, findSavedReviews, rememberRepo } from './savedReviews.js';
 
-// Runs against real repositories, since where git keeps each worktree's files is the point.
 describe('saved reviews', () => {
   let dir: string;
-  // Inside a git hook these point at the real repository; the test must not touch it.
   const env = Object.fromEntries(
     Object.entries(process.env).filter(([name]) => !name.startsWith('GIT_')),
   );

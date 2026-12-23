@@ -8,7 +8,6 @@ import { placeOf } from './CommentSheet';
 import { CodeLines } from '../syntax/CodeLines';
 import { Block, type SyntaxTheme } from './ui';
 
-/** Changes in one file, with the comments on them under their lines. */
 export function FileStep({
   path,
   chunks,

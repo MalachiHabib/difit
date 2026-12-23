@@ -8,10 +8,8 @@ import { openDiagram } from './diagramEvents';
 
 import { useLikeC4Model, useResolvedTheme } from './likec4';
 
-/** The smallest zoom at which a box's name can be read on a phone. */
 const READABLE = 0.6;
 
-/** One diagram view drawn in the page, as it was in `source`. Opens in a floating window too. */
 export default function InlineDiagram({
   source,
   viewId,
@@ -19,14 +17,12 @@ export default function InlineDiagram({
 }: {
   source: string;
   viewId: string;
-  /** The source is the diagrams as they are now, so the window can take comments. */
   isCurrent: boolean;
 }) {
   const { parsed } = useLikeC4Model(source);
   const theme = useResolvedTheme();
   const [canvas, setCanvas] = useState<Parameters<OnInitialized>[0] | null>(null);
 
-  // Fitted to a phone, a wide view is too small to read: start at its first box instead, and pan.
   const { isMobile } = useViewport();
   useEffect(() => {
     if (!canvas || !isMobile) return;

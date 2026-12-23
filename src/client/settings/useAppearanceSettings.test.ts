@@ -183,7 +183,6 @@ describe('useAppearanceSettings', () => {
 
       expect(document.documentElement.getAttribute('data-theme')).toBe('dark');
       expect(result.current.settings.syntaxTheme).toBe('vsDark');
-      // Longer than the delay before a save.
       await new Promise((resolve) => setTimeout(resolve, 400));
       expect(global.fetch).not.toHaveBeenCalledWith(
         '/api/user-settings',

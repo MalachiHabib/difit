@@ -9,7 +9,6 @@ export interface UserConfig {
 
 const CONFIG_VERSION = 1 as const;
 
-// Generous ceiling for UI preferences; anything larger is a bug or abuse.
 export const MAX_USER_CONFIG_BYTES = 64 * 1024;
 
 export function getUserConfigPath(): string {
@@ -45,15 +44,10 @@ export async function readUserConfig(path: string = getUserConfigPath()): Promis
     if (isPlainObject(parsed) && isPlainObject(parsed.client)) {
       return { version: CONFIG_VERSION, client: parsed.client };
     }
-  } catch {
-    // Missing or unreadable config falls back to defaults.
-  }
+  } catch {}
   return createDefaultUserConfig();
 }
 
-// Shallow-merges the patch into the stored client settings. Concurrent reins
-// servers may write the same file; settings changes are rare enough that
-// last-write-wins per top-level key is acceptable.
 export async function updateUserClientSettings(
   patch: Record<string, unknown>,
   path: string = getUserConfigPath(),
@@ -70,7 +64,6 @@ export async function updateUserClientSettings(
   }
 
   await fs.mkdir(dirname(path), { recursive: true });
-  // Write via a temp file + rename so a crash mid-write can't corrupt the config.
   const tmpPath = `${path}.${process.pid}.tmp`;
   await fs.writeFile(tmpPath, serialized, 'utf-8');
   await fs.rename(tmpPath, path);

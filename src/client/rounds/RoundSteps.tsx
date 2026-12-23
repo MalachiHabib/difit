@@ -9,11 +9,9 @@ const SEEN_KEY = 'reins.roundsSeen';
 const timeOf = (iso: string) =>
   new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
-/** A round is ready once the agent is back waiting for the next send, or once that send closed it. */
 const isReady = (round: Round, rounds: Round[]) =>
   round.doneAt !== undefined || rounds.some((other) => other.n > round.n);
 
-/** The rounds this browser has opened, so a round that arrived since shows as new to you. */
 function useSeenRounds(reviewKey: string) {
   const [seen, setSeen] = useState<number[]>(() => {
     try {
@@ -30,17 +28,11 @@ function useSeenRounds(reviewKey: string) {
     try {
       const all = JSON.parse(localStorage.getItem(SEEN_KEY) ?? '{}') as Record<string, number[]>;
       localStorage.setItem(SEEN_KEY, JSON.stringify({ ...all, [reviewKey]: next }));
-    } catch {
-      // Private mode: new rounds just stay marked new.
-    }
+    } catch {}
   };
   return { seen, markSeen };
 }
 
-/**
- * Keeps the step the review shows: the whole change (null) or one round. It opens on the newest
- * round. A send doesn't move it: you stay where you are until the round you sent arrives.
- */
 export function useRoundStep(rounds: Round[]) {
   const [step, setStep] = useState<number | null>(null);
   const opened = useRef(false);
@@ -53,17 +45,12 @@ export function useRoundStep(rounds: Round[]) {
   return [step, setStep] as const;
 }
 
-/**
- * Notices a round arriving: the newest round becoming ready while you're elsewhere. Returns that
- * round until you open it or dismiss it, and marks the tab title meanwhile.
- */
 export function useArrival(rounds: Round[], step: number | null) {
   const latest = rounds.at(-1);
   const latestReady = latest ? isReady(latest, rounds) : false;
   const [arrived, setArrived] = useState<number | null>(null);
   const wasReady = useRef<boolean | null>(null);
   useEffect(() => {
-    // The first look at a review isn't an arrival: only a change while it's open is.
     if (wasReady.current === false && latestReady && latest && step !== latest.n) {
       setArrived(latest.n);
     }
@@ -83,10 +70,6 @@ export function useArrival(rounds: Round[], step: number | null) {
   return { arrived, dismiss: () => setArrived(null) };
 }
 
-/**
- * The card that says a round has arrived. It's the only signal the agent gives: no status while
- * it works. Enter opens the round.
- */
 export function ArrivalCard({
   round,
   onOpen,
@@ -100,7 +83,6 @@ export function ArrivalCard({
     const onKey = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
       if (target?.closest('input, textarea, [contenteditable="true"]')) return;
-      // With ⌘ or Ctrl it's Send, not open.
       if (event.key === 'Enter' && !event.metaKey && !event.ctrlKey) {
         event.preventDefault();
         onOpen();
@@ -120,7 +102,6 @@ export function ArrivalCard({
           </span>
         </>
       }
-      // Above the send bar, in the corner.
       initial={{ x: window.innerWidth - 344, y: window.innerHeight - 224, w: 320, h: 160 }}
       fit="up"
       zIndex={50}
@@ -140,10 +121,6 @@ export function ArrivalCard({
   );
 }
 
-/**
- * The review's top level, in the banner: the whole change, then each round, one at a time.
- * Everything below shows only the step picked here. `[` and `]` move between steps.
- */
 export function RoundSteps({
   rounds,
   step,
@@ -162,7 +139,6 @@ export function RoundSteps({
     if (current && currentReady) markSeen(current.n);
   });
 
-  // With many rounds the one you're on can be past the edge.
   const nav = useRef<HTMLElement>(null);
   useEffect(() => {
     const picked = nav.current?.querySelector<HTMLElement>('[aria-current]');

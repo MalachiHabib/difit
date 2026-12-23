@@ -15,7 +15,6 @@ import { Block, type SyntaxTheme } from './ui';
 
 const InlineDiagram = lazy(() => import('../widgets/InlineDiagram'));
 
-/** What you asked, what came back, and the code it changed. */
 export function AskStep({
   ask,
   content,
@@ -32,7 +31,6 @@ export function AskStep({
   history: ThreadHistory | undefined;
   syntaxTheme?: SyntaxTheme;
   followUp: FollowUp | undefined;
-  /** The diagrams as the round left them. */
   diagrams?: string;
   isLatest: boolean;
   onTap: (line: DiffLine) => void;
@@ -42,11 +40,9 @@ export function AskStep({
   const file = part.thread.file;
   const { chunks } = useAskChunks(ask, content, history);
   const known = viewIdsOf(diagrams);
-  // Only what the reply points at: a phone has no room for diagrams nobody mentioned.
   const views = part.replies
     .flatMap((reply) => viewsNamed(reply.body, known))
     .filter((id, index, all) => all.indexOf(id) === index);
-  // Your part of a thread the agent started is an answer, so it needs what it answers.
   const opening = isAgentStarted(part.thread) ? part.thread.messages[0] : undefined;
   const hasCode = chunks !== null && chunks.length > 0;
   const said = (message: Message) => (

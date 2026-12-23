@@ -32,7 +32,6 @@ export function buildFileLineIndex(file: DiffFile): FileLineIndex {
   return { old: oldIndex, new: newIndex };
 }
 
-/** Whether the lines at a place no longer read as `code` did when the comment was written. */
 export function isOutdated(
   { side, start, end }: CommentPlace,
   code: string | undefined,

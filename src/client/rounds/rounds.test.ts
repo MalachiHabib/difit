@@ -2,7 +2,6 @@ import { splitRounds } from './rounds';
 import type { CommentThread } from '../types';
 import { describe, expect, it } from 'vitest';
 
-/** A thread whose messages are [author, round] pairs. */
 const thread = (id: string, file: string, ...messages: [string, number?][]): CommentThread => ({
   id,
   file,

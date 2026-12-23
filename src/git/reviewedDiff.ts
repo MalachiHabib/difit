@@ -7,14 +7,11 @@ import { GitDiffParser } from './git-diff.js';
 const GENERATED_STATUS_CACHE_TTL_MS = 60_000;
 const WORKING_TREE_TARGETS = new Set(['working', 'staged', '.']);
 
-/** Whether a diff's target is the working tree rather than a commit. */
 export const isWorkingTreeTarget = (target: string): boolean => WORKING_TREE_TARGETS.has(target);
 
-/** The diff a review was opened on: what git says about it, kept until a file changes. */
 export class ReviewedDiff {
   readonly selection: DiffSelection;
   readonly isStdin: boolean;
-  // The parsed diff, with and without whitespace changes.
   private diffs = new Map<boolean, DiffResponse>();
   private readonly generated = new Map<
     string,
@@ -23,7 +20,6 @@ export class ReviewedDiff {
 
   private constructor(
     readonly parser: GitDiffParser,
-    /** The diff as it was at launch. */
     readonly initial: DiffResponse,
     private readonly options: ReviewOptions,
     selection: DiffSelection,
@@ -33,7 +29,6 @@ export class ReviewedDiff {
     this.diffs.set(false, initial);
   }
 
-  /** Reads the diff a review is opened on. If its target doesn't exist, throws. */
   static async open(options: ReviewOptions, repoPath: string): Promise<ReviewedDiff> {
     const parser = new GitDiffParser(repoPath);
     const selection = options.selection ?? createDiffSelection('', '');
@@ -50,7 +45,6 @@ export class ReviewedDiff {
 
   async load(ignoreWhitespace: boolean): Promise<DiffResponse> {
     if (this.isStdin) return this.initial;
-    // A diff read before a file changed goes in the map from before it, which nobody reads again.
     const { diffs } = this;
     const cached = diffs.get(ignoreWhitespace);
     if (cached) return cached;
@@ -64,13 +58,11 @@ export class ReviewedDiff {
     return diff;
   }
 
-  /** Forgets what was read, once a file has changed. */
   invalidate(): void {
     this.diffs = new Map();
     this.generated.clear();
   }
 
-  /** Gets the commits a loaded diff resolved to, which name the review. */
   resolvedSelection(diff: DiffResponse): DiffSelection {
     const { selection } = this;
     return createDiffSelection(
@@ -90,13 +82,11 @@ export class ReviewedDiff {
     return value;
   }
 
-  /** The commit whose code is under review. For the working tree, undefined. */
   get ref(): string | undefined {
     const target = this.selection.targetCommitish;
     return isWorkingTreeTarget(target) ? undefined : target;
   }
 
-  /** Reads a file as text: from the working tree, or the commit being reviewed. */
   async readFile(file: string): Promise<string> {
     return (await this.parser.getBlobContent(file, this.ref ?? 'working')).toString('utf8');
   }

@@ -617,7 +617,7 @@ describe('MarkdownDiffPreview frontmatter diff', () => {
 
     goToDiffPreview();
 
-    expect(await screen.findAllByText('title')).toHaveLength(1); // modified → single Before/After row
+    expect(await screen.findAllByText('title')).toHaveLength(1);
     expect(screen.getByText('Old')).toBeInTheDocument();
     expect(screen.getByText('New')).toBeInTheDocument();
     expect(screen.getAllByText('published')).toHaveLength(1);
@@ -644,16 +644,12 @@ describe('MarkdownDiffPreview frontmatter diff', () => {
 
     goToDiffPreview();
 
-    // Frontmatter change is shown in the structured table…
     expect(await screen.findByText('Old')).toBeInTheDocument();
     expect(screen.getByText('New')).toBeInTheDocument();
     expect(screen.getByText('title')).toBeInTheDocument();
 
-    // …and the raw frontmatter delimiters are stripped from the preview blocks,
-    // so no stray <hr> is rendered from the `---` lines.
     expect(container.querySelector('hr')).toBeNull();
 
-    // Body content following the frontmatter is still rendered.
     expect(screen.getByText('Heading')).toBeInTheDocument();
     expect(screen.getByText('Body text here.')).toBeInTheDocument();
   });
@@ -677,8 +673,6 @@ describe('MarkdownDiffPreview frontmatter diff', () => {
 
     goToDiffPreview();
 
-    // Unchanged frontmatter yields no diff table, and the leading body lines of
-    // the hunk must not be mistaken for frontmatter and stripped away.
     expect(await screen.findByText('Heading')).toBeInTheDocument();
     expect(screen.getByText('Old body text.')).toBeInTheDocument();
     expect(screen.getByText('New body text.')).toBeInTheDocument();
@@ -705,8 +699,6 @@ describe('MarkdownDiffPreview frontmatter diff', () => {
 
     goToDiffPreview();
 
-    // The chunk starts mid-file, so its leading `---` is a horizontal rule,
-    // not the frontmatter delimiter; it must survive as an <hr>.
     expect(await screen.findByText('Some closing text.')).toBeInTheDocument();
     expect(container.querySelector('hr')).not.toBeNull();
     expect(screen.getByText('Original ending line.')).toBeInTheDocument();
@@ -733,8 +725,6 @@ describe('MarkdownDiffPreview frontmatter diff', () => {
 
     goToDiffPreview();
 
-    // No table for an unchanged frontmatter, and the raw frontmatter context
-    // lines are stripped instead of rendering as an <hr> plus stray text.
     expect(await screen.findByText('Old body text.')).toBeInTheDocument();
     expect(screen.getByText('New body text.')).toBeInTheDocument();
     expect(screen.queryByText('Key')).not.toBeInTheDocument();

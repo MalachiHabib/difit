@@ -9,7 +9,6 @@ type LoadedDiff = { diff: DiffResponse; load: number };
 
 let loads = 0;
 
-/** Loads the review's diff. The version goes up on every load, so what's worked out from an older diff can be told apart. */
 export function useDiffData(codeVersion: number | undefined) {
   const review = useReviewAddress();
   const cache = useQueryClient();
@@ -23,12 +22,10 @@ export function useDiffData(codeVersion: number | undefined) {
       return { diff, load: loads };
     },
     placeholderData: keepPreviousData,
-    // Every load is a new diff, so there's nothing to gain from comparing it with the last one.
     structuralSharing: false,
   });
   const rawDiffData = data?.diff ?? null;
 
-  /** Changes the diff on the page without loading it, for what's worked out about it later. */
   const setDiffData = useCallback(
     (update: (previous: DiffResponse | null) => DiffResponse | null) =>
       cache.setQueryData<LoadedDiff>(queryKey, (loaded) => {
@@ -43,7 +40,6 @@ export function useDiffData(codeVersion: number | undefined) {
     if (name) document.title = name;
   }, [name]);
 
-  // The page always shows the code as it is now. Only a comment being written holds it back.
   const isOutOfDate =
     rawDiffData !== null &&
     codeVersion !== undefined &&

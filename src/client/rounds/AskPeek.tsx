@@ -17,23 +17,17 @@ import { roundDiffQuery } from './useRounds';
 const CODE =
   'min-w-0 flex-1 whitespace-pre-wrap break-all pr-3 [&_code]:!bg-transparent [&_pre]:m-0 [&_pre]:!bg-transparent [&_pre]:p-0';
 
-/** A comment waiting for the next send, on one line of the file as it is now. */
 type PeekDraft = { id: string; line: number; body: string };
 
 type Props = {
   file: string;
-  /** The words pinned above the code: the ask, or what the code is. */
   title: ReactNode;
-  /** The saved copy of the code to show: a snapshot, or 'working' for now. */
   at: string;
-  /** The round, to mark what it changed. */
   n: number;
-  /** The ask's lines: new-side lines, or old-side lines when `gone`. */
   mark?: { start: number; end: number };
   gone?: boolean;
   drafts: PeekDraft[];
   syntaxTheme?: AppearanceSettings['syntaxTheme'];
-  /** Adds a comment on a line of the code as it is now. */
   onComment: (line: number, body: string, code: string) => Promise<void>;
   onClose: () => void;
 };
@@ -41,11 +35,9 @@ type Props = {
 type RoundFile = {
   text: string;
   chunks: DiffChunk[];
-  /** Where each line is in the code as it is now, or undefined when it's gone since. */
   now: (line: number) => number | undefined;
 };
 
-/** The file as it was at `at`, with the round's chunks for it. Null while it loads. */
 function useRoundFile(file: string, at: string, n: number) {
   const review = useReviewAddress();
   const isNow = at === 'working';
@@ -55,7 +47,6 @@ function useRoundFile(file: string, at: string, n: number) {
   const isLoading = then.isPending || diff.isPending || (!isNow && latest.isPending);
 
   const own = diff.data?.files?.find((f) => f.path === file);
-  // A file the round deleted has no text left, only its removed lines.
   const failed = !isLoading && then.data === undefined && !own;
   const text = then.data ?? '';
   const latestText = latest.data ?? '';
@@ -68,11 +59,6 @@ function useRoundFile(file: string, at: string, n: number) {
   return { data, failed };
 }
 
-/**
- * The whole file around an ask, over the pane: the round's changes marked in place, the ask's
- * lines marked in the gutter, and the ask's words pinned on top. Closing it leaves the pane as it
- * was. Any line takes a comment, which goes with the next send.
- */
 export function AskPeek(props: Props) {
   const { file, mark, gone, onComment, drafts } = props;
   const { data, failed } = useRoundFile(file, props.at, props.n);
@@ -93,7 +79,6 @@ export function AskPeek(props: Props) {
     return n !== undefined && n >= mark.start && n <= mark.end;
   };
 
-  // Opens on the ask, in the middle of the view.
   const loaded = data !== null;
   useLayoutEffect(() => {
     if (!loaded) return;
@@ -143,7 +128,6 @@ export function AskPeek(props: Props) {
             <div className="overflow-hidden rounded-lg border border-github-border font-mono text-[12.5px] leading-[22px]">
               {rows.map((row, index) => {
                 const n = row.type === 'delete' ? undefined : row.newLineNumber;
-                // A comment always goes on the latest code, wherever this line is in it now.
                 const target = n === undefined ? undefined : data.now(n);
                 const marked = isMarked(row);
                 const here = target === undefined ? [] : drafts.filter((d) => d.line === target);

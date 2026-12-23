@@ -16,21 +16,12 @@ const getStoredCodeView = (): CodeView | null => {
 };
 
 interface UseCodeViewResult {
-  /** The view every file opens in. */
   view: CodeView;
-  /** Sets the view for every file, drops per-file choices and remembers it. */
   setView: (view: CodeView) => void;
-  /** The view one file shows: its own choice, else the view for every file. */
   viewOf: (path: string) => CodeView;
-  /** Switches one file between diff and whole file, for this page only. */
   toggleFile: (path: string) => void;
 }
 
-/**
- * Whether files show as a diff or whole. The choice for every file is remembered like the diff
- * layout (localStorage, then the server's user settings); `--view` overrides it for one review
- * without changing what is remembered. One file can differ until the page reloads.
- */
 export function useCodeView(launchView: CodeView | undefined): UseCodeViewResult {
   const [view, setViewState] = useState<CodeView>(() => getStoredCodeView() ?? 'diff');
   const [fileViews, setFileViews] = useState<ReadonlyMap<string, CodeView>>(new Map());
@@ -57,9 +48,7 @@ export function useCodeView(launchView: CodeView | undefined): UseCodeViewResult
     setFileViews(new Map());
     try {
       window.localStorage.setItem(CODE_VIEW_STORAGE_KEY, next);
-    } catch {
-      // Ignore localStorage errors (e.g. disabled storage).
-    }
+    } catch {}
     saveClientSettings({ codeView: next });
   }, []);
 

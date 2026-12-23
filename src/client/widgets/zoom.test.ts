@@ -6,7 +6,6 @@ describe('zoomAt', () => {
   it('keeps what is under the pointer where it is', () => {
     const view = zoomAt({ x: 10, y: 20, k: 1 }, { x: 110, y: 70 }, 2);
 
-    // (100, 50) in the diagram was under the pointer, and still is.
     expect(view).toEqual({ k: 2, x: -90, y: -30 });
     expect(100 * view.k + view.x).toBe(110);
   });

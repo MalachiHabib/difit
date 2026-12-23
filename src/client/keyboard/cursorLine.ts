@@ -1,12 +1,9 @@
 import type { DiffFile } from '../../types/diff';
 import type { CursorPosition } from './types';
 
-/** The code a cursor is on, by line number, so it can be found again once the chunks change. */
 export interface CursorLine {
   path: string;
-  /** Set on a deleted line only. */
   deletedLine?: number;
-  /** The line on the new side; for a deleted line, the nearest one after it, else before it. */
   newLine?: number;
 }
 
@@ -29,7 +26,6 @@ export function cursorLineAt(
   return { path: file.path, deletedLine: line.oldLineNumber, newLine: nearest?.newLineNumber };
 }
 
-/** Where that code is in the file's chunks now: the same line, else the nearest one shown. */
 export function findCursorLine(
   target: CursorLine,
   position: CursorPosition,

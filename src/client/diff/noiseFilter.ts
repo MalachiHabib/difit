@@ -2,7 +2,6 @@ import type { DiffChunk, DiffResponse } from '../../types/diff';
 
 export type NoiseSettings = {
   hideImports: boolean;
-  /** Glob patterns for files to hide, keyed by repository id. */
   hiddenPaths: Record<string, string[]>;
 };
 
@@ -24,17 +23,11 @@ const IMPORT_LINE_PATTERNS = [
   /^\s*\}\s*from\s+['"][^'"]+['"];?\s*$/,
 ];
 
-// A name inside a multi-line import, which looks like an enum constant or argument on its own.
 const IMPORTED_NAME_PATTERN = /^\s*(type\s+)?\w+(\s+as\s+\w+)?,\s*$/;
 
 const isImportLine = (content: string) =>
   IMPORT_LINE_PATTERNS.some((pattern) => pattern.test(content));
 
-/**
- * Checks whether every added or removed line in a hunk is an import, a package line or blank.
- * A bare `Name,` line counts only when the hunk also has an import line.
- * If it changes only blank lines, returns false.
- */
 export function isImportOnlyHunk(chunk: DiffChunk): boolean {
   const changed = chunk.lines
     .filter((line) => line.type === 'add' || line.type === 'delete')
@@ -47,7 +40,6 @@ export function isImportOnlyHunk(chunk: DiffChunk): boolean {
   );
 }
 
-/** Converts a glob to a regular expression. A pattern without a slash matches the file name in any folder. */
 function globToRegExp(glob: string): RegExp {
   const pattern = glob.includes('/') ? glob.replace(/^\//, '') : `**/${glob}`;
   let source = '';
@@ -70,12 +62,10 @@ function globToRegExp(glob: string): RegExp {
   return new RegExp(`^${source}$`);
 }
 
-/** Checks whether a file path matches any of the glob patterns. */
 export function matchesAnyPattern(path: string, patterns: string[]): boolean {
   return patterns.some((pattern) => pattern.trim() && globToRegExp(pattern.trim()).test(path));
 }
 
-/** Removes hidden files and import-only hunks from a diff, and counts what it removed. If the diff is null, returns null. */
 export function filterNoise(diff: DiffResponse | null, settings: NoiseSettings): NoiseFilterResult {
   if (!diff) return { diff, hiddenFiles: 0, hiddenHunks: 0 };
 

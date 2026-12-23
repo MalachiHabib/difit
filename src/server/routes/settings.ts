@@ -7,12 +7,10 @@ import type { WidgetFiles } from '../../review/widgetFiles.js';
 
 type Options = {
   widgetFiles: WidgetFiles;
-  /** Names the repository in the user's settings, the same for all its worktrees. */
   sharedRepositoryId: string;
   onNoiseChanged: () => void;
 };
 
-/** What a review shows and hides: its widget files, and the files left out of the repository's diffs. */
 export function settingsRoutes({
   widgetFiles,
   sharedRepositoryId,
@@ -20,7 +18,6 @@ export function settingsRoutes({
 }: Options): Router {
   const router = Router();
 
-  // Adds widget files to this review, so a diagram or a summary page doesn't need a relaunch.
   router.post('/api/widget-files', (req, res) => {
     const paths: unknown = (req.body as { paths?: unknown } | undefined)?.paths;
     if (
@@ -39,7 +36,6 @@ export function settingsRoutes({
     }
   });
 
-  // Adds file globs to this repo's hidden files, and tells open pages to read the noise settings again.
   router.post('/api/noise/hidden-paths', async (req, res) => {
     const raw: unknown = (req.body as { patterns?: unknown } | undefined)?.patterns;
     const patterns = Array.isArray(raw)

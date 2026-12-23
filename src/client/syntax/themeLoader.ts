@@ -1,6 +1,5 @@
 import type { Palette } from '../settings/appearanceTheme';
 
-// Theme configuration
 const LIGHT_THEMES = [
   { id: 'github', label: 'GitHub Light' },
   { id: 'vsLight', label: 'VS Light' },
@@ -31,6 +30,5 @@ const PALETTE_SYNTAX_THEMES: Record<Palette, Record<'light' | 'dark', string>> =
   zed: { light: 'zedGruvboxLight', dark: 'zedGruvboxDark' },
 };
 
-/** Returns the syntax theme that goes with a palette. */
 export const getDefaultSyntaxTheme = (theme: 'light' | 'dark', palette: Palette = 'github') =>
   PALETTE_SYNTAX_THEMES[palette][theme];

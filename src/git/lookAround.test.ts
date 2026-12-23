@@ -49,7 +49,6 @@ describe('enclosing', () => {
 
 describe('lookAround', () => {
   let repo: string;
-  // Inside a git hook these point at the real repository; the test must not touch it.
   const env = Object.fromEntries(
     Object.entries(process.env).filter(([name]) => !name.startsWith('GIT_')),
   );

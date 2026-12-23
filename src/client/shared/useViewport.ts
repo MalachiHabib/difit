@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react';
 
 const MOBILE_QUERY = '(max-width: 767px)';
 
-/** Says whether the window is phone sized, and keeps up as it changes. */
 export function useViewport(): { isMobile: boolean } {
   const [isMobile, setIsMobile] = useState(() => window.matchMedia(MOBILE_QUERY).matches);
 

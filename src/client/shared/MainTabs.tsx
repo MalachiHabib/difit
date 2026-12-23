@@ -1,7 +1,6 @@
 import { FileCode, Shapes } from 'lucide-react';
 import type { ReactNode } from 'react';
 
-/** Names what's below: the changed files, or the review's diagrams when it has some. */
 export function MainTabs({
   view,
   onChange,

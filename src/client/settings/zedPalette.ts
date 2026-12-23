@@ -1,8 +1,5 @@
 import type { PrismTheme } from 'prism-react-renderer';
 
-// Colours from Zed's Gruvbox Dark and Gruvbox Light (assets/themes/gruvbox/gruvbox.json).
-// Diff backgrounds are Zed's added and deleted colours at 16% over the editor background.
-
 export const ZED_DARK_VALUES: Record<string, string> = {
   '--color-github-bg-primary': '#282828',
   '--color-github-bg-secondary': '#3a3735',

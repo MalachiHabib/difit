@@ -3,7 +3,6 @@ import { Command } from 'commander';
 import { failCommand, callReview, reviewOption } from './reviewClient.js';
 import { detectStdinSource, readStdin } from './utils.js';
 
-/** Creates the `look` command, which an agent uses to answer the reviewer's design questions. */
 export function createLookCommand(): Command {
   const look = new Command('look').description(
     'Answer design questions the reviewer asks while looking closer at code',

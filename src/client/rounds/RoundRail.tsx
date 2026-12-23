@@ -6,7 +6,6 @@ import { askPlace, type Ask, type AskOutcome, type FollowUp } from './askReview'
 
 import { firstLine, Kbd } from './RoundParts';
 
-/** How each outcome reads, and its glyph. All of it is worked out from the code. */
 const OUTCOMES: Record<AskOutcome, { icon: typeof Check; tone: string; short: string }> = {
   changed: { icon: GitCompare, tone: 'text-github-accent', short: 'changed' },
   unchanged: { icon: Equal, tone: 'text-github-text-muted', short: 'nothing changed' },
@@ -15,7 +14,6 @@ const OUTCOMES: Record<AskOutcome, { icon: typeof Check; tone: string; short: st
   answered: { icon: MessageSquare, tone: 'text-github-text-secondary', short: 'answered' },
 };
 
-/** One of your asks in a round's index, small once it's settled. */
 export function RailAsk({
   ask,
   index,
@@ -84,7 +82,6 @@ export function RailAsk({
   );
 }
 
-/** Another page of the round, below the asks. */
 export function RailItem({
   isCurrent,
   onClick,
@@ -115,7 +112,6 @@ export function RailItem({
   );
 }
 
-/** The keys a round answers to. */
 export function KeyHints() {
   return (
     <div className="flex flex-wrap gap-x-2.5 gap-y-1 border-t border-github-border px-4 py-2 text-[10.5px] text-github-text-muted">

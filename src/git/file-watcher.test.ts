@@ -18,7 +18,6 @@ describe('FileWatcherService', () => {
   const unsubscribe = vi.fn().mockResolvedValue(undefined);
   const watcher = new FileWatcherService();
 
-  /** Starts watching, with git ignoring `ignored.txt` and the git folder at `gitDir`. */
   const start = async (mode: DiffMode, gitDir = '.git') => {
     vi.mocked(simpleGit).mockReturnValue({
       checkIgnore: vi.fn(async ([path]: string[]) => (path === 'ignored.txt' ? [path] : [])),
@@ -27,7 +26,6 @@ describe('FileWatcherService', () => {
     await watcher.start(mode, REPO, onChange);
   };
   const watched = () => vi.mocked(subscribe).mock.calls.map(([path]) => path);
-  /** Writes files under one watched folder, and says how often the change was reported. */
   const write = async (folder: string, ...paths: string[]) => {
     onChange.mockClear();
     const callback = vi.mocked(subscribe).mock.calls.find(([path]) => path === folder)?.[1];

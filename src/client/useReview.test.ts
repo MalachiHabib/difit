@@ -11,7 +11,6 @@ const answer = (version: number, ...ids: string[]) =>
   Response.json({ version, ids, comments: ids.map(comment), rounds: [], looks: [] });
 
 const fetchMock = vi.fn<typeof fetch>();
-/** Opens a review that has one comment, `saved`, at version 1. */
 async function open() {
   fetchMock.mockResolvedValueOnce(answer(1, 'saved'));
   const view = renderHook(({ version }) => useReview(version), { initialProps: { version: 1 } });
@@ -40,7 +39,6 @@ it('does each action with one call, and shows what the server answers', async ()
   });
   expect(ids()).toEqual(['saved', 'new']);
 
-  // The poll then says version 2, which is already on the page.
   rerender({ version: 2 });
   expect(fetchMock).toHaveBeenCalledTimes(2);
 });

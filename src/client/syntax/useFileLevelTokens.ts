@@ -18,8 +18,6 @@ export interface FileLevelTokens {
 
 const EMPTY: FileLevelTokens = { getOldTokens: null, getNewTokens: null };
 
-// Whole-file tokenization is skipped for larger files so we don't pay the cost
-// of highlighting the entire blob; these fall back to per-line highlighting.
 const MAX_WHOLE_FILE_LINES = 2000;
 
 function tokenizeContent(content: string, language: string): Token[][] | null {
@@ -76,7 +74,6 @@ export function useFileLevelTokens({
     };
   }, [enabled, language]);
 
-  // Without a file's text each line is highlighted on its own, so a failure needs no words.
   const canRead = enabled && !isStdinDiff;
   const { data: oldContent } = useQuery({
     ...fileTextQuery(review, file.oldPath || file.path, baseCommitish ?? '', reloadKey),

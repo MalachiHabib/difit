@@ -14,7 +14,6 @@ import type { AppearanceSettings } from '../settings/appearanceSettings';
 import { fileTextQuery } from '../api/fileService';
 import { useReviewAddress } from '../page/ReviewAddressContext';
 
-/** Makes unchanged code into a chunk the code view draws, counting lines from `start`. */
 export function codeChunk(lines: string[], start: number): DiffChunk {
   return {
     header: `L${start}`,
@@ -31,7 +30,6 @@ export function codeChunk(lines: string[], start: number): DiffChunk {
   };
 }
 
-/** Code a message points at, read from the files as they are now. Its name looks closer at it. */
 export function CodeSnippet({
   file,
   start,

@@ -8,7 +8,6 @@ import {
   removesRange,
 } from './threadHistory';
 
-// Two lines added above line 10, and line 20 replaced by three lines.
 const PATCH = [
   'diff --git a/a.ts b/a.ts',
   '--- a/a.ts',
@@ -94,7 +93,6 @@ describe('buildThreadHistory', () => {
 });
 
 describe('removed lines', () => {
-  // Lines 5 and 6 deleted outright.
   const hunks = parseHunks(['@@ -5,2 +4,0 @@', '-', '-export function close() {}'].join('\n'));
 
   it('knows a range was deleted with nothing in its place', () => {

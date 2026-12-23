@@ -9,11 +9,9 @@ import type { useReview } from '../useReview';
 
 interface UseLookPaneOptions {
   review: ReturnType<typeof useReview>;
-  /** Says so on the page if saving fails. */
   report: (action: Promise<unknown>) => void;
 }
 
-/** The spot the reviewer is looking closer at, and its conversation once there is one. */
 export function useLookPane({ review, report }: UseLookPaneOptions) {
   const { comments, looks, ask, buildLook, dropLook } = review;
   const [lookAt, setLookAt] = useState<(LookSpot & { id?: string }) | null>(null);
@@ -23,7 +21,6 @@ export function useLookPane({ review, report }: UseLookPaneOptions) {
   }, [looks, comments]);
   const openLook = useCallback(
     (spot: LookSpot, question?: string) => {
-      // Looking again at the same code goes back to its conversation.
       const known = openLooks.find(
         (look) => look.file === spot.file && look.start <= spot.end && look.end >= spot.start,
       );

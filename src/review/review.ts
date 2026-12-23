@@ -12,31 +12,21 @@ import { type Look, type LookSpot, type ReviewContents, ReviewError, type Round 
 import type { ReviewStore } from './reviewStore.js';
 
 type ReviewParts = {
-  /** Where the review is saved. A diff piped in on stdin has no repository to save it in. */
   store: ReviewStore | undefined;
-  /** Names the diff under review, which is what it's saved by. */
   key: string;
   repoPath: string;
-  /** Whether the review is of the working tree. If not, there's nothing to commit or push. */
   isWorkingTree: boolean;
-  /** Reads the review's diagrams as they are now. */
   readDiagrams: () => Round['diagrams'];
 };
 
 type Question = LookSpot & { id?: string; body: string; viewing?: string; name?: string };
 
-/**
- * One review: its comments, rounds and design questions, and everything that can happen to them.
- * The page and the CLI both end up here. It knows nothing about HTTP or the terminal.
- */
 export class Review {
   readonly agent = new AgentPresence();
   readonly commit: CommitFlow;
-  /** Goes up with every change, so a page can tell it has to load the review again. */
   version = 0;
   private saved: ReviewContents = { comments: [], rounds: [], looks: [] };
   private key: string;
-  // Questions an agent has been handed. Kept in memory, so after a relaunch they go out again.
   private readonly takenQuestions = new Set<string>();
 
   constructor(private readonly parts: ReviewParts) {
@@ -58,13 +48,9 @@ export class Review {
     return this.saved;
   }
 
-  // ---- Comments
-
-  /** Adds comments and replies. Gives the ids of the comments they're in, and what it skipped. */
   add(added: NewComment[]): { ids: string[]; warnings: string[] } {
     const { comments, ids, warnings } = addComments(this.saved.comments, added, this.round);
     if (comments !== this.saved.comments) {
-      // Each new comment keeps the code it was written about, so its history starts there.
       const isNew = ({ id }: { id: string }) =>
         !this.saved.comments.some((comment) => comment.id === id);
       const snapshot = comments.some(isNew)
@@ -82,12 +68,10 @@ export class Review {
     this.changeComments(editMessage(this.saved.comments, id, messageId, body));
   }
 
-  /** Removes a comment, or only one message of it. */
   remove(id: string, messageId?: string): void {
     this.changeComments(removeComment(this.saved.comments, id, messageId));
   }
 
-  /** Marks comments as seen, each named by id or by place, like "src/app.ts:L42". Gives their ids. */
   acknowledge(names: string[], author = 'Agent'): string[] {
     const found = names.map((name) => this.saved.comments.find((item) => isNamed(item, name)));
     const missing = names.filter((_, index) => !found[index]);
@@ -99,7 +83,6 @@ export class Review {
     ).ids;
   }
 
-  /** Everything the agent has to act on, as text. */
   text(): string {
     return [
       this.commentsText(),
@@ -115,11 +98,7 @@ export class Review {
     return comments.length > 0 ? formatCommentsOutput(comments) : '';
   }
 
-  // ---- Rounds
-
-  /** Sends what the reviewer wrote, which starts a round. */
   send(): void {
-    // New feedback comes first: a commit asked for before it would miss what it changes.
     this.commit.cancel();
     this.agent.wake();
     const n = this.round + 1;
@@ -139,12 +118,10 @@ export class Review {
         })),
       })),
       rounds: [...this.saved.rounds, round],
-      // A look that became a comment goes out with it, so there's nothing left to come back to.
       looks: this.openLooks(),
     });
   }
 
-  /** The agent waits for the reviewer again. If it names a send, it has dealt with that one. */
   agentIsWaiting(send?: number): void {
     this.agent.markIdle();
     if (send === undefined) return;
@@ -158,14 +135,10 @@ export class Review {
     this.commit.settle(send);
   }
 
-  /** The send count and what the agent is doing. */
   submissions(): ReviewSubmissions {
     return this.agent.state(this.untakenLooks().length);
   }
 
-  // ---- Design questions
-
-  /** Asks about a spot, or asks more in a look that's open. It reaches the agent without a round. */
   ask({ id, body, viewing, file, start, end, name }: Question): Look {
     const known = this.saved.looks.find((look) => look.id === id);
     const isSpot = file && Number.isInteger(start) && Number.isInteger(end);
@@ -186,7 +159,6 @@ export class Review {
     return look;
   }
 
-  /** Hands the open questions to the agent as text, once each. If there are none, returns an empty string. */
   takeQuestions(): string {
     const looks = this.untakenLooks();
     const text = looks
@@ -214,7 +186,6 @@ export class Review {
     this.changeLook(look, { messages: [...look.messages, message] });
   }
 
-  /** Turns an answer into a comment. The look comes back if that comment is removed before a send. */
   build(id: string, answerId: string, note: string): void {
     const look = this.look(id);
     const { file, start, end } = look;
@@ -228,12 +199,6 @@ export class Review {
     this.change({ looks: this.saved.looks.filter((look) => look.id !== id) });
   }
 
-  // ---- What it's saved as
-
-  /**
-   * Shows the diff the review resolves to now. After a commit the reviewer approved, the review
-   * comes along: against HEAD that commit moves the base, and the base names the review.
-   */
   moveTo(key: string): void {
     if (key === this.key) return;
     this.key = key;
@@ -242,12 +207,10 @@ export class Review {
     this.touch();
   }
 
-  /** Counts a change the review doesn't hold itself, such as a setting. */
   touch(): void {
     this.version += 1;
   }
 
-  /** The latest round, or 0 before the first. */
   private get round(): number {
     return this.saved.rounds.at(-1)?.n ?? 0;
   }

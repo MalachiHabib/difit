@@ -19,10 +19,8 @@ import {
 
 const CLIENT_DIR = join(dirname(fileURLToPath(import.meta.url)), '..', 'client');
 
-/** Hues for reviews, ordered so that the first few are far apart. */
 const REVIEW_HUES = [215, 28, 140, 275, 330, 180, 0, 50, 245, 90, 300, 195];
 
-// A reload closes the page and opens it again, which isn't leaving.
 const PAGE_CLOSE_GRACE_MS = 2000;
 
 type OpenReview = {
@@ -32,11 +30,9 @@ type OpenReview = {
   hue: number;
   endsWithPage: boolean;
   hasBeenViewed: boolean;
-  /** The terminals this review was started from. It ends when one of them goes. */
   terminals: Set<Response>;
 };
 
-/** Gets a review's id. The same diff in the same worktree keeps its id, so its link survives a relaunch. */
 function reviewId({ stdinDiff, repoPath, selection }: ReviewOptions): string {
   const source = stdinDiff
     ? createId()
@@ -44,11 +40,13 @@ function reviewId({ stdinDiff, repoPath, selection }: ReviewOptions): string {
   return createHash('sha256').update(source).digest('hex').slice(0, 8);
 }
 
-/** Starts the one server that holds every review and serves the page over them. */
-export function startHub(port: number, host: string): Promise<Server> {
+export function startHub(
+  port: number,
+  host: string,
+  pageCloseGraceMs = PAGE_CLOSE_GRACE_MS,
+): Promise<Server> {
   const app = express();
   const reviews = new Map<string, OpenReview>();
-  // The pages open now, each by an id it made up.
   const pages = new Set<string>();
   let appearance: unknown;
 
@@ -59,7 +57,6 @@ export function startHub(port: number, host: string): Promise<Server> {
       ...review.summary(),
     }));
 
-  /** Picks a hue no open review uses. If all are taken, returns the one the fewest reviews use. */
   const pickHue = (): number => {
     const uses = (hue: number) => [...reviews.values()].filter((open) => open.hue === hue).length;
     return REVIEW_HUES.reduce((best, hue) => (uses(hue) < uses(best) ? hue : best));
@@ -86,7 +83,6 @@ export function startHub(port: number, host: string): Promise<Server> {
     res.json(summaries());
   });
 
-  // JSON only: a page on another site can't send that without asking first, and we don't answer.
   app.post('/api/reviews', express.json({ limit: '100mb' }), async (req, res) => {
     const options = req.body as ReviewOptions;
     const id = reviewId(options);
@@ -122,8 +118,6 @@ export function startHub(port: number, host: string): Promise<Server> {
     res.json({ closed: open.id });
   });
 
-  // The terminal a review was started from holds this open. It gets the comments when the review
-  // ends, and the review ends if the terminal goes.
   app.get('/api/reviews/:id/terminal', (req, res) => {
     const open = reviews.get(req.params.id);
     if (!open) {
@@ -139,7 +133,6 @@ export function startHub(port: number, host: string): Promise<Server> {
     });
   });
 
-  // A page asks this every few seconds. It's all it needs to know what to load again.
   app.get('/api/state', (req, res) => {
     const { page, review } = req.query;
     if (typeof page === 'string') pages.add(page);
@@ -154,7 +147,7 @@ export function startHub(port: number, host: string): Promise<Server> {
 
   app.post('/api/pages/:page/leave', (req, res) => {
     pages.delete(req.params.page);
-    setTimeout(closeReviewsLeftBehind, PAGE_CLOSE_GRACE_MS).unref();
+    setTimeout(closeReviewsLeftBehind, pageCloseGraceMs).unref();
     res.end();
   });
 

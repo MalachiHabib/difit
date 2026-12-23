@@ -1,9 +1,7 @@
 import axios from 'axios';
 
-/** The one axios client. Every call the page makes to the server goes through it, and a refusal throws. */
 export const http = axios.create({
   responseType: 'json',
-  // An answer that isn't JSON is an error, not a string that looks like data.
   transitional: { silentJSONParsing: false },
 });
 
@@ -20,6 +18,5 @@ export const api = {
     await http.put(path, body);
   },
   delete: async <T>(path: string) => (await http.delete<T>(path)).data,
-  /** Tells the server something as the page closes, when axios's call would be cut off. */
   beacon: (path: string) => navigator.sendBeacon(path),
 };

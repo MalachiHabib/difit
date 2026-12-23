@@ -23,7 +23,6 @@ function reviewInPath(): string | undefined {
   return id && decodeURIComponent(id);
 }
 
-/** Which review the address names, and how to go to another. Back and forward work. */
 function useReviewInPath() {
   const [id, setId] = useState(reviewInPath);
   useEffect(() => {
@@ -40,15 +39,12 @@ function useReviewInPath() {
 
 const hasUnfinishedComment = () => document.querySelector('form[data-empty="false"]') !== null;
 
-/** The page: every open review in a list, and the one you're on beside it. */
 export function Page() {
   const { isMobile } = useViewport();
   const { id: idInPath, open } = useReviewInPath();
-  // The review on screen with no id in the address, once the list has said which that is.
   const [first, setFirst] = useState<string>();
   const pageState = usePolledPageState(idInPath ?? first);
   const reviews = pageState.state?.reviews;
-  // A phone has room for the list alone: a tap opens a review, and Back returns here.
   const current = idInPath
     ? reviews?.find((review) => review.id === idInPath)
     : isMobile
@@ -57,7 +53,6 @@ export function Page() {
   useEffect(() => setFirst(current?.id), [current?.id]);
 
   const openReview = (event: MouseEvent, id: string) => {
-    // Leave "open in a new tab" to the browser.
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return;
     event.preventDefault();
     if (id === current?.id) return;
@@ -77,7 +72,6 @@ export function Page() {
           />
         )}
         {current ? (
-          // A relaunched review is a new run, so it starts from a fresh page.
           <ReviewPane key={`${current.id}:${current.startedAt}`} id={current.id} />
         ) : (
           reviews && (
@@ -94,14 +88,12 @@ export function Page() {
   );
 }
 
-/** Shows the saved theme and font. An open review does this itself. */
 function SavedAppearance() {
   useSharedAppearance();
   return null;
 }
 
 function ReviewPane({ id }: { id: string }) {
-  // A cache of its own, so a review never shows what another one, or its last run, loaded.
   const [queryClient] = useState(createQueryClient);
   const address = reviewPath(id);
   useEffect(
@@ -142,13 +134,11 @@ function ReviewList({ reviews, currentId, isMobile, onOpen }: ReviewListProps) {
   };
 
   return (
-    // The width moves on an element of its own: anything with a theme colour only fades its colours.
     <aside
       aria-label="Reviews"
       className={`h-full shrink-0 overflow-hidden transition-[width] duration-300 ease-in-out motion-reduce:transition-none ${isMobile ? 'w-full' : isCollapsed ? 'w-13' : 'w-[300px]'}`}
     >
       <div className="h-full border-r border-github-border bg-github-bg-secondary max-md:border-0">
-        {/* Keeps its full width while the list moves, so the text doesn't wrap on the way. */}
         <div
           className={`flex h-full flex-col ${isMobile ? 'w-full' : isCollapsed ? 'w-[calc(var(--spacing)*13-1px)]' : 'w-[299px]'}`}
         >
@@ -179,7 +169,6 @@ function ReviewList({ reviews, currentId, isMobile, onOpen }: ReviewListProps) {
             )}
           </header>
           <nav
-            // A new element each time, so its cards fade in as the list opens or closes.
             key={isCollapsed ? 'collapsed' : 'expanded'}
             className="flex-1 overflow-y-auto transition-opacity duration-300 motion-reduce:transition-none starting:opacity-0"
           >

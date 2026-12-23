@@ -1,6 +1,5 @@
 import { FileDiff, FileText } from 'lucide-react';
 
-/** Shows every file as a diff or whole; a file's own header can switch it alone. */
 export function CodeViewTabs({
   view,
   onChange,

@@ -4,21 +4,16 @@ import type { DiffFile } from '../../types/diff';
 import type { MergedChunk } from './useExpandedLines';
 import { getFileElementId } from '../shared/domUtils';
 
-/** The whole change, file by file. The desktop and the phone draw it their own way from this. */
 export type WholeChangeProps = {
   files: DiffFile[];
-  /** Files near the screen: the rest aren't drawn until you get close. */
   renderedFiles: ReadonlySet<string>;
   registerFile: (path: string, node: HTMLDivElement | null) => void;
-  /** A file's changes, with the lines you asked to see around them. */
   chunksOf: (file: DiffFile) => MergedChunk[];
   collapsedFiles: ReadonlySet<string>;
   onToggleCollapsed: (path: string) => void;
-  /** Shows more lines above a chunk. */
   onExpand: (file: DiffFile, chunkIndex: number) => void;
 };
 
-/** Every changed file in one scroll, next to the file tree. */
 export function DesktopWholeChange({
   files,
   renderedFiles,
@@ -31,13 +26,10 @@ export function DesktopWholeChange({
   children,
 }: Pick<WholeChangeProps, 'files' | 'renderedFiles' | 'registerFile'> & {
   scrollRef: RefObject<HTMLElement | null>;
-  /** Kept in the page while a round or the diagrams are on screen, so it keeps its place. */
   isHidden: boolean;
-  /** The file under the mouse, for the keyboard. */
   hoveredIndexRef: RefObject<number | null>;
   onLoad: (path: string) => void;
   renderFile: (file: DiffFile, index: number) => ReactNode;
-  /** What comes above the first file, and scrolls with them. */
   children?: ReactNode;
 }) {
   return (

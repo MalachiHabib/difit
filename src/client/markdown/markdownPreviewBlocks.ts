@@ -80,16 +80,6 @@ export const buildPreviewBlocks = (chunks: MergedChunk[]): PreviewBlock[] => {
 
 const stripCarriageReturn = (line: string) => line.replace(/\r$/, '');
 
-/**
- * Removes the leading YAML frontmatter lines from the diff preview blocks so the
- * `---` delimiters and raw YAML are not rendered as markdown below the dedicated
- * frontmatter table. Deleted lines are matched against the base frontmatter,
- * added/changed lines against the target frontmatter, and context lines against
- * both. Matching is content-verified: as soon as a line no longer matches the
- * expected frontmatter (e.g. the diff starts below the frontmatter, so the first
- * lines are body content), stripping stops and the remaining blocks are kept
- * untouched.
- */
 export const stripFrontmatterBlocks = (
   blocks: PreviewBlock[],
   baseLines: string[],
@@ -130,8 +120,6 @@ export const stripFrontmatterBlocks = (
         matched = targetMatches;
         if (matched) targetIndex += 1;
       } else {
-        // context: the line is unchanged, so it must sit within the frontmatter
-        // on every side that actually has frontmatter.
         matched =
           (baseLines.length === 0 || baseMatches) && (targetLines.length === 0 || targetMatches);
         if (matched) {

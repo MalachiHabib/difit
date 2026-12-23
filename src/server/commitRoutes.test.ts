@@ -6,7 +6,6 @@ import { join } from 'path';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-// Set environment variable to skip fetch mocking
 process.env.VITEST_SERVER_TEST = 'true';
 
 import type { CommitState } from '../review/commitRequest.js';
@@ -16,13 +15,11 @@ import { serveReview } from './testReview.js';
 
 const { fetch } = await import('undici');
 
-// Runs against a real repository with a real remote, since what happened comes from git.
 describe('finishing a review', () => {
   let dir: string;
   let repo: string;
   let server: Server | undefined;
   let base: string;
-  // Inside a git hook these point at the real repository; the test must not touch it.
   const env = Object.fromEntries(
     Object.entries(process.env).filter(([name]) => !name.startsWith('GIT_')),
   );

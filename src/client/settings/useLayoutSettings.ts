@@ -56,7 +56,6 @@ const getStoredSidebarWidth = (): number | null => {
 
 const getInitialSidebarWidth = () => getStoredSidebarWidth() ?? SIDEBAR_DEFAULT_WIDTH;
 
-/** The diff layout and the sidebar's width, kept between reviews. */
 export function useLayoutSettings() {
   const [diffMode, setDiffMode] = useState<DiffViewMode>(getInitialDiffViewMode);
   const [sidebarWidth, setSidebarWidth] = useState(getInitialSidebarWidth);
@@ -66,15 +65,10 @@ export function useLayoutSettings() {
     setDiffMode(mode);
     try {
       window.localStorage.setItem(DIFF_VIEW_MODE_STORAGE_KEY, mode);
-    } catch {
-      // Ignore localStorage errors (e.g. disabled storage).
-    }
+    } catch {}
     saveClientSettings({ diffViewMode: mode });
   }, []);
 
-  // Hydrate UI settings from the server-persisted config so they survive
-  // across ports (localStorage is origin-scoped and resets on a new port).
-  // Settings the server doesn't know yet are seeded from localStorage.
   useFirstClientSettings((client) => {
     const seed: Record<string, unknown> = {};
 
@@ -106,10 +100,7 @@ export function useLayoutSettings() {
   useEffect(() => {
     try {
       window.localStorage.setItem(SIDEBAR_WIDTH_STORAGE_KEY, String(sidebarWidth));
-    } catch {
-      // Ignore localStorage errors (e.g. disabled storage).
-    }
-    // Skip the mount run so simply opening reins doesn't write the config file.
+    } catch {}
     if (skipInitialSidebarWidthSaveRef.current) {
       skipInitialSidebarWidthSaveRef.current = false;
       return;

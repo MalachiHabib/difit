@@ -70,11 +70,8 @@ interface DiffViewerProps {
   } | null;
   onCommentTriggerHandled?: () => void;
   diffVersion?: number;
-  /** The reviewer asked for this file whole (File view) rather than as a diff. */
   wantsWholeFile?: boolean;
-  /** The whole file, once asked for. */
   wholeFile?: WholeFile;
-  /** Why this file can't be shown whole, when it can't. */
   wholeFileUnavailableReason?: string;
   onToggleWholeFile?: (path: string) => void;
 }
@@ -220,12 +217,7 @@ export const DiffViewer = memo(function DiffViewer({
   const viewer = getViewerForFile(file);
   const hasBlobContent = baseCommitish !== 'stdin' && targetCommitish !== 'stdin';
   const canExpandHiddenLines = hasBlobContent && (viewer.canExpandHiddenLines?.(file) ?? false);
-  // Tokenize the whole file so embedded blocks (e.g. <script>/<style>) are
-  // highlighted by their own language instead of line-by-line, which can't see
-  // the surrounding context.
   const wholeFileHighlight = viewer.id === 'default' && isWholeFileHighlightExtension(file.path);
-  // App swaps the file's chunks for the whole file once it has loaded; until then (or when it
-  // can't load) the diff shows with a note.
   const isShowingWholeFile =
     wantsWholeFile && wholeFile?.status === 'ready' && mergedChunks[0] === wholeFile.chunk;
   const wholeFileNote = !wantsWholeFile
@@ -240,7 +232,6 @@ export const DiffViewer = memo(function DiffViewer({
             ? 'This file is empty.'
             : null;
 
-  // Observe visibility for lazy prefetch
   useEffect(() => {
     if (!canExpandHiddenLines) return;
     const el = containerRef.current;
@@ -255,7 +246,6 @@ export const DiffViewer = memo(function DiffViewer({
     return () => observer.disconnect();
   }, [canExpandHiddenLines]);
 
-  // Pre-fetch line counts (lightweight) only for visible, non-collapsed files that can expand
   useEffect(() => {
     if (isVisible && !isCollapsed && canExpandHiddenLines) {
       void prefetchFileContent(file);

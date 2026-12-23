@@ -11,13 +11,11 @@ type Options = { review: Review; changes: RoundChanges; diff: ReviewedDiff };
 
 const STATUS = { invalid: 400, missing: 404, conflict: 409 };
 
-/** Reads one text field of a request's body, trimmed. If it isn't there, returns an empty string. */
 function text(req: Request, name: string): string {
   const value = (req.body as Record<string, unknown> | undefined)?.[name];
   return typeof value === 'string' ? value.trim() : '';
 }
 
-/** Everything a page or an agent can do to a review. Each route only calls the review. */
 export function reviewRoutes({ review, changes, diff }: Options): Router {
   const router = Router();
   const contents = () => ({ version: review.version, ...review.contents });
@@ -25,8 +23,6 @@ export function reviewRoutes({ review, changes, diff }: Options): Router {
   router.get('/api/review', (_req, res) => {
     res.json(contents());
   });
-
-  // Comments
 
   router.post('/api/comments', (req, res) => {
     const { ids, warnings } = review.add(parseComments(req.body));
@@ -47,8 +43,6 @@ export function reviewRoutes({ review, changes, diff }: Options): Router {
     review.remove(req.params.id, req.params.messageId);
     res.json(contents());
   });
-
-  // Rounds, and the agent waiting for them
 
   router.get('/api/sends', (req, res) => {
     const { agent } = req.query;
@@ -77,8 +71,6 @@ export function reviewRoutes({ review, changes, diff }: Options): Router {
     res.json({ files: changes.diff(Number(req.params.n)) });
   });
 
-  // Design questions
-
   router.post('/api/looks', async (req, res) => {
     const { id, start, end } = (req.body ?? {}) as Partial<LookSpot> & { id?: string };
     const spot = { file: text(req, 'file'), start: Number(start), end: Number(end) };
@@ -102,8 +94,6 @@ export function reviewRoutes({ review, changes, diff }: Options): Router {
     review.drop(req.params.id);
     res.json(contents());
   });
-
-  // Commit and push
 
   router.get('/api/commit', (_req, res) => {
     res.json(review.commit.state());

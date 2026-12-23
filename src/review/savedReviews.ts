@@ -5,13 +5,9 @@ import { dirname, join } from 'node:path';
 import { git, sharedGitDir } from '../git/git.js';
 import { getUserConfigPath } from '../utils/user-config.js';
 
-/** What reins has saved in one repository, over all its worktrees. */
 export type SavedReviews = {
-  /** The git folder its worktrees share. */
   gitDir: string;
-  /** The files that hold comments and rounds. */
   files: string[];
-  /** The refs that keep the code as it was at each round. */
   refs: string[];
 };
 
@@ -34,7 +30,6 @@ function writeRepos(repos: string[]): void {
   renameSync(temp, file);
 }
 
-/** Notes that a repository has reviews, so `reins clean` can find them from anywhere. */
 export function rememberRepo(repoPath: string): void {
   const gitDir = sharedGitDir(repoPath);
   if (!gitDir) return;
@@ -67,13 +62,10 @@ function savedIn(gitDir: string): SavedReviews {
     refs = git(gitDir, ['--git-dir', gitDir, 'for-each-ref', '--format=%(refname)', 'refs/reins/'])
       .split('\n')
       .filter(Boolean);
-  } catch {
-    // The repository was moved or deleted, and its reviews went with it.
-  }
+  } catch {}
   return { gitDir, files, refs };
 }
 
-/** Finds what reins saved in every repository it has opened, and in the one at `repoPath`. */
 export function findSavedReviews(repoPath: string): SavedReviews[] {
   const here = sharedGitDir(repoPath);
   return [...new Set([...readRepos(), ...(here ? [here] : [])])]
@@ -81,7 +73,6 @@ export function findSavedReviews(repoPath: string): SavedReviews[] {
     .filter(({ files, refs }) => files.length > 0 || refs.length > 0);
 }
 
-/** Deletes saved reviews for good, and forgets the repositories. */
 export function deleteSavedReviews(saved: SavedReviews[]): void {
   for (const { gitDir, files, refs } of saved) {
     for (const file of files) rmSync(file, { force: true });

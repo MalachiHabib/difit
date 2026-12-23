@@ -43,10 +43,6 @@ export function getMergedChunksForVersion(
   return state.byFile.get(filePath);
 }
 
-/**
- * What to expand so that `line` (new side) shows, with a few lines around it. Undefined when it
- * already does.
- */
 export function expansionFor(
   chunks: MergedChunk[],
   line: number,

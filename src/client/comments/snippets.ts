@@ -4,7 +4,6 @@ export type BodyPart = { type: 'text'; content: string } | ({ type: 'code' } & L
 
 const REFERENCE = /^\s*`?([\w@./()[\]-]+\.\w+):L?(\d+)(?:-L?(\d+))?`?\s*$/;
 
-/** Splits a message where a line is only a place in the code, like `src/app.ts:4-9`, so the page can draw that code. Fenced blocks stay as they are. */
 export function splitSnippets(body: string): BodyPart[] {
   const parts: BodyPart[] = [];
   let text: string[] = [];

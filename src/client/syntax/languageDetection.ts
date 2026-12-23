@@ -1,6 +1,5 @@
 import { getFileExtension, getFileName } from '../../utils/fileUtils';
 
-// Prism syntax highlighting: use Prism language IDs (e.g. tsx -> tsx, scss -> css).
 const PRISM_EXTENSION_LANGUAGE_MAP: Record<string, string> = {
   ts: 'typescript',
   tsx: 'tsx',
@@ -102,16 +101,8 @@ export function getPrismLanguageFromFilename(filename: string): string {
   );
 }
 
-// Extensions for component-style formats that embed multiple languages
-// (e.g. Vue/Svelte/Astro SFCs). These are
-// highlighted by tokenizing the whole file so embedded blocks render correctly.
 const WHOLE_FILE_HIGHLIGHT_EXTENSIONS = new Set(['vue', 'svelte', 'astro']);
 
-/**
- * Whether a file is eligible for whole-file syntax highlighting based on its
- * extension. The line-count limit is enforced separately once the file content
- * is available (see useFileLevelTokens).
- */
 export function isWholeFileHighlightExtension(filePath: string): boolean {
   const ext = getFileExtension(filePath);
   return ext != null && WHOLE_FILE_HIGHLIGHT_EXTENSIONS.has(ext);

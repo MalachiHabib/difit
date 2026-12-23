@@ -8,18 +8,12 @@ import { keepSnapshot, snapshotWorkingTree } from '../git/snapshot.js';
 import type { ReviewContents } from './model.js';
 import { fromOldFormat, type OldReview } from './oldFormat.js';
 
-/** What a review keeps between launches. */
 export type SavedReview = ReviewContents & {
-  /** How many sends there have been, so an agent's `--after` still counts after a relaunch. */
   sends: number;
 };
 
 const nothingSaved = (): SavedReview => ({ comments: [], rounds: [], looks: [], sends: 0 });
 
-/**
- * Keeps each review in the repository's git folder, so a relaunch, a crash or
- * a new port doesn't lose them. One file per worktree and diff selection.
- */
 export class ReviewStore {
   private readonly dir: string | undefined;
 
@@ -27,7 +21,6 @@ export class ReviewStore {
     this.dir = reviewsDir(repoPath);
   }
 
-  /** Gets the stored review for a diff selection. If there is none, returns an empty one. */
   read(selectionKey: string): SavedReview {
     const file = this.fileFor(selectionKey);
     if (!file || !existsSync(file)) return nothingSaved();
@@ -40,7 +33,6 @@ export class ReviewStore {
     }
   }
 
-  /** Saves a review, replacing the file in one step so a crash never leaves half of it. */
   write(selectionKey: string, review: SavedReview): void {
     const file = this.fileFor(selectionKey);
     if (!file || !this.dir) return;
@@ -54,23 +46,17 @@ export class ReviewStore {
     }
   }
 
-  /** Forgets a stored review, for `--clean`. */
   clear(selectionKey: string): void {
     const file = this.fileFor(selectionKey);
     if (file) rmSync(file, { force: true });
   }
 
-  /**
-   * Records the working tree and keeps it under refs/reins/, named by `label` (a send number or a
-   * thread). If that fails, returns undefined.
-   */
   snapshot(selectionKey: string, label: string | number): string | undefined {
     const commit = snapshotWorkingTree(this.repoPath);
     if (commit) keepSnapshot(this.repoPath, `${this.nameFor(selectionKey)}/${label}`, commit);
     return commit;
   }
 
-  /** Records the working tree without keeping it, for comparing against now. */
   snapshotNow(): string | undefined {
     return snapshotWorkingTree(this.repoPath);
   }

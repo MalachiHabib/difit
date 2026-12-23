@@ -282,7 +282,6 @@ export function useLazyDiffRendering({
         return;
       }
 
-      // Asked once a file: the answer is kept for as long as the page is.
       queryClient
         .fetchQuery({
           queryKey: ['generated', review, file.path, ref],
@@ -315,9 +314,7 @@ export function useLazyDiffRendering({
             return changed ? { ...prev, files: nextFiles } : prev;
           });
         })
-        .catch(() => {
-          // Ignore generated status fetch failures and keep fast path.
-        });
+        .catch(() => {});
     });
   }, [diffData, renderedFilePaths, setDiffData, queryClient, review]);
 

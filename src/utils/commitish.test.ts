@@ -48,22 +48,21 @@ describe('commitish', () => {
     });
 
     it('should validate branch names', () => {
-      // Valid branch names according to git rules
       expect(validateCommitish('main')).toBe(true);
       expect(validateCommitish('feature/new-feature')).toBe(true);
       expect(validateCommitish('develop')).toBe(true);
-      expect(validateCommitish('feature-123')).toBe(true); // dash and numbers (not at start)
-      expect(validateCommitish('feature_branch')).toBe(true); // underscore
-      expect(validateCommitish('hotfix@bug')).toBe(true); // @ character (not followed by {)
-      expect(validateCommitish('feature+new')).toBe(true); // plus character
-      expect(validateCommitish('feature=test')).toBe(true); // equals character
-      expect(validateCommitish('feature!important')).toBe(true); // exclamation
-      expect(validateCommitish('feature,list')).toBe(true); // comma
-      expect(validateCommitish('feature;test')).toBe(true); // semicolon
-      expect(validateCommitish('feature"quoted"')).toBe(true); // quotes
-      expect(validateCommitish("feature'quoted'")).toBe(true); // single quotes
-      expect(validateCommitish('release/v2.3.1')).toBe(true); // version numbers
-      expect(validateCommitish('bugfix/login-timeout')).toBe(true); // path with dash
+      expect(validateCommitish('feature-123')).toBe(true);
+      expect(validateCommitish('feature_branch')).toBe(true);
+      expect(validateCommitish('hotfix@bug')).toBe(true);
+      expect(validateCommitish('feature+new')).toBe(true);
+      expect(validateCommitish('feature=test')).toBe(true);
+      expect(validateCommitish('feature!important')).toBe(true);
+      expect(validateCommitish('feature,list')).toBe(true);
+      expect(validateCommitish('feature;test')).toBe(true);
+      expect(validateCommitish('feature"quoted"')).toBe(true);
+      expect(validateCommitish("feature'quoted'")).toBe(true);
+      expect(validateCommitish('release/v2.3.1')).toBe(true);
+      expect(validateCommitish('bugfix/login-timeout')).toBe(true);
     });
 
     it('should validate branch and remote refs with revision suffixes', () => {
@@ -76,34 +75,33 @@ describe('commitish', () => {
     });
 
     it('should validate special cases', () => {
-      expect(validateCommitish('.')).toBe(true); // working directory diff
+      expect(validateCommitish('.')).toBe(true);
     });
 
     it('should reject invalid input', () => {
       expect(validateCommitish('')).toBe(false);
       expect(validateCommitish('   ')).toBe(false);
-      expect(validateCommitish('abc')).toBe(true); // short hashes are valid
+      expect(validateCommitish('abc')).toBe(true);
 
-      // Invalid branch names according to git rules
-      expect(validateCommitish('-feature')).toBe(false); // cannot start with dash
-      expect(validateCommitish('feature.')).toBe(false); // cannot end with dot
-      expect(validateCommitish('@')).toBe(true); // @ is a valid Git alias for HEAD
-      expect(validateCommitish('feature..test')).toBe(false); // no consecutive dots
-      expect(validateCommitish('feature@{upstream}')).toBe(false); // no @{ sequence
-      expect(validateCommitish('feature//test')).toBe(false); // no consecutive slashes
-      expect(validateCommitish('/feature')).toBe(false); // cannot start with slash
-      expect(validateCommitish('feature/')).toBe(false); // cannot end with slash
-      expect(validateCommitish('feature.lock')).toBe(false); // cannot end with .lock
-      expect(validateCommitish('feature^invalid')).toBe(false); // ^ not allowed
-      expect(validateCommitish('feature~invalid')).toBe(false); // ~ not allowed
-      expect(validateCommitish('feature:invalid')).toBe(false); // : not allowed
-      expect(validateCommitish('feature?invalid')).toBe(false); // ? not allowed
-      expect(validateCommitish('feature*invalid')).toBe(false); // * not allowed
-      expect(validateCommitish('feature[invalid')).toBe(false); // [ not allowed
-      expect(validateCommitish('feature\\invalid')).toBe(false); // \ not allowed
-      expect(validateCommitish('feature invalid')).toBe(false); // space not allowed
-      expect(validateCommitish('feature/.hidden')).toBe(false); // component cannot start with dot
-      expect(validateCommitish('feature/test.lock')).toBe(false); // component cannot end with .lock
+      expect(validateCommitish('-feature')).toBe(false);
+      expect(validateCommitish('feature.')).toBe(false);
+      expect(validateCommitish('@')).toBe(true);
+      expect(validateCommitish('feature..test')).toBe(false);
+      expect(validateCommitish('feature@{upstream}')).toBe(false);
+      expect(validateCommitish('feature//test')).toBe(false);
+      expect(validateCommitish('/feature')).toBe(false);
+      expect(validateCommitish('feature/')).toBe(false);
+      expect(validateCommitish('feature.lock')).toBe(false);
+      expect(validateCommitish('feature^invalid')).toBe(false);
+      expect(validateCommitish('feature~invalid')).toBe(false);
+      expect(validateCommitish('feature:invalid')).toBe(false);
+      expect(validateCommitish('feature?invalid')).toBe(false);
+      expect(validateCommitish('feature*invalid')).toBe(false);
+      expect(validateCommitish('feature[invalid')).toBe(false);
+      expect(validateCommitish('feature\\invalid')).toBe(false);
+      expect(validateCommitish('feature invalid')).toBe(false);
+      expect(validateCommitish('feature/.hidden')).toBe(false);
+      expect(validateCommitish('feature/test.lock')).toBe(false);
     });
   });
 

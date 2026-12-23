@@ -11,7 +11,6 @@ export type Parsed =
   | { model: Layouted; views: ViewOption[]; viewId: string }
   | { errors: string[] };
 
-/** Parses LikeC4 text and lays out its views. If the text has errors or no views, returns the messages. */
 async function parse(source: string): Promise<Parsed> {
   const likec4 = await fromSource(source);
   try {
@@ -33,7 +32,6 @@ async function parse(source: string): Promise<Parsed> {
   }
 }
 
-// One parse per source, shared by every place that draws it.
 const parses = new Map<string, Promise<Parsed>>();
 
 function parseOnce(source: string): Promise<Parsed> {
@@ -46,10 +44,6 @@ function parseOnce(source: string): Promise<Parsed> {
   return parsed;
 }
 
-/**
- * Lays out LikeC4 text. While a new source is laid out, `parsed` is still the last one and
- * `isCurrent` is false, so a caller can keep drawing it. It's null until the first is ready.
- */
 export function useLikeC4Model(source: string) {
   const [latest, setLatest] = useState<{ source: string; parsed: Parsed } | null>(null);
   useEffect(() => {
@@ -62,7 +56,6 @@ export function useLikeC4Model(source: string) {
   return { parsed: latest?.parsed ?? null, isCurrent: latest?.source === source };
 }
 
-/** Follows reins' light or dark theme as it changes. */
 export function useResolvedTheme(): ResolvedTheme {
   const [theme, setTheme] = useState(getResolvedTheme);
   useEffect(() => {

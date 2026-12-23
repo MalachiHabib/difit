@@ -6,11 +6,6 @@ import type { FileChange } from '../types/diff.js';
 
 import { git, tryGit } from './git.js';
 
-/**
- * Records the working tree as it is now, new files included, as a commit that no branch points
- * at. It works on a copy of the index, so the user's staging area is left alone. If the folder
- * isn't a git repository, returns undefined.
- */
 export function snapshotWorkingTree(repoPath: string): string | undefined {
   const dir = mkdtempSync(join(tmpdir(), 'reins-snapshot-'));
   try {
@@ -35,12 +30,10 @@ export function snapshotWorkingTree(repoPath: string): string | undefined {
   }
 }
 
-/** Keeps a snapshot from being garbage collected, under refs/reins/. */
 export function keepSnapshot(repoPath: string, name: string, commit: string): void {
   tryGit(repoPath, ['update-ref', `refs/reins/${name}`, commit]);
 }
 
-/** Gets the patch between two snapshots, limited to the given paths if any, with `context` lines around each change. */
 export function patchBetween(
   repoPath: string,
   from: string,
@@ -53,7 +46,6 @@ export function patchBetween(
 
 const HUNK = /^@@ -\d+(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/;
 
-/** Reads which new-side lines each file's hunks touched from a unified patch. */
 export function parseChanges(patch: string): FileChange[] {
   const files: FileChange[] = [];
   let current: FileChange | undefined;

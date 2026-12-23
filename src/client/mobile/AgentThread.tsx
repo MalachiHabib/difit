@@ -5,7 +5,6 @@ import { DeleteButton } from '../shared/DeleteButton';
 
 import { BigButton, Block, type SyntaxTheme } from './ui';
 
-/** A thread the agent started, in full. Without `onReply`, the screen around it has the button. */
 export function AgentThread({
   thread,
   syntaxTheme,

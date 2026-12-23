@@ -14,12 +14,10 @@ import { createDiffSelection } from '../utils/diffSelection.js';
 
 import { startHub } from './hub.js';
 
-// Runs against real repositories, since what keeps reviews apart is where each one reads and writes.
 describe('one server for every review', () => {
   let dir: string;
   let server: Server;
   let base: string;
-  // Inside a git hook these point at the real repository; the test must not touch it.
   const env = Object.fromEntries(
     Object.entries(process.env).filter(([name]) => !name.startsWith('GIT_')),
   );
@@ -56,7 +54,6 @@ describe('one server for every review', () => {
       json({ type: 'thread', filePath: 'a.txt', position: { side: 'new', line: 1 }, body }),
     );
 
-  /** Asks what a page asks every few seconds. */
   const poll = async (page: string, review = '') =>
     (await (await fetch(`${base}/api/state?page=${page}&review=${review}`)).json()) as PageState;
 
@@ -64,7 +61,7 @@ describe('one server for every review', () => {
     dir = mkdtempSync(join(tmpdir(), 'reins-hub-'));
     vi.stubEnv('REINS_CONFIG_DIR', join(dir, 'config'));
     vi.spyOn(console, 'log').mockImplementation(() => {});
-    server = await startHub(0, '127.0.0.1');
+    server = await startHub(0, '127.0.0.1', 50);
     base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   });
 

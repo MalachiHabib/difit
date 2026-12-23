@@ -9,11 +9,9 @@ import { parseComments } from './commentInput.js';
 import { Review } from './review.js';
 import { ReviewStore } from './reviewStore.js';
 
-// Runs on a real repository, since each round keeps a copy of the code in git.
 describe('Review', () => {
   let repoPath: string;
   let review: Review;
-  // Inside a git hook these point at the real repository; the test must not touch it.
   const env = Object.fromEntries(
     Object.entries(process.env).filter(([name]) => !name.startsWith('GIT_')),
   );

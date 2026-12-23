@@ -59,12 +59,10 @@ interface ClickedLineTarget {
   navigationSide: 'left' | 'right';
 }
 
-// Type guard to check if a line is an expanded line (#6)
 const isExpandedLine = (line: DiffLine | undefined): boolean => {
   return line !== undefined && 'isExpanded' in line && line.isExpanded === true;
 };
 
-// Utility function to get split line class (#10)
 const getSideBySideLineClass = (line: DiffLine | undefined, isExpanded: boolean): string => {
   if (isExpanded) {
     return 'bg-github-bg-tertiary/80';
@@ -124,7 +122,6 @@ const getClickedLineTarget = (
   };
 };
 
-// The keyboard comments on the code as it is now, so a removed line takes none.
 const placeOf = (line: DiffLine): LineSelection | null =>
   line.type !== 'delete' && line.newLineNumber
     ? { side: 'new', lineNumber: line.newLineNumber }
@@ -200,11 +197,7 @@ export function SideBySideDiffChunk({
   );
 
   const getCommentLayout = (sideLine: SideBySideLine): 'left' | 'right' | 'full' => {
-    // Side by side, a comment on the deleted side fills the left half and one on the
-    // added side the right half.
-    // On an unchanged line it spans the full width.
     if (sideLine.oldLine?.type === 'delete' && sideLine.newLine?.type === 'add') {
-      // On a changed line, newLineNumber tells which side it is
       return sideLine.newLineNumber ? 'right' : 'left';
     }
     if (sideLine.oldLine?.type === 'delete') {
@@ -222,14 +215,12 @@ export function SideBySideDiffChunk({
       return '';
     }
 
-    // Show selection during drag
     if (dragRange?.side === side && lineNumber >= dragRange.start && lineNumber <= dragRange.end) {
       const first = lineNumber === dragRange.start ? ' after:border-t-2' : '';
       const last = lineNumber === dragRange.end ? ' after:border-b-2' : '';
       return `after:bg-blue-100 after:absolute after:inset-0 after:opacity-30 after:border-l-4 after:border-blue-500 after:pointer-events-none${first}${last}`;
     }
 
-    // Show selection for existing comment
     if (
       commentRange?.side === side &&
       lineNumber >= commentRange.start &&
@@ -256,15 +247,12 @@ export function SideBySideDiffChunk({
               : [];
             const allThreads = [...oldThreads, ...newThreads];
 
-            // Use the stored original indices
             const oldLineOriginalIndex = sideLine.oldLineOriginalIndex ?? -1;
             const newLineOriginalIndex = sideLine.newLineOriginalIndex ?? -1;
 
-            // Check if the current side's line matches the cursor position
             const isHighlighted = (() => {
               if (!cursor) return false;
 
-              // Only highlight the line on the current side
               if (cursor.side === 'left' && oldLineOriginalIndex >= 0) {
                 return (
                   cursor.chunkIndex === chunkIndex && cursor.lineIndex === oldLineOriginalIndex
@@ -278,7 +266,6 @@ export function SideBySideDiffChunk({
               return false;
             })();
 
-            // Generate IDs for navigation with side suffix
             const oldLineNavId =
               oldLineOriginalIndex >= 0
                 ? `file-${fileIndex}-chunk-${chunkIndex}-line-${oldLineOriginalIndex}-left`
@@ -288,7 +275,6 @@ export function SideBySideDiffChunk({
                 ? `file-${fileIndex}-chunk-${chunkIndex}-line-${newLineOriginalIndex}-right`
                 : undefined;
 
-            // Determine which cell to highlight
             const highlightOldCell = isHighlighted && cursor?.side === 'left';
             const highlightNewCell = isHighlighted && cursor?.side === 'right';
 
@@ -352,7 +338,6 @@ export function SideBySideDiffChunk({
                     const isInNewSide =
                       target.closest('td:nth-child(3)') || target.closest('td:nth-child(4)');
 
-                    // Update hover state based on mouse position
                     if (isInOldSide && sideLine.oldLineNumber) {
                       if (
                         hoveredLine?.side !== 'old' ||
@@ -375,14 +360,12 @@ export function SideBySideDiffChunk({
                       }
                     }
 
-                    // Handle dragging
                     const draggedTo =
                       dragRange?.side === 'old' ? sideLine.oldLineNumber : sideLine.newLineNumber;
                     if (dragRange && draggedTo) dragTo(draggedTo);
                   }}
                   onMouseLeave={() => setHoveredLine(null)}
                 >
-                  {/* Old side */}
                   <td
                     id={oldLineNavId}
                     className={`w-[var(--line-number-width)] min-w-[var(--line-number-width)] max-w-[var(--line-number-width)] px-2 text-right text-github-text-muted bg-github-bg-secondary border-r border-github-border select-none align-top relative overflow-visible ${highlightOldCell ? cellHighlightClass : ''}`}
@@ -421,7 +404,6 @@ export function SideBySideDiffChunk({
                     )}
                   </td>
 
-                  {/* New side */}
                   <td
                     id={newLineNavId}
                     className={`w-[var(--line-number-width)] min-w-[var(--line-number-width)] max-w-[var(--line-number-width)] px-2 text-right text-github-text-muted bg-github-bg-secondary border-r border-github-border select-none align-top relative overflow-visible ${highlightNewCell ? cellHighlightClass : ''}`}
@@ -461,7 +443,6 @@ export function SideBySideDiffChunk({
                   </td>
                 </tr>
 
-                {/* Comment threads row */}
                 {allThreads.length > 0 && (
                   <tr className="bg-github-bg-secondary">
                     <td colSpan={4} className="p-0 border-t border-github-border">
@@ -508,7 +489,6 @@ export function SideBySideDiffChunk({
                   </tr>
                 )}
 
-                {/* Comment form row */}
                 {commentRange &&
                   commentRange.end ===
                     (commentRange.side === 'old'

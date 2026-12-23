@@ -7,10 +7,8 @@ import { useLikeC4Model, useResolvedTheme } from './likec4';
 import { describeSubject, findSourceLine, type DiagramSubject } from './likec4SourceLine';
 import type { WidgetProps } from './registry';
 
-/** Renders a LikeC4 model's views as an interactive diagram, starting at the `index` view. If the model has more than one view, shows a button per view. If comments are on, clicking a box or line opens a comment form instead of LikeC4's details dialogs. */
 export default function LikeC4Widget({ source, onComment }: WidgetProps) {
   const { parsed, isCurrent } = useLikeC4Model(source);
-  // The view picked in this version of the source. Another version starts at its first view.
   const [picked, setPicked] = useState<{ source: string; viewId: string } | null>(null);
   const [subject, setSubject] = useState<DiagramSubject | null>(null);
   const theme = useResolvedTheme();
@@ -60,7 +58,6 @@ export default function LikeC4Widget({ source, onComment }: WidgetProps) {
           ))}
         </div>
       )}
-      {/* LikeC4 sets z-indexes up to about 1000 on its panels, so isolate keeps them below reins' overlays. */}
       <div className="relative isolate min-h-0 flex-1">
         <LikeC4ModelProvider likec4model={parsed.model}>
           <ReactLikeC4

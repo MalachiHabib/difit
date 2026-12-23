@@ -2,7 +2,6 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 
 import { StorageService } from './StorageService';
 
-// Mock localStorage with proper Storage interface
 class LocalStorageMock implements Storage {
   private store: Record<string, string> = {};
 
@@ -31,7 +30,6 @@ class LocalStorageMock implements Storage {
     return keys[index] || null;
   }
 
-  // Helper method to get all keys (for testing)
   get _keys(): string[] {
     return Object.keys(this.store);
   }
@@ -74,15 +72,12 @@ describe('StorageService - Repository Isolation', () => {
         },
       ];
 
-      // Save viewed files to different repositories
       service.saveViewedFiles('base', 'target', viewedFiles1, undefined, 'repo-1');
       service.saveViewedFiles('base', 'target', viewedFiles2, undefined, 'repo-2');
 
-      // Retrieve viewed files for each repository
       const retrievedFiles1 = service.getViewedFiles('base', 'target', undefined, 'repo-1');
       const retrievedFiles2 = service.getViewedFiles('base', 'target', undefined, 'repo-2');
 
-      // Each repository should only see its own viewed files
       expect(retrievedFiles1.length).toBe(1);
       expect(retrievedFiles1[0]?.filePath).toBe('file1.ts');
       expect(retrievedFiles2.length).toBe(1);
@@ -151,7 +146,6 @@ describe('StorageService - Viewed Hash Index', () => {
     const index = service.getViewedHashIndex('repo-1');
     expect(index.entries.map((e) => e.filePath).sort()).toEqual(['a.ts', 'b.ts']);
 
-    // Re-recording the same (filePath, hash) pair updates viewedAt rather than duplicating.
     service.recordViewedHashes('repo-1', [
       { filePath: 'a.ts', diffContentHash: 'h1', hashVersion: 1, viewedAt: '2026-01-02T00:00:00Z' },
     ]);
@@ -222,14 +216,12 @@ describe('StorageService - Viewed Hash Index', () => {
       filePath: `file-${i}.ts`,
       diffContentHash: `h${i}`,
       hashVersion: 1 as const,
-      // Lower index → older timestamp.
       viewedAt: new Date(2000 + i).toISOString(),
     }));
     service.recordViewedHashes('repo-1', entries);
 
     const stored = service.getViewedHashIndex('repo-1');
     expect(stored.entries.length).toBe(5000);
-    // The five oldest entries should have been dropped.
     const paths = new Set(stored.entries.map((e) => e.filePath));
     for (let i = 0; i < 5; i++) {
       expect(paths.has(`file-${i}.ts`)).toBe(false);

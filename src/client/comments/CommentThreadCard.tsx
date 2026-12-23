@@ -125,12 +125,10 @@ interface CommentThreadCardProps {
   onRemoveMessage: (threadId: string, messageId: string) => void;
   onUpdateMessage: (threadId: string, messageId: string, newBody: string) => Promise<void>;
   onClick?: (e: React.MouseEvent) => void;
-  /** Replaces the file and line shown in the header. */
   location?: string;
   syntaxTheme?: AppearanceSettings['syntaxTheme'];
 }
 
-/** Gets what to show under a thread's messages, such as what changed for it. */
 export const ThreadFooterContext = createContext<(thread: CommentThread) => React.ReactNode>(
   () => null,
 );
@@ -150,7 +148,6 @@ export function CommentThreadCard({
   const [isReplying, setIsReplying] = useState(false);
   const [isWritingOther, setIsWritingOther] = useState(false);
   const [hasPickFailed, setHasPickFailed] = useState(false);
-  // A comment the agent answered starts as one line: its round holds the whole exchange.
   const [isCollapsed, setIsCollapsed] = useState(() => {
     const last = thread.messages.at(-1);
     return (
@@ -170,15 +167,12 @@ export function CommentThreadCard({
 
   const rootMessage = thread.messages[0];
   if (!rootMessage) return null;
-  // A long thread shows its opening comment and latest two replies, so the current point stays in view.
   const replies = thread.messages.slice(1);
   const hiddenReplies = showAllReplies || replies.length <= 3 ? 0 : replies.length - 2;
   const lastMessage = thread.messages.at(-1) ?? rootMessage;
-  // The agent's latest options stay pickable as buttons; a reply in your own words works too.
   const answer =
     isReviewer(lastMessage.author) && !thread.isUnsent ? undefined : optionAnswer(thread);
 
-  // Only a comment that hasn't gone out goes without asking: nobody has read it yet.
   const isDraft =
     thread.isUnsent === true && thread.messages.every((message) => isReviewer(message.author));
 
@@ -400,7 +394,6 @@ export function CommentThreadCard({
   );
 }
 
-/** Answers a thread's options, changing the unsent answer if there is one. */
 function answerThread(
   thread: CommentThread,
   answer: OptionAnswer,
@@ -414,7 +407,6 @@ function answerThread(
   return onReplyToThread(thread.id, body);
 }
 
-/** Shows a thread's options as buttons, with the picked one filled in, and a button to write your own. */
 function OptionButtons({
   answer,
   onPick,

@@ -44,7 +44,6 @@ export async function copyTextToClipboard(text: string): Promise<void> {
       throw new Error('Modern clipboard API is unavailable');
     }
 
-    // Some browsers expose navigator.clipboard on insecure contexts but reject writeText().
     await navigator.clipboard.writeText(text);
     return;
   } catch {

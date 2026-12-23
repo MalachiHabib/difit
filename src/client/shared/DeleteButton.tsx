@@ -3,7 +3,6 @@ import { useEffect, useRef, useState } from 'react';
 
 import { useClickOutside } from './useClickOutside';
 
-/** Deletes something for good, so it asks first, in place. `isLarge` is for thumbs. */
 export function DeleteButton({
   label,
   question = 'Delete?',
@@ -23,7 +22,6 @@ export function DeleteButton({
   useEffect(() => {
     if (!isConfirming) return;
     confirm.current?.focus();
-    // Capture phase, so Escape only cancels this and never reaches the handlers around it.
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return;
       event.preventDefault();

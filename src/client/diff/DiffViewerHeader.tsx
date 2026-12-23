@@ -24,7 +24,6 @@ interface DiffViewerHeaderProps {
   onToggleCollapsed: (path: string) => void;
   onToggleAllCollapsed: (shouldCollapse: boolean) => void;
   onToggleReviewed: (path: string) => void;
-  /** Switches this file between its diff and the whole file. Absent when it can't be shown whole. */
   codeView?: { isWholeFile: boolean; onToggle: () => void };
 }
 
@@ -64,7 +63,6 @@ export const DiffViewerHeader = ({
         <button
           onClick={(e) => {
             if (e.altKey) {
-              // When Alt+clicking, collapse all if this file is expanded, expand all if collapsed
               onToggleAllCollapsed(!isCollapsed);
             } else {
               onToggleCollapsed(file.path);
@@ -149,7 +147,6 @@ export const DiffViewerHeader = ({
   );
 };
 
-/** Diff or whole file, for one file. */
 const CodeViewToggle = ({
   isWholeFile,
   onToggle,
