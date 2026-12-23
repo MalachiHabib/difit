@@ -1,14 +1,16 @@
+import { QueryClientProvider } from '@tanstack/react-query';
 import { PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import { type MouseEvent, useCallback, useEffect, useState } from 'react';
 import { HotkeysProvider } from 'react-hotkeys-hook';
 
 import type { ReviewSummary } from '../../types/reviews';
 import App from '../App';
-import { Logo } from '../components/Logo';
-import { ReviewUrlContext } from '../contexts/ReviewUrlContext';
-import { useAppearanceSettings } from '../hooks/useAppearanceSettings';
-import { LiveEventsProvider, useLiveConnection, useLiveEvents } from '../hooks/useLiveEvents';
-import { useViewport } from '../hooks/useViewport';
+import { Logo } from './Logo';
+import { ReviewAddressContext } from './ReviewAddressContext';
+import { createQueryClient } from '../api/queryClient';
+import { PageStateProvider, usePolledPageState } from './usePageState';
+import { useSharedAppearance } from '../settings/useSharedAppearance';
+import { useViewport } from '../shared/useViewport';
 
 import { ReviewCard } from './ReviewCard';
 
@@ -21,7 +23,6 @@ function reviewInPath(): string | undefined {
   return id && decodeURIComponent(id);
 }
 
-/** Which review the address names, and how to go to another. Back and forward work. */
 function useReviewInPath() {
   const [id, setId] = useState(reviewInPath);
   useEffect(() => {
@@ -38,21 +39,20 @@ function useReviewInPath() {
 
 const hasUnfinishedComment = () => document.querySelector('form[data-empty="false"]') !== null;
 
-/** The page: every open review in a list, and the one you're on beside it. */
 export function Page() {
-  const [reviews, setReviews] = useState<ReviewSummary[] | null>(null);
   const { isMobile } = useViewport();
   const { id: idInPath, open } = useReviewInPath();
-  // A phone has room for the list alone: a tap opens a review, and Back returns here.
+  const [first, setFirst] = useState<string>();
+  const pageState = usePolledPageState(idInPath ?? first);
+  const reviews = pageState.state?.reviews;
   const current = idInPath
     ? reviews?.find((review) => review.id === idInPath)
     : isMobile
       ? undefined
       : reviews?.[0];
-  const subscribe = useLiveConnection(idInPath ?? current?.id);
+  useEffect(() => setFirst(current?.id), [current?.id]);
 
   const openReview = (event: MouseEvent, id: string) => {
-    // Leave "open in a new tab" to the browser.
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return;
     event.preventDefault();
     if (id === current?.id) return;
@@ -61,8 +61,7 @@ export function Page() {
   };
 
   return (
-    <LiveEventsProvider value={subscribe}>
-      <ReviewListUpdates onChange={setReviews} />
+    <PageStateProvider value={pageState}>
       <div className="flex h-screen">
         {reviews && !(isMobile && idInPath) && (
           <ReviewList
@@ -73,7 +72,6 @@ export function Page() {
           />
         )}
         {current ? (
-          // A relaunched review is a new run, so it starts from a fresh page.
           <ReviewPane key={`${current.id}:${current.startedAt}`} id={current.id} />
         ) : (
           reviews && (
@@ -86,28 +84,18 @@ export function Page() {
           )
         )}
       </div>
-    </LiveEventsProvider>
+    </PageStateProvider>
   );
 }
 
-function ReviewListUpdates({ onChange }: { onChange: (reviews: ReviewSummary[]) => void }) {
-  useLiveEvents((event) => {
-    if (event.type === 'reviewsChanged') onChange(event.reviews);
-  });
-  return null;
-}
-
-/** Shows the saved theme and font. An open review does this itself. */
 function SavedAppearance() {
-  const { applyRemoteSettings } = useAppearanceSettings();
-  useLiveEvents((event) => {
-    if (event.type === 'appearanceChanged') applyRemoteSettings(event.appearance);
-  });
+  useSharedAppearance();
   return null;
 }
 
 function ReviewPane({ id }: { id: string }) {
-  const reviewUrl = useCallback((path: string) => `${reviewPath(id)}${path}`, [id]);
+  const [queryClient] = useState(createQueryClient);
+  const address = reviewPath(id);
   useEffect(
     () => () => {
       document.title = 'reins';
@@ -115,13 +103,15 @@ function ReviewPane({ id }: { id: string }) {
     [],
   );
   return (
-    <ReviewUrlContext.Provider value={reviewUrl}>
-      <HotkeysProvider initiallyActiveScopes={['navigation']}>
-        <div className="min-w-0 flex-1">
-          <App />
-        </div>
-      </HotkeysProvider>
-    </ReviewUrlContext.Provider>
+    <QueryClientProvider client={queryClient}>
+      <ReviewAddressContext.Provider value={address}>
+        <HotkeysProvider initiallyActiveScopes={['navigation']}>
+          <div className="min-w-0 flex-1">
+            <App />
+          </div>
+        </HotkeysProvider>
+      </ReviewAddressContext.Provider>
+    </QueryClientProvider>
   );
 }
 
@@ -144,13 +134,11 @@ function ReviewList({ reviews, currentId, isMobile, onOpen }: ReviewListProps) {
   };
 
   return (
-    // The width moves on an element of its own: anything with a theme colour only fades its colours.
     <aside
       aria-label="Reviews"
       className={`h-full shrink-0 overflow-hidden transition-[width] duration-300 ease-in-out motion-reduce:transition-none ${isMobile ? 'w-full' : isCollapsed ? 'w-13' : 'w-[300px]'}`}
     >
       <div className="h-full border-r border-github-border bg-github-bg-secondary max-md:border-0">
-        {/* Keeps its full width while the list moves, so the text doesn't wrap on the way. */}
         <div
           className={`flex h-full flex-col ${isMobile ? 'w-full' : isCollapsed ? 'w-[calc(var(--spacing)*13-1px)]' : 'w-[299px]'}`}
         >
@@ -181,7 +169,6 @@ function ReviewList({ reviews, currentId, isMobile, onOpen }: ReviewListProps) {
             )}
           </header>
           <nav
-            // A new element each time, so its cards fade in as the list opens or closes.
             key={isCollapsed ? 'collapsed' : 'expanded'}
             className="flex-1 overflow-y-auto transition-opacity duration-300 motion-reduce:transition-none starting:opacity-0"
           >

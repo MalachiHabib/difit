@@ -2,24 +2,23 @@ import { LikeC4ModelProvider, ReactLikeC4 } from '@likec4/diagram';
 import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { createPortal } from 'react-dom';
 
-import { CommentForm } from '../components/CommentForm';
-import { FloatingWindow } from '../components/FloatingWindow';
-import { onOpenDiagram, type OpenDiagramRequest } from '../utils/diagramEvents';
+import { CommentForm } from '../comments/CommentForm';
+import { FloatingWindow } from '../shared/FloatingWindow';
+import { onOpenDiagram, type OpenDiagramRequest } from './diagramEvents';
 
-import { parse, useResolvedTheme } from './LikeC4Widget';
+import { useLikeC4Model, useResolvedTheme, type Parsed } from './likec4';
 import { describeSubject, findSourceLine, type DiagramSubject } from './likec4SourceLine';
 
 type Target = { viewId: string; file: string; from: number; to: number };
 type Link = { source: string; target: string; file: string; lines: number[] };
 type Owner = { element: string; files: string[] };
 type Hot = { link?: Link; element?: string } | null;
-type Model = Extract<Awaited<ReturnType<typeof parse>>, { model: unknown }>['model'];
+type Model = Extract<Parsed, { model: unknown }>['model'];
 
 const TARGET = /^\s*\/\/\s*lens\s+(\w+)\s*:\s*(\S+):(\d+)-(\d+)/;
 const LINK = /^\s*\/\/\s*lines\s+([\w.]+)\s*->\s*([\w.]+)\s*@\s*(\S+):([\d,\s]+)/;
 const FILES = /^\s*\/\/\s*files\s+([\w.]+)\s*@\s*(.+)$/;
 
-/** Reads the lens comments from LikeC4 source: `// lens <view>: <file>:<from>-<to>` (the code a view explains), `// lines <a> -> <b> @ <file>:<n>,<n>` (the lines behind an arrow) and `// files <element> @ <file>, <file>` (the files behind a box). */
 export function readLensLinks(source: string) {
   const targets: Target[] = [];
   const links: Link[] = [];
@@ -60,7 +59,6 @@ tr.lens-lit > td:first-child { box-shadow: inset 3px 0 #a371f7; }
 const sameElement = (id: string, fqn: string) =>
   id === fqn || id.endsWith(`.${fqn}`) || fqn.endsWith(`.${id}`);
 
-/** Keeps a slot at the end of each target's first row, so a chip can be portalled into it. Rows come and go as files render, so it re-checks. */
 function useChipSlots(targets: Target[], scrollRef: RefObject<HTMLElement | null>) {
   const [slots, setSlots] = useState<Map<string, HTMLElement>>(new Map());
   useEffect(() => {
@@ -102,18 +100,16 @@ type Props = {
   onComment?: (line: number, body: string) => Promise<void>;
 };
 
-/** Puts a Diagram chip on each piece of code a diagram explains. Clicking it opens that diagram in its own floating window. */
 export default function CodeLens({ source, scrollRef, onComment }: Props) {
   const { targets, links, owners } = useMemo(() => readLensLinks(source), [source]);
-  const [parsed, setParsed] = useState<Awaited<ReturnType<typeof parse>> | null>(null);
+  const { parsed } = useLikeC4Model(source);
   const [open, setOpen] = useState<string[]>([]);
   const [past, setPast] = useState<Required<OpenDiagramRequest>[]>([]);
   const slots = useChipSlots(targets, scrollRef);
 
-  // Rounds and replies open views by name; an earlier round brings the diagram as it was then.
   useEffect(
     () =>
-      onOpenDiagram(({ viewId, source: pastSource, label }) => {
+      onOpenDiagram(({ viewId, source: pastSource }) => {
         if (pastSource === undefined || pastSource === source) {
           setOpen((ids) => (ids.includes(viewId) ? ids : [...ids, viewId]));
           return;
@@ -121,19 +117,11 @@ export default function CodeLens({ source, scrollRef, onComment }: Props) {
         setPast((windows) =>
           windows.some((w) => w.viewId === viewId && w.source === pastSource)
             ? windows
-            : [...windows, { viewId, source: pastSource, label: label ?? 'earlier' }],
+            : [...windows, { viewId, source: pastSource }],
         );
       }),
     [source],
   );
-
-  useEffect(() => {
-    let cancelled = false;
-    void parse(source).then((result) => !cancelled && setParsed(result));
-    return () => {
-      cancelled = true;
-    };
-  }, [source]);
 
   const model = parsed && 'model' in parsed ? parsed.model : null;
   if (!model) return null;
@@ -184,7 +172,7 @@ export default function CodeLens({ source, scrollRef, onComment }: Props) {
       ))}
       {past.map((request, index) => (
         <PastLensWindow
-          key={`${request.label}:${request.viewId}`}
+          key={`${request.viewId}:${request.source}`}
           request={request}
           index={open.length + index}
           onClose={() => setPast((windows) => windows.filter((w) => w !== request))}
@@ -194,7 +182,6 @@ export default function CodeLens({ source, scrollRef, onComment }: Props) {
   );
 }
 
-/** A diagram view as it was in an earlier round. It takes no comments: the code has moved on. */
 function PastLensWindow({
   request,
   index,
@@ -204,15 +191,8 @@ function PastLensWindow({
   index: number;
   onClose: () => void;
 }) {
-  const [parsed, setParsed] = useState<Awaited<ReturnType<typeof parse>> | null>(null);
+  const { parsed } = useLikeC4Model(request.source);
   const { links, owners } = useMemo(() => readLensLinks(request.source), [request.source]);
-  useEffect(() => {
-    let cancelled = false;
-    void parse(request.source).then((result) => !cancelled && setParsed(result));
-    return () => {
-      cancelled = true;
-    };
-  }, [request.source]);
   const model = parsed && 'model' in parsed ? parsed.model : null;
   if (!model) return null;
   return (
@@ -223,13 +203,12 @@ function PastLensWindow({
       source={request.source}
       links={links}
       owners={owners}
-      label={request.label}
+      label="earlier"
       onClose={onClose}
     />
   );
 }
 
-/** Opens large: most of the space left of the comments panel, with each further window stepped down and left. */
 function defaultRect(index: number) {
   const w = Math.min(1000, Math.max(480, window.innerWidth * 0.55));
   const h = Math.min(720, Math.max(360, window.innerHeight * 0.7));
@@ -250,11 +229,9 @@ type WindowProps = {
   owners: Owner[];
   onClose: () => void;
   onComment?: (line: number, body: string) => Promise<void>;
-  /** Marks a window showing the diagram as it was, like "as of send 1". */
   label?: string;
 };
 
-/** One diagram in a floating window. Hovering an arrow lights up its lines in the diff; hovering a box outlines its files. */
 function LensWindow({
   model,
   viewId,

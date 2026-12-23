@@ -1,7 +1,7 @@
 import type { MouseEvent } from 'react';
 
 import type { ReviewSummary } from '../../types/reviews';
-import { reviewHue } from '../utils/reviewHue';
+import { reviewHue } from './reviewHue';
 
 type ReviewCardProps = {
   review: ReviewSummary;
@@ -32,7 +32,6 @@ function statusOf(review: ReviewSummary): Status {
 const PILL =
   'inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-github-border bg-github-bg-primary px-2 py-0.5 text-xs text-github-text-secondary';
 
-/** One review in the hub's list: a card, or a coloured square when the list is collapsed. */
 export function ReviewCard({ review, href, isCurrent, isCollapsed, onOpen }: ReviewCardProps) {
   const branch = review.branch || review.title || 'review';
   const name = review.repoName ? `${review.repoName} / ${branch}` : branch;

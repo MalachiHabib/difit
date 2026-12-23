@@ -1,0 +1,70 @@
+import { useQuery } from '@tanstack/react-query';
+import { ScanSearch } from 'lucide-react';
+import { useContext } from 'react';
+
+import type { DiffChunk } from '../../types/diff';
+import type { LookSpot } from '../../review/model';
+import { LookContext } from '../looks/LookContext';
+
+import { useViewport } from '../shared/useViewport';
+import { CodeLines } from '../syntax/CodeLines';
+
+import { AskCode } from '../rounds/AskCode';
+import type { AppearanceSettings } from '../settings/appearanceSettings';
+import { fileTextQuery } from '../api/fileService';
+import { useReviewAddress } from '../page/ReviewAddressContext';
+
+export function codeChunk(lines: string[], start: number): DiffChunk {
+  return {
+    header: `L${start}`,
+    oldStart: start,
+    oldLines: lines.length,
+    newStart: start,
+    newLines: lines.length,
+    lines: lines.map((content, index) => ({
+      type: 'normal',
+      content,
+      oldLineNumber: start + index,
+      newLineNumber: start + index,
+    })),
+  };
+}
+
+export function CodeSnippet({
+  file,
+  start,
+  end,
+  syntaxTheme,
+}: LookSpot & { syntaxTheme?: AppearanceSettings['syntaxTheme'] }) {
+  const openLook = useContext(LookContext);
+  const { data: text } = useQuery(fileTextQuery(useReviewAddress(), file, 'working'));
+  const { isMobile } = useViewport();
+  const lines = text ? text.split('\n').slice(start - 1, end) : [];
+  const chunk = lines.length > 0 && codeChunk(lines, start);
+  const place = `${file}:${start}${end > start ? `-${end}` : ''}`;
+  return (
+    <figure className="my-2">
+      <figcaption className="mb-1 font-mono text-[11px] text-github-text-muted">
+        {openLook && chunk ? (
+          <button
+            type="button"
+            title="Look closer at this code"
+            onClick={() => openLook({ file, start, end })}
+            className="flex max-w-full items-center gap-1 text-left hover:text-[#a371f7]"
+          >
+            <ScanSearch size={12} className="shrink-0" />
+            <span className="break-all">{place}</span>
+          </button>
+        ) : (
+          place
+        )}
+      </figcaption>
+      {chunk &&
+        (isMobile ? (
+          <CodeLines lines={chunk.lines} file={file} syntaxTheme={syntaxTheme} />
+        ) : (
+          <AskCode chunks={[chunk]} file={file} syntaxTheme={syntaxTheme} />
+        ))}
+    </figure>
+  );
+}

@@ -2,17 +2,15 @@ import { resolve } from 'node:path';
 
 import { Command } from 'commander';
 
-import { loadWidgetFiles } from '../server/widgetFiles.js';
+import { loadWidgetFiles } from '../review/widgetFiles.js';
 import type { ReviewWidget } from '../types/diff.js';
 
-import { failCommand, reviewOption, reviewUrl } from './reviewClient.js';
-import { fetchFromAgent } from './utils.js';
+import { failCommand, callReview, reviewOption } from './reviewClient.js';
 
 type MermaidParser = (source: string) => Promise<unknown>;
 
 let mermaidParserPromise: Promise<MermaidParser> | null = null;
 
-// Mermaid sanitizes labels with DOMPurify, which needs a DOM, so give Node a happy-dom window first.
 async function loadMermaidParser(): Promise<MermaidParser> {
   const { Window } = await import('happy-dom');
   const window = new Window();
@@ -21,7 +19,6 @@ async function loadMermaidParser(): Promise<MermaidParser> {
   return (source) => mermaid.parse(source);
 }
 
-/** Checks Mermaid diagram text with Mermaid's own parser. If the text is invalid, returns the parse error, otherwise null. */
 async function checkMermaid(source: string): Promise<string | null> {
   mermaidParserPromise ??= loadMermaidParser();
   const parse = await mermaidParserPromise;
@@ -33,7 +30,6 @@ async function checkMermaid(source: string): Promise<string | null> {
   }
 }
 
-/** Checks LikeC4 model text with LikeC4's own parser. If the text is invalid, returns the errors with line numbers, otherwise null. */
 async function checkLikeC4(source: string): Promise<string | null> {
   const { fromSource } = await import('@likec4/language-services');
   const likec4 = await fromSource(source);
@@ -53,7 +49,6 @@ const CHECKERS: Record<string, (source: string) => Promise<string | null>> = {
   likec4: checkLikeC4,
 };
 
-/** Checks each widget file loads and its diagrams parse. Returns one line per problem, or an empty array. */
 export async function checkWidgetFiles(paths: string[]): Promise<string[]> {
   const problems: string[] = [];
   for (const path of paths) {
@@ -104,17 +99,13 @@ export function createWidgetCommand(): Command {
     .addOption(reviewOption())
     .action(async (files: string[], opts: { review: string }) => {
       try {
-        const response = await fetchFromAgent(reviewUrl(opts.review, '/api/widget-files'), {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ paths: files.map((file) => resolve(file)) }),
-        });
-        const result = (await response.json().catch(() => ({}))) as {
-          attached?: string[];
-          error?: string;
-        };
-        if (!response.ok) throw new Error(result.error ?? 'Failed to attach widget files');
-        console.log(JSON.stringify({ success: true, attached: result.attached ?? [] }));
+        const { attached = [] } = await callReview<{ attached?: string[] }>(
+          opts.review,
+          '/api/widget-files',
+          'POST',
+          { paths: files.map((file) => resolve(file)) },
+        );
+        console.log(JSON.stringify({ success: true, attached }));
       } catch (error) {
         failCommand(error);
       }

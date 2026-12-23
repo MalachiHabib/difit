@@ -15,14 +15,7 @@ export default defineConfig({
     include: ['src/**/*.test.ts', 'src/**/*.test.tsx', 'dev/**/*.test.ts'],
     setupFiles: ['./vitest.setup.ts'],
     pool: 'forks',
-    // Node 26 has its own localStorage, which hides the one from happy-dom.
     execArgv: ['--no-experimental-webstorage'],
-  },
-  resolve: {
-    alias: [
-      { find: '@', replacement: resolveFromRoot('src') },
-      { find: '@/types', replacement: resolveFromRoot('src/types') },
-    ],
   },
   server: {
     fs: {

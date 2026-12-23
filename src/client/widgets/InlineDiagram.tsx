@@ -2,56 +2,27 @@ import { LikeC4ModelProvider, ReactLikeC4, type OnInitialized } from '@likec4/di
 import { Maximize2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
-import { PageScroll, ZoomButtons } from '../components/DiagramZoom';
-import { useViewport } from '../hooks/useViewport';
-import { openDiagram } from '../utils/diagramEvents';
+import { PageScroll, ZoomButtons } from './DiagramZoom';
+import { useViewport } from '../shared/useViewport';
+import { openDiagram } from './diagramEvents';
 
-import { parse, useResolvedTheme } from './LikeC4Widget';
+import { useLikeC4Model, useResolvedTheme } from './likec4';
 
-type Parsed = Awaited<ReturnType<typeof parse>>;
-
-// One parse per source, shared by every inline view of it.
-const parses = new Map<string, Promise<Parsed>>();
-const parseOnce = (source: string) => {
-  let parsed = parses.get(source);
-  if (!parsed) {
-    parsed = parse(source);
-    parses.set(source, parsed);
-  }
-  return parsed;
-};
-
-/** The smallest zoom at which a box's name can be read on a phone. */
 const READABLE = 0.6;
 
-/**
- * One diagram view drawn in the page, as it was in `source`. Opens in a floating window too.
- * `label` marks a view as it was in an earlier round.
- */
 export default function InlineDiagram({
   source,
   viewId,
-  label,
   isCurrent,
 }: {
   source: string;
   viewId: string;
-  label?: string;
-  /** The source is the diagrams as they are now, so the window can take comments. */
   isCurrent: boolean;
 }) {
-  const [parsed, setParsed] = useState<Parsed | null>(null);
+  const { parsed } = useLikeC4Model(source);
   const theme = useResolvedTheme();
   const [canvas, setCanvas] = useState<Parameters<OnInitialized>[0] | null>(null);
-  useEffect(() => {
-    let cancelled = false;
-    void parseOnce(source).then((result) => !cancelled && setParsed(result));
-    return () => {
-      cancelled = true;
-    };
-  }, [source]);
 
-  // Fitted to a phone, a wide view is too small to read: start at its first box instead, and pan.
   const { isMobile } = useViewport();
   useEffect(() => {
     if (!canvas || !isMobile) return;
@@ -72,11 +43,10 @@ export default function InlineDiagram({
       <figcaption className="flex items-center gap-2 border-b border-[#a371f7]/30 px-3 py-1.5 text-xs">
         <span className="text-[#a371f7]">◇</span>
         <span className="font-semibold text-github-text-primary">{view?.title ?? viewId}</span>
-        {label && <span className="text-github-text-muted">· {label}</span>}
         <span className="flex-1" />
         <button
           type="button"
-          onClick={() => openDiagram({ viewId, source: isCurrent ? undefined : source, label })}
+          onClick={() => openDiagram({ viewId, source: isCurrent ? undefined : source })}
           className="flex items-center gap-1 rounded px-1.5 py-0.5 max-md:hidden text-github-text-secondary hover:bg-[#a371f7]/15 hover:text-[#a371f7]"
           title="Open in its own window"
         >

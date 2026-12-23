@@ -8,9 +8,10 @@ import { resolve } from 'node:path';
 
 import open from 'open';
 
-import type { CodeView, CommentImport, ReviewWidget } from '../types/diff.js';
+import type { CodeView, ReviewWidget } from '../types/diff.js';
 import type { ReviewOptions } from '../types/reviews.js';
 import { parseCodeView } from '../utils/codeView.js';
+import { validateDiffArguments } from '../utils/commitish.js';
 import { parseWidgetOptions } from '../utils/widgets.js';
 
 import {
@@ -18,15 +19,14 @@ import {
   findUntrackedFiles,
   markFilesIntentToAdd,
   promptUser,
-  parseCommentOptions,
-  validateDiffArguments,
+  parseCommentJson,
   getGitRoot,
   readStdin,
 } from './utils.js';
 import { createCommentCommand } from './comment.js';
 import { createCommitCommand } from './commit.js';
 import { createLookCommand } from './look.js';
-import { loadWidgetFiles } from '../server/widgetFiles.js';
+import { loadWidgetFiles } from '../review/widgetFiles.js';
 import { createWidgetCommand } from './widget.js';
 import { createCleanCommand } from './clean.js';
 import { createHubCommand } from './hub.js';
@@ -112,7 +112,7 @@ program
   .action(async (commitish: string, compareWith: string | undefined, options: CliOptions) => {
     try {
       let stdinDiff: string | undefined;
-      let commentImports: CommentImport[] = [];
+      let comments: unknown[] = [];
       let widgets: ReviewWidget[] = [];
 
       if (
@@ -136,7 +136,7 @@ program
       }
 
       try {
-        commentImports = parseCommentOptions(options.comment);
+        comments = options.comment.flatMap(parseCommentJson);
       } catch (error) {
         console.error(
           `Error: ${error instanceof Error ? error.message : 'Invalid --comment value'}`,
@@ -146,7 +146,6 @@ program
 
       try {
         widgets = parseWidgetOptions(options.widget);
-        // Read now so a bad file fails the launch; the server reads them again on each load.
         loadWidgetFiles(options.widgetFile);
       } catch (error) {
         console.error(
@@ -155,7 +154,6 @@ program
         process.exit(1);
       }
 
-      // Check if we should read from stdin
       const readFromStdin = shouldReadStdin({
         commitish,
         hasPositionalArgs: program.args.length > 0,
@@ -174,7 +172,6 @@ program
           console.error('Error: --view file cannot be used with stdin diff (there are no files)');
           process.exit(1);
         }
-        // Read unified diff from stdin
         stdinDiff = await readStdin();
         if (!stdinDiff.trim()) {
           console.error('Error: No diff content received from stdin');
@@ -186,7 +183,7 @@ program
         clearComments: options.clean,
         title: options.title,
         description: options.description,
-        commentImports,
+        comments,
         widgets,
         widgetFiles: options.widgetFile.map((file) => resolve(file)),
         endsWithPage: !options.keepAlive && !options.background,
@@ -197,13 +194,10 @@ program
         return;
       }
 
-      // Detect git root
       let repoPath = process.cwd();
       try {
         repoPath = getGitRoot();
-      } catch {
-        // Not in a git repository, so the review fails with git's own reason.
-      }
+      } catch {}
 
       const selection = resolveDiffSelection(commitish, compareWith, options.mergeBase);
 
@@ -216,7 +210,6 @@ program
 
       if (selection.targetCommitish === 'working' || selection.targetCommitish === '.') {
         const git = simpleGit(repoPath);
-        // Nobody is there to answer a prompt in the background.
         if (!options.background || options.includeUntracked) {
           await handleUntrackedFiles(git, options.includeUntracked);
         }
@@ -248,7 +241,6 @@ program
 
 void program.parseAsync();
 
-/** Opens the review, then stays until it ends, unless it runs in the background. */
 async function launch(review: ReviewOptions, label: string, options: CliOptions): Promise<void> {
   const { id, isEmpty } = await openReview(review);
   const url = reviewUrl(id);
@@ -270,7 +262,6 @@ async function launch(review: ReviewOptions, label: string, options: CliOptions)
   }
   console.log('\nPress Ctrl+C to close the review');
 
-  // Closing it here still prints the comments.
   process.once('SIGINT', () => void closeReview(id).catch(() => process.exit(1)));
   const comments = await attachTerminal(id);
   if (comments.trim()) console.log(comments);

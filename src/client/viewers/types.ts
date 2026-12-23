@@ -1,9 +1,10 @@
+import type { CommentThread } from '../types';
 import type { ComponentType } from 'react';
 
-import type { CommentThread, DiffFile, DiffSide, DiffViewMode, LineNumber } from '../../types/diff';
-import type { AppearanceSettings } from '../components/SettingsModal';
-import type { CursorPosition } from '../hooks/keyboardNavigation';
-import type { MergedChunk } from '../hooks/useExpandedLines';
+import type { DiffFile, DiffSide, DiffViewMode, LineNumber } from '../../types/diff';
+import type { AppearanceSettings } from '../settings/appearanceSettings';
+import type { CursorPosition } from '../keyboard/index';
+import type { MergedChunk } from '../diff/useExpandedLines';
 
 export type DiffViewerBodyProps = {
   file: DiffFile;
@@ -16,7 +17,6 @@ export type DiffViewerBodyProps = {
   cursor?: CursorPosition | null;
   fileIndex?: number;
   mergedChunks: MergedChunk[];
-  /** `mergedChunks` is the whole file as plain source, not a diff. */
   isWholeFile?: boolean;
   isExpandLoading: boolean;
   expandHiddenLines: (
@@ -39,7 +39,7 @@ export type DiffViewerBodyProps = {
   onRemoveThread: (threadId: string) => void;
   onReplyToThread: (threadId: string, body: string) => Promise<void>;
   onRemoveMessage: (threadId: string, messageId: string) => void;
-  onUpdateMessage: (threadId: string, messageId: string, newBody: string) => void;
+  onUpdateMessage: (threadId: string, messageId: string, newBody: string) => Promise<void>;
   onLineClick?: (
     fileIndex: number,
     chunkIndex: number,

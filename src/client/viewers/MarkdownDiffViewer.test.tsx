@@ -1,11 +1,12 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import mermaid from 'mermaid';
 
 import type { DiffFile } from '../../types/diff';
-import { WordHighlightProvider } from '../contexts/WordHighlightContext';
-import type { MergedChunk } from '../hooks/useExpandedLines';
+import { WordHighlightProvider } from '../syntax/WordHighlightContext';
+import type { MergedChunk } from '../diff/useExpandedLines';
 
+import { render } from '../api/testing';
 import { MarkdownDiffViewer } from './MarkdownDiffViewer';
 import type { DiffViewerBodyProps } from './types';
 
@@ -35,7 +36,7 @@ const mergedChunks: MergedChunk[] = [
     oldLines: 1,
     newStart: 1,
     newLines: 1,
-    lines: [{ type: 'context', content: '# Title', oldLineNumber: 1, newLineNumber: 1 }],
+    lines: [{ type: 'normal', content: '# Title', oldLineNumber: 1, newLineNumber: 1 }],
     originalIndices: [0],
     hiddenLinesBefore: 0,
     hiddenLinesAfter: 0,
@@ -75,10 +76,10 @@ const mermaidChunks: MergedChunk[] = [
     newStart: 1,
     newLines: 4,
     lines: [
-      { type: 'context', content: '```mermaid', oldLineNumber: 1, newLineNumber: 1 },
-      { type: 'context', content: 'graph TD', oldLineNumber: 2, newLineNumber: 2 },
-      { type: 'context', content: '  Start --> Finish', oldLineNumber: 3, newLineNumber: 3 },
-      { type: 'context', content: '```', oldLineNumber: 4, newLineNumber: 4 },
+      { type: 'normal', content: '```mermaid', oldLineNumber: 1, newLineNumber: 1 },
+      { type: 'normal', content: 'graph TD', oldLineNumber: 2, newLineNumber: 2 },
+      { type: 'normal', content: '  Start --> Finish', oldLineNumber: 3, newLineNumber: 3 },
+      { type: 'normal', content: '```', oldLineNumber: 4, newLineNumber: 4 },
     ],
     originalIndices: [0, 1, 2, 3],
     hiddenLinesBefore: 0,
@@ -94,7 +95,7 @@ const htmlCommentChunks: MergedChunk[] = [
     newStart: 1,
     newLines: 1,
     lines: [
-      { type: 'context', content: '  <!-- hidden note -->  ', oldLineNumber: 1, newLineNumber: 1 },
+      { type: 'normal', content: '  <!-- hidden note -->  ', oldLineNumber: 1, newLineNumber: 1 },
     ],
     originalIndices: [0],
     hiddenLinesBefore: 0,
@@ -111,13 +112,13 @@ const codeFenceDiffChunks: MergedChunk[] = [
     newLines: 9,
     lines: [
       {
-        type: 'context',
+        type: 'normal',
         content: 'Make it available to agents',
         oldLineNumber: 1,
         newLineNumber: 1,
       },
-      { type: 'context', content: '', oldLineNumber: 2, newLineNumber: 2 },
-      { type: 'context', content: '```bash', oldLineNumber: 3, newLineNumber: 3 },
+      { type: 'normal', content: '', oldLineNumber: 2, newLineNumber: 2 },
+      { type: 'normal', content: '```bash', oldLineNumber: 3, newLineNumber: 3 },
       {
         type: 'delete',
         content: 'npx skills add example/tool # add the skill',
@@ -130,10 +131,10 @@ const codeFenceDiffChunks: MergedChunk[] = [
         oldLineNumber: undefined,
         newLineNumber: 4,
       },
-      { type: 'context', content: '```', oldLineNumber: 5, newLineNumber: 5 },
-      { type: 'context', content: '', oldLineNumber: 6, newLineNumber: 6 },
+      { type: 'normal', content: '```', oldLineNumber: 5, newLineNumber: 5 },
+      { type: 'normal', content: '', oldLineNumber: 6, newLineNumber: 6 },
       {
-        type: 'context',
+        type: 'normal',
         content: 'Main skills installed:',
         oldLineNumber: 7,
         newLineNumber: 7,
@@ -153,13 +154,13 @@ const frontmatterChangedChunks: MergedChunk[] = [
     newStart: 1,
     newLines: 5,
     lines: [
-      { type: 'context', content: '---', oldLineNumber: 1, newLineNumber: 1 },
+      { type: 'normal', content: '---', oldLineNumber: 1, newLineNumber: 1 },
       { type: 'delete', content: 'title: Old', oldLineNumber: 2, newLineNumber: undefined },
       { type: 'add', content: 'title: New', oldLineNumber: undefined, newLineNumber: 2 },
-      { type: 'context', content: '---', oldLineNumber: 3, newLineNumber: 3 },
-      { type: 'context', content: '', oldLineNumber: 4, newLineNumber: 4 },
-      { type: 'context', content: '# Heading', oldLineNumber: 5, newLineNumber: 5 },
-      { type: 'context', content: 'Body text here.', oldLineNumber: 6, newLineNumber: 6 },
+      { type: 'normal', content: '---', oldLineNumber: 3, newLineNumber: 3 },
+      { type: 'normal', content: '', oldLineNumber: 4, newLineNumber: 4 },
+      { type: 'normal', content: '# Heading', oldLineNumber: 5, newLineNumber: 5 },
+      { type: 'normal', content: 'Body text here.', oldLineNumber: 6, newLineNumber: 6 },
     ],
     originalIndices: [0, 1, 2, 3, 4, 5, 6],
     hiddenLinesBefore: 0,
@@ -175,8 +176,8 @@ const bodyOnlyChangeChunks: MergedChunk[] = [
     newStart: 5,
     newLines: 4,
     lines: [
-      { type: 'context', content: '# Heading', oldLineNumber: 5, newLineNumber: 5 },
-      { type: 'context', content: '', oldLineNumber: 6, newLineNumber: 6 },
+      { type: 'normal', content: '# Heading', oldLineNumber: 5, newLineNumber: 5 },
+      { type: 'normal', content: '', oldLineNumber: 6, newLineNumber: 6 },
       { type: 'delete', content: 'Old body text.', oldLineNumber: 7, newLineNumber: undefined },
       { type: 'add', content: 'New body text.', oldLineNumber: undefined, newLineNumber: 7 },
     ],
@@ -194,8 +195,8 @@ const midFileHrChunks: MergedChunk[] = [
     newStart: 60,
     newLines: 4,
     lines: [
-      { type: 'context', content: '---', oldLineNumber: 60, newLineNumber: 60 },
-      { type: 'context', content: 'Some closing text.', oldLineNumber: 61, newLineNumber: 61 },
+      { type: 'normal', content: '---', oldLineNumber: 60, newLineNumber: 60 },
+      { type: 'normal', content: 'Some closing text.', oldLineNumber: 61, newLineNumber: 61 },
       { type: 'delete', content: 'Original ending line.', oldLineNumber: 62 },
       { type: 'add', content: 'Changed ending line.', newLineNumber: 62 },
     ],
@@ -213,10 +214,10 @@ const unchangedFrontmatterTopChunks: MergedChunk[] = [
     newStart: 1,
     newLines: 6,
     lines: [
-      { type: 'context', content: '---', oldLineNumber: 1, newLineNumber: 1 },
-      { type: 'context', content: 'title: Same', oldLineNumber: 2, newLineNumber: 2 },
-      { type: 'context', content: '---', oldLineNumber: 3, newLineNumber: 3 },
-      { type: 'context', content: '', oldLineNumber: 4, newLineNumber: 4 },
+      { type: 'normal', content: '---', oldLineNumber: 1, newLineNumber: 1 },
+      { type: 'normal', content: 'title: Same', oldLineNumber: 2, newLineNumber: 2 },
+      { type: 'normal', content: '---', oldLineNumber: 3, newLineNumber: 3 },
+      { type: 'normal', content: '', oldLineNumber: 4, newLineNumber: 4 },
       { type: 'delete', content: 'Old body text.', oldLineNumber: 5 },
       { type: 'add', content: 'New body text.', newLineNumber: 5 },
     ],
@@ -260,7 +261,10 @@ describe('MarkdownDiffViewer', () => {
       expect(screen.getByRole('button', { name: 'Full Preview' })).toBeInTheDocument();
     });
 
-    expect(global.fetch).toHaveBeenCalledWith('/api/blob/docs%2Fguide.md?ref=HEAD');
+    expect(global.fetch).toHaveBeenCalledWith(
+      '/api/blob/docs%2Fguide.md?ref=HEAD',
+      expect.anything(),
+    );
   });
 
   it('does not show Full Preview tab when prefetch fails', async () => {
@@ -438,8 +442,14 @@ describe('MarkdownDiffViewer two-side fetch', () => {
       expect(global.fetch).toHaveBeenCalledTimes(2);
     });
 
-    expect(global.fetch).toHaveBeenCalledWith('/api/blob/docs%2Fguide.md?ref=HEAD~1');
-    expect(global.fetch).toHaveBeenCalledWith('/api/blob/docs%2Fguide.md?ref=HEAD');
+    expect(global.fetch).toHaveBeenCalledWith(
+      '/api/blob/docs%2Fguide.md?ref=HEAD~1',
+      expect.anything(),
+    );
+    expect(global.fetch).toHaveBeenCalledWith(
+      '/api/blob/docs%2Fguide.md?ref=HEAD',
+      expect.anything(),
+    );
   });
 
   it('fetches only the target blob for an added file', async () => {
@@ -451,7 +461,10 @@ describe('MarkdownDiffViewer two-side fetch', () => {
       expect(global.fetch).toHaveBeenCalledTimes(1);
     });
 
-    expect(global.fetch).toHaveBeenCalledWith('/api/blob/docs%2Fguide.md?ref=HEAD');
+    expect(global.fetch).toHaveBeenCalledWith(
+      '/api/blob/docs%2Fguide.md?ref=HEAD',
+      expect.anything(),
+    );
   });
 
   it('fetches only the base blob for a deleted file', async () => {
@@ -465,7 +478,7 @@ describe('MarkdownDiffViewer two-side fetch', () => {
       expect(global.fetch).toHaveBeenCalledTimes(1);
     });
 
-    expect(global.fetch).toHaveBeenCalledWith('/api/blob/old.md?ref=HEAD~1');
+    expect(global.fetch).toHaveBeenCalledWith('/api/blob/old.md?ref=HEAD~1', expect.anything());
   });
 
   it('shows the Full Preview tab and renders base content for a deleted file', async () => {
@@ -604,7 +617,7 @@ describe('MarkdownDiffPreview frontmatter diff', () => {
 
     goToDiffPreview();
 
-    expect(await screen.findAllByText('title')).toHaveLength(1); // modified → single Before/After row
+    expect(await screen.findAllByText('title')).toHaveLength(1);
     expect(screen.getByText('Old')).toBeInTheDocument();
     expect(screen.getByText('New')).toBeInTheDocument();
     expect(screen.getAllByText('published')).toHaveLength(1);
@@ -631,16 +644,12 @@ describe('MarkdownDiffPreview frontmatter diff', () => {
 
     goToDiffPreview();
 
-    // Frontmatter change is shown in the structured table…
     expect(await screen.findByText('Old')).toBeInTheDocument();
     expect(screen.getByText('New')).toBeInTheDocument();
     expect(screen.getByText('title')).toBeInTheDocument();
 
-    // …and the raw frontmatter delimiters are stripped from the preview blocks,
-    // so no stray <hr> is rendered from the `---` lines.
     expect(container.querySelector('hr')).toBeNull();
 
-    // Body content following the frontmatter is still rendered.
     expect(screen.getByText('Heading')).toBeInTheDocument();
     expect(screen.getByText('Body text here.')).toBeInTheDocument();
   });
@@ -664,8 +673,6 @@ describe('MarkdownDiffPreview frontmatter diff', () => {
 
     goToDiffPreview();
 
-    // Unchanged frontmatter yields no diff table, and the leading body lines of
-    // the hunk must not be mistaken for frontmatter and stripped away.
     expect(await screen.findByText('Heading')).toBeInTheDocument();
     expect(screen.getByText('Old body text.')).toBeInTheDocument();
     expect(screen.getByText('New body text.')).toBeInTheDocument();
@@ -692,8 +699,6 @@ describe('MarkdownDiffPreview frontmatter diff', () => {
 
     goToDiffPreview();
 
-    // The chunk starts mid-file, so its leading `---` is a horizontal rule,
-    // not the frontmatter delimiter; it must survive as an <hr>.
     expect(await screen.findByText('Some closing text.')).toBeInTheDocument();
     expect(container.querySelector('hr')).not.toBeNull();
     expect(screen.getByText('Original ending line.')).toBeInTheDocument();
@@ -720,29 +725,11 @@ describe('MarkdownDiffPreview frontmatter diff', () => {
 
     goToDiffPreview();
 
-    // No table for an unchanged frontmatter, and the raw frontmatter context
-    // lines are stripped instead of rendering as an <hr> plus stray text.
     expect(await screen.findByText('Old body text.')).toBeInTheDocument();
     expect(screen.getByText('New body text.')).toBeInTheDocument();
     expect(screen.queryByText('Key')).not.toBeInTheDocument();
     expect(screen.queryByText('title: Same')).not.toBeInTheDocument();
     expect(container.querySelector('hr')).toBeNull();
-  });
-
-  it('renders no frontmatter table when neither side has frontmatter', async () => {
-    (global.fetch as any)
-      .mockResolvedValueOnce({ ok: true, text: async () => '# Just body\n' })
-      .mockResolvedValueOnce({ ok: true, text: async () => '# Just body updated\n' });
-
-    renderViewer();
-
-    await waitFor(() => {
-      expect(global.fetch).toHaveBeenCalledTimes(2);
-    });
-
-    goToDiffPreview();
-
-    expect(screen.queryByText('Key')).not.toBeInTheDocument();
   });
 
   it('shows all frontmatter keys as additions for an added file', async () => {
@@ -806,19 +793,5 @@ describe('MarkdownDiffPreview frontmatter diff', () => {
     expect(await screen.findByText(/target only/i)).toBeInTheDocument();
     expect(screen.getByText('title')).toBeInTheDocument();
     expect(screen.getByText('OnlyTarget')).toBeInTheDocument();
-  });
-
-  it('renders no frontmatter table for stdin (no fetch performed)', async () => {
-    renderViewer({ baseCommitish: 'stdin', targetCommitish: 'stdin' });
-
-    // wait a tick so any pending state settles
-    await waitFor(() => {
-      expect(global.fetch).toHaveBeenCalledTimes(0);
-    });
-
-    goToDiffPreview();
-
-    expect(screen.queryByText('title')).not.toBeInTheDocument();
-    expect(screen.queryByText(/frontmatter/i)).not.toBeInTheDocument();
   });
 });

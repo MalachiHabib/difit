@@ -4,7 +4,6 @@ export type DiagramSubject =
 
 const RELATIONSHIP = /^\s*([\w.]+)\s*(?:-\[[^\]]*\])?->\s*([\w.]+)/;
 
-/** Finds the 1-based line in LikeC4 source that declares an element or relationship. If none matches, returns null. */
 export function findSourceLine(source: string, subject: DiagramSubject): number | null {
   const lines = source.split('\n').map((text, index) => ({ line: index + 1, text: text.trim() }));
 
@@ -30,7 +29,6 @@ export function findSourceLine(source: string, subject: DiagramSubject): number 
   return match?.line ?? null;
 }
 
-/** Describes a subject in LikeC4 notation, such as `A -> B 'calls'`. */
 export function describeSubject(subject: DiagramSubject): string {
   if (subject.kind === 'element') return lastSegment(subject.fqn);
   const label = subject.label ? ` '${subject.label}'` : '';

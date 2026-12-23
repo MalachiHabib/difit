@@ -1,29 +1,23 @@
 import { Command } from 'commander';
 
-import { failCommand, reviewOption, reviewUrl } from './reviewClient.js';
-import { fetchFromAgent } from './utils.js';
+import type { ReviewContents } from '../review/model.js';
+
+import { failCommand, callReview, reviewOption } from './reviewClient.js';
 
 export function createNoiseCommand(): Command {
   const noise = new Command('noise').description('Change what a running reins review hides');
 
   noise
     .command('hide')
-    .description("Hide files matching globs in the review's repo")
+    .description('Hide files matching globs in this review')
     .argument('<globs...>', 'file globs, like "**/*.generated.ts"')
     .addOption(reviewOption())
     .action(async (globs: string[], opts: { review: string }) => {
       try {
-        const response = await fetchFromAgent(reviewUrl(opts.review, '/api/noise/hidden-paths'), {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ patterns: globs }),
+        const { hidden } = await callReview<ReviewContents>(opts.review, '/api/hidden', 'POST', {
+          globs,
         });
-        const result = (await response.json().catch(() => ({}))) as {
-          patterns?: string[];
-          error?: string;
-        };
-        if (!response.ok) throw new Error(result.error ?? 'Failed to hide files');
-        console.log(JSON.stringify({ success: true, hidden: result.patterns ?? [] }));
+        console.log(JSON.stringify({ success: true, hidden }));
       } catch (error) {
         failCommand(error);
       }

@@ -1,0 +1,109 @@
+import { getFileExtension, getFileName } from '../../utils/fileUtils';
+
+const PRISM_EXTENSION_LANGUAGE_MAP: Record<string, string> = {
+  ts: 'typescript',
+  tsx: 'tsx',
+  mts: 'typescript',
+  cts: 'typescript',
+  js: 'javascript',
+  jsx: 'jsx',
+  mjs: 'javascript',
+  cjs: 'javascript',
+  json: 'json',
+  css: 'css',
+  scss: 'css',
+  html: 'html',
+  vue: 'html',
+  sh: 'bash',
+  bash: 'bash',
+  zsh: 'bash',
+  fish: 'bash',
+  yml: 'yaml',
+  yaml: 'yaml',
+  md: 'markdown',
+  py: 'python',
+  rb: 'ruby',
+  go: 'go',
+  rs: 'rust',
+  java: 'java',
+  cpp: 'cpp',
+  c: 'c',
+  php: 'php',
+  sql: 'sql',
+  xml: 'xml',
+  swift: 'swift',
+  kt: 'kotlin',
+  scala: 'scala',
+  svelte: 'svelte',
+  r: 'r',
+  lua: 'lua',
+  perl: 'perl',
+  pl: 'perl',
+  pm: 'perl',
+  dockerfile: 'docker',
+  makefile: 'makefile',
+  gitignore: 'git',
+  env: 'bash',
+  conf: 'nginx',
+  ini: 'ini',
+  toml: 'toml',
+  sol: 'solidity',
+  vim: 'vim',
+  dart: 'dart',
+  cs: 'csharp',
+  proto: 'protobuf',
+  tf: 'hcl',
+  tfvars: 'hcl',
+  hcl: 'hcl',
+  ex: 'elixir',
+  exs: 'elixir',
+  heex: 'elixir',
+  nix: 'nix',
+  hs: 'haskell',
+  lhs: 'haskell',
+  clj: 'clojure',
+  cljs: 'clojure',
+  cljc: 'clojure',
+  edn: 'clojure',
+  gd: 'gdscript',
+  groovy: 'groovy',
+  gvy: 'groovy',
+  gy: 'groovy',
+  gsh: 'groovy',
+  gradle: 'groovy',
+};
+
+const PRISM_FILENAME_LANGUAGE_MAP: Record<string, string> = {
+  dockerfile: 'docker',
+  makefile: 'makefile',
+  '.gitignore': 'git',
+  '.env': 'bash',
+  '.bashrc': 'bash',
+  '.zshrc': 'bash',
+  '.bash_profile': 'bash',
+  '.profile': 'bash',
+};
+
+function getLanguageFromExtension(
+  extension: string | null,
+  map: Record<string, string>,
+): string | undefined {
+  if (!extension) return undefined;
+  return map[extension.toLowerCase()];
+}
+
+export function getPrismLanguageFromFilename(filename: string): string {
+  const basename = getFileName(filename).toLowerCase();
+  const special = PRISM_FILENAME_LANGUAGE_MAP[basename];
+  if (special) return special;
+  return (
+    getLanguageFromExtension(getFileExtension(filename), PRISM_EXTENSION_LANGUAGE_MAP) || 'text'
+  );
+}
+
+const WHOLE_FILE_HIGHLIGHT_EXTENSIONS = new Set(['vue', 'svelte', 'astro']);
+
+export function isWholeFileHighlightExtension(filePath: string): boolean {
+  const ext = getFileExtension(filePath);
+  return ext != null && WHOLE_FILE_HIGHLIGHT_EXTENSIONS.has(ext);
+}

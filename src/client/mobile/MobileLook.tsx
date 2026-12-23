@@ -1,20 +1,19 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-import type { LookPlace } from '../../types/look';
-import { isWaiting } from '../../utils/looks';
-import { CommentBodyRenderer } from '../components/CommentBodyRenderer';
-import type { LookPaneProps } from '../components/LookPane';
-import { LookContext, type OpenLook } from '../contexts/LookContext';
-import { useLookView } from '../hooks/useLooks';
+import { isWaiting } from '../../review/looks';
+import { CommentBodyRenderer } from '../comments/CommentBodyRenderer';
+import type { LookPlace } from '../../git/lookAround';
+import type { LookPaneProps } from '../looks/LookPane';
+import { LookContext, type OpenLook } from '../looks/LookContext';
+import { useLookView } from '../looks/useLookView';
 
-import { BigButton, BigText, Block, CodeLines, Screen } from './ui';
+import { CodeLines } from '../syntax/CodeLines';
+import { BigButton, BigText, Block, Screen } from './ui';
 
 const shortName = (file: string) => file.split('/').at(-1) ?? file;
 
-/** Design mode for one spot, the talk first and the code under it. Nothing asked here starts a round. */
 export function MobileLook(props: LookPaneProps) {
   const { spot, look, syntaxTheme } = props;
-  // Where you've walked to from the spot; the last one is on screen.
   const [trail, setTrail] = useState<LookPlace[]>([]);
   const [text, setText] = useState('');
   const [hasFailed, setHasFailed] = useState(false);
@@ -32,7 +31,6 @@ export function MobileLook(props: LookPaneProps) {
   const walk = useCallback((place: LookPlace) => {
     setTrail((walked) => [...walked, place]);
   }, []);
-  // Inside design mode, looking closer walks on from here instead of starting over.
   const walkTo = useCallback<OpenLook>(
     ({ file: target, start }) => walk({ file: target, line: start, name: shortName(target) }),
     [walk],
@@ -41,7 +39,6 @@ export function MobileLook(props: LookPaneProps) {
   const messages = look?.messages ?? [];
   const last = useRef<HTMLDivElement>(null);
   const count = messages.length;
-  // An answer can be taller than the screen, so start at its top.
   useEffect(() => {
     if (!at && count > 0) last.current?.scrollIntoView({ block: 'start' });
   }, [count, at]);

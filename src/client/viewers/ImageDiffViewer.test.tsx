@@ -1,8 +1,9 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 import type { DiffFile } from '../../types/diff';
 
+import { render } from '../api/testing';
 import { ImageDiffViewer } from './ImageDiffViewer';
 import type { DiffViewerBodyProps } from './types';
 
@@ -26,8 +27,8 @@ describe('ImageDiffViewer', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-    // Mock fetch to return a blob with size
     (global.fetch as any).mockResolvedValue({
+      ok: true,
       blob: () => Promise.resolve({ size: 1024 }),
     });
   });
@@ -48,6 +49,21 @@ describe('ImageDiffViewer', () => {
       expect(screen.getByText('Deleted Image')).toBeInTheDocument();
       expect(screen.getByText('Previous version:')).toBeInTheDocument();
       expect(screen.getByRole('img')).toHaveAttribute('src', '/api/blob/test.jpg?ref=HEAD~1');
+    });
+
+    it('asks for the whole name of an image with a # in it', () => {
+      renderViewer({
+        path: 'icons/tab #1.png',
+        status: 'added',
+        additions: 1,
+        deletions: 0,
+        chunks: [],
+      });
+
+      expect(screen.getByRole('img')).toHaveAttribute(
+        'src',
+        '/api/blob/icons%2Ftab%20%231.png?ref=HEAD',
+      );
     });
 
     it('renders added image correctly', () => {
@@ -156,15 +172,12 @@ describe('ImageDiffViewer', () => {
 
       const image = screen.getByRole('img');
 
-      // Mock naturalWidth and naturalHeight
       Object.defineProperty(image, 'naturalWidth', { value: 800, configurable: true });
       Object.defineProperty(image, 'naturalHeight', { value: 600, configurable: true });
 
-      // Simulate image load
       const loadEvent = new Event('load');
       image.dispatchEvent(loadEvent);
 
-      // Wait for the state to update and info to be displayed
       await waitFor(() => {
         expect(screen.getByText(/W: 800px \| H: 600px/)).toBeInTheDocument();
         expect(screen.getByText(/1\.0 KB/)).toBeInTheDocument();

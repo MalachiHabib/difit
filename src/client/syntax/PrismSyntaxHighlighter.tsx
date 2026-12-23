@@ -1,0 +1,84 @@
+import { Highlight, type Token, type RenderProps } from 'prism-react-renderer';
+import React, { useCallback } from 'react';
+
+import { useHighlightedCode } from './useHighlightedCode';
+import { getPrismLanguageFromFilename } from './languageDetection';
+import Prism from './prism';
+import { getSyntaxTheme } from './syntaxThemes';
+
+import type { AppearanceSettings } from '../settings/appearanceSettings';
+
+export interface PrismSyntaxHighlighterProps {
+  code: string;
+  language?: string;
+  className?: string;
+  syntaxTheme?: AppearanceSettings['syntaxTheme'];
+  filename?: string;
+  precomputedTokens?: Token[][] | null;
+  renderToken?: (
+    token: Token,
+    key: number,
+    getTokenProps: (options: { token: Token }) => Record<string, unknown>,
+  ) => React.ReactNode;
+  onMouseOver?: (e: React.MouseEvent) => void;
+  onMouseOut?: (e: React.MouseEvent) => void;
+}
+
+export const PrismSyntaxHighlighter = React.memo(function PrismSyntaxHighlighter({
+  code,
+  language,
+  className,
+  syntaxTheme = 'vsDark',
+  filename = '',
+  precomputedTokens,
+  renderToken,
+  onMouseOver,
+  onMouseOut,
+}: PrismSyntaxHighlighterProps) {
+  const detectedLang = language || (filename ? getPrismLanguageFromFilename(filename) : 'text');
+  const { actualLang } = useHighlightedCode(detectedLang);
+  const theme = getSyntaxTheme(syntaxTheme);
+  const hasPrecomputed = !!precomputedTokens;
+
+  const renderHighlight = useCallback(
+    ({ style, tokens, getLineProps, getTokenProps }: RenderProps) => {
+      const lines = precomputedTokens ?? tokens;
+      return (
+        <span
+          className={className}
+          style={{
+            ...style,
+            background: 'transparent',
+            backgroundColor: 'transparent',
+          }}
+          onMouseOver={onMouseOver}
+          onMouseOut={onMouseOut}
+        >
+          {lines.map((line, i) => (
+            <React.Fragment key={i}>
+              {i > 0 ? '\n' : null}
+              <span {...getLineProps({ line })}>
+                {line.map((token, key) =>
+                  renderToken ? (
+                    renderToken(token, key, getTokenProps)
+                  ) : (
+                    <span key={key} {...getTokenProps({ token })} />
+                  ),
+                )}
+              </span>
+            </React.Fragment>
+          ))}
+        </span>
+      );
+    },
+    [className, onMouseOver, onMouseOut, renderToken, precomputedTokens],
+  );
+
+  const codeForHighlight = hasPrecomputed ? '' : code;
+
+  return (
+    <Highlight code={codeForHighlight} language={actualLang} theme={theme} prism={Prism}>
+      {renderHighlight}
+    </Highlight>
+  );
+});

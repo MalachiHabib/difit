@@ -12,15 +12,26 @@ every review. Goal: work on several changes at once, understand the code, and st
   everything stays local.
 - **Agents talk to reins only through the CLI** (`comment`, `commit propose`, `noise hide`, `hub
 --ensure`). Shared protocol strings live in `src/utils/reviewProtocol.ts`.
-- **Fast.** Watch files and push changes to the page; don't poll or fan out requests.
+- **Simple and fast.** The server owns the state. An action is one call; the page polls
+  `/api/state` and loads again only what it says changed. No other polling, no live connection.
 
 ## Code
 
-- `src/cli` parses commands, `src/server` serves every review (`hub.ts`) and
-  each one's API (`server.ts`), `src/client` is the React
-  UI, `src/utils` and `src/types` are shared. Tests sit next to the code as `*.test.ts(x)`.
+- `src/review` is the core: a review has rounds and comments (`model.ts`), and everything that can
+  happen to one is a method on `Review` (`review.ts`). Plain TypeScript: no Express, Commander or
+  React. New behaviour goes here first.
+- The rest are thin adapters. `src/server` turns HTTP calls into calls on the core (`hub.ts` holds
+  every review, `routes/` the API). `src/cli` turns commands into the same HTTP calls, as the
+  server holds the live review. `src/client` is the React page, with a folder per
+  thing it shows (`comments/`, `rounds/`, `diff/`). Its server calls are in `api/`: `api.ts`
+  makes them with axios, a service per endpoint names them, and hooks run them with `useQuery` and
+  `useMutation`. Retries and errors are set once, in `queryClient.ts`. `src/git` reads the repository.
+- `src/utils` and `src/types` are shared. Tests sit next to the code as `*.test.ts(x)`; test a rule
+  on the core, not through HTTP.
 - `pnpm install`, then `pnpm dev`, `pnpm test`, `pnpm build`. Versions are pinned in `mise.toml`.
 - `pnpm check`, `pnpm format`, `pnpm knip`, `pnpm test` and `pnpm build` must pass. GitHub
   runs them on every pull request (`.github/workflows/pr.yml`); nothing runs them on commit.
+- **No code comments** unless one is absolutely essential: a directive or type a tool reads, or a
+  trap the code can't show and a reader would get wrong. Say it with names and small functions.
 - Strict TypeScript, no `any`, `import type` for types. Components in PascalCase.
 - Conventional commit prefixes (`feat:`, `fix:`, `docs:`, `refactor:`).

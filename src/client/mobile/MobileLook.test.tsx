@@ -1,9 +1,10 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, screen } from '@testing-library/react';
 import type { ComponentProps } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { Look } from '../../types/look';
-import { WordHighlightProvider } from '../contexts/WordHighlightContext';
+import { render } from '../api/testing';
+import type { Look } from '../../review/model';
+import { WordHighlightProvider } from '../syntax/WordHighlightContext';
 
 import { MobileLook } from './MobileLook';
 
@@ -76,7 +77,7 @@ describe('MobileLook', () => {
     );
     vi.mocked(global.fetch).mockImplementation(async (url) => {
       const file = new URL(String(url), 'http://x').searchParams.get('file') ?? '';
-      return { ok: true, json: async () => VIEWS[file] } as Response;
+      return Response.json(VIEWS[file]);
     });
   });
 

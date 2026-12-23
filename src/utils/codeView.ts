@@ -6,7 +6,6 @@ export function isCodeView(value: unknown): value is CodeView {
   return value === 'diff' || value === 'file';
 }
 
-/** Reads `--view`. Throws on anything but `diff` or `file`. */
 export function parseCodeView(value: string): CodeView {
   const view = value.trim().toLowerCase();
   if (!isCodeView(view)) {

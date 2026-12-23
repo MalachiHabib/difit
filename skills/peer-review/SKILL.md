@@ -11,8 +11,8 @@ Launch, link and the wait loop work as in `steer-review`. Read the `reins` skill
 the features, when each one helps, and how to draw diagrams.
 
 **Everything goes in reins, never the chat.** Assume the user can't see the chat. Findings,
-answers, summaries and follow-up passes are reins comments: a line thread for each point
-(`"category": "problem"`), a reply on the thread it answers, and a general thread
+answers, summaries and follow-up passes are reins comments: a line thread for each point,
+a reply on the thread it answers, and a general thread
 (`"filePath": "general"`, line 1) for a whole-branch summary, which shows above the files.
 Point at diagram views by name in backticks. In the chat, give only the review's link and a line saying
 what you posted. Start `reins comment wait` (in the background) right after launch and after

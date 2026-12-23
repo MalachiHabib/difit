@@ -32,7 +32,7 @@ Pick what helps this change. Nothing here is required.
   and what it uses, and the user can ask you about it there. A question reaches your
   `reins comment wait` without starting a round; answer with `reins look answer`. They turn an answer
   into a comment with **Build this**.
-- **Hide noise:** `reins noise hide '<glob>'` hides files from this repo's diffs, in every worktree.
+- **Hide noise:** `reins noise hide '<glob>'` hides files in this review only.
   Use it when the user asks, or offer it for generated files that bury the change.
 - **Widgets:** `reins widget check <files>` checks them; `reins widget attach --review <id> <files>`
   adds them to an open review, such as a Markdown summary page. Edits to an attached file show live.
@@ -62,7 +62,7 @@ reins hub                  # one page over every open review (port: $REINS_HUB_P
 | `reins comment add / ack / get / remove`               | Answer, mark done, read and tidy threads                                                 |
 | `reins commit propose --review <id> --message <m>`     | Propose a commit message for approval                                                    |
 | `reins look answer --review <id> <question-id> '<md>'` | Answer a question asked while looking closer at code                                     |
-| `reins noise hide --review <id> '<glob>'`              | Hide files from this repo's diffs, in every worktree                                     |
+| `reins noise hide --review <id> '<glob>'`              | Hide files in this review only                                                           |
 | `reins widget check <files>`                           | Check a diagram, Markdown or plan page widget                                            |
 | `reins widget attach --review <id> <files>`            | Add widget files to an open review                                                       |
 

@@ -11,12 +11,10 @@ import {
 
 const STORAGE_KEY = 'reins.diagramImage';
 
-/** Reads the id of the last backdrop chosen. If none was saved, returns lavender. */
 function loadBackdrop(): string {
   return localStorage.getItem(STORAGE_KEY) ?? 'lavender';
 }
 
-/** Opens a preview of the diagram in the target element, framed in a chosen pastel border, and downloads it as a PNG named after the diagram. */
 export function SaveImageButton({
   target,
   fileName,

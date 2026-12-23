@@ -15,7 +15,6 @@ export type DiagramSummary = {
   hasLinks: boolean;
 };
 
-/** Maps each file name without its extension to its file. If two files share a name, neither is mapped. */
 function indexFilesByName(files: DiffFile[]): Map<string, DiffFile> {
   const byName = new Map<string, DiffFile | null>();
   for (const file of files) {
@@ -29,7 +28,6 @@ function indexFilesByName(files: DiffFile[]): Map<string, DiffFile> {
   return new Map([...byName].filter((entry): entry is [string, DiffFile] => entry[1] !== null));
 }
 
-/** Returns the Mermaid id of a flowchart node, class or sequence participant. If the element is none of those, returns null. */
 function getDiagramNodeId(svg: SVGSVGElement, element: Element): string | null {
   const participant = element.querySelector(':scope > rect.actor[name]');
   if (participant) return participant.getAttribute('name');
@@ -38,10 +36,6 @@ function getDiagramNodeId(svg: SVGSVGElement, element: Element): string | null {
   return /^(?:flowchart|classId)-(.+)-\d+$/.exec(localId)?.[1] ?? null;
 }
 
-/**
- * Links diagram nodes whose id matches a changed file's name, so clicking one opens that file,
- * and marks unmarked ones with the file's diff status. Returns the marks used and whether any node links.
- */
 export function linkDiagramToFiles(
   svg: SVGSVGElement,
   files: DiffFile[],

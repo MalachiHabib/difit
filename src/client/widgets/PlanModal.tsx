@@ -1,32 +1,26 @@
+import type { CommentThread } from '../types';
 import { FileText } from 'lucide-react';
 import { useEffect, useRef, useState, type SyntheticEvent } from 'react';
 import { createPortal } from 'react-dom';
 
-import type { CommentThread, ReviewWidget } from '../../types/diff';
-import { CommentForm } from '../components/CommentForm';
-import { CommentThreadCard } from '../components/CommentThreadCard';
-import { centered, FloatingWindow } from '../components/FloatingWindow';
+import type { ReviewWidget } from '../../types/diff';
+import { CommentForm } from '../comments/CommentForm';
+import { CommentThreadCard } from '../comments/CommentThreadCard';
+import { centered, FloatingWindow } from '../shared/FloatingWindow';
 
 import type { WidgetComments } from './ReviewOverview';
 
-/** The page elements that take comments. */
 const BLOCK_SELECTOR = 'h1, h2, h3, p, li, tr, figure, pre';
 const SNAPSHOT_LENGTH = 300;
 
-/** Returns true if the widget is a plan page, which opens from the Plan button rather than the overview. */
 export function isPlanWidget(widget: ReviewWidget): boolean {
   return widget.type === 'html';
 }
 
-/** Returns the file path comments on a plan page are stored under, `plan:` followed by the page title. */
 export function planThreadPath(plan: ReviewWidget, index: number): string {
   return `plan:${planLabel(plan, index)}`;
 }
 
-/**
- * Numbers a page's commentable blocks in document order from 1 and returns them. A block inside
- * another block, such as a paragraph in a list item, is left out.
- */
 export function numberPlanBlocks(doc: Document): HTMLElement[] {
   const blocks = [...doc.querySelectorAll<HTMLElement>(BLOCK_SELECTOR)].filter(
     (block) => !block.parentElement?.closest(BLOCK_SELECTOR),
@@ -35,18 +29,15 @@ export function numberPlanBlocks(doc: Document): HTMLElement[] {
   return blocks;
 }
 
-/** Which page to open on, and the block to scroll to once it loads. */
 export type PlanFocus = { page: number; line?: number };
 
 type PlanModalProps = {
   plans: ReviewWidget[];
   onClose: () => void;
-  /** Thread actions, so the page's blocks take comments. */
   comments?: WidgetComments;
   focus?: PlanFocus;
 };
 
-/** Shows the review's plan pages in a window over the diff, one tab per page, with their comments beside them. */
 export function PlanModal({ plans, onClose, comments, focus }: PlanModalProps) {
   const [selected, setSelected] = useState(focus?.page ?? 0);
   const [frameDoc, setFrameDoc] = useState<Document | null>(null);
@@ -62,7 +53,6 @@ export function PlanModal({ plans, onClose, comments, focus }: PlanModalProps) {
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      // Escape in a comment box cancels the comment rather than closing the plan.
       if (event.key === 'Escape' && !(event.target instanceof HTMLTextAreaElement)) {
         event.stopPropagation();
         onClose();
@@ -98,7 +88,6 @@ export function PlanModal({ plans, onClose, comments, focus }: PlanModalProps) {
     }
   };
 
-  // Rendered into the body so no sticky header or diagram toolbar in the page can sit above it.
   return createPortal(
     <FloatingWindow
       label={planLabel(active, activeIndex)}
@@ -117,7 +106,6 @@ export function PlanModal({ plans, onClose, comments, focus }: PlanModalProps) {
       onClose={onClose}
     >
       <div className="flex h-full min-h-0">
-        {/* No scripts in the page run, and its links stay inside the frame or open a new tab. */}
         <iframe
           title={planLabel(active, activeIndex)}
           srcDoc={active.source}
@@ -172,10 +160,6 @@ export function PlanModal({ plans, onClose, comments, focus }: PlanModalProps) {
   );
 }
 
-/**
- * Numbers the page's blocks and shows a + button beside the hovered one. Pressing it calls onAdd
- * with the block's number and its trimmed text, cut to 300 characters.
- */
 function attachBlockComments(doc: Document, onAdd: (line: number, snapshot: string) => void) {
   const style = doc.createElement('style');
   style.textContent = frameStyle();
@@ -198,7 +182,6 @@ function attachBlockComments(doc: Document, onAdd: (line: number, snapshot: stri
     window.clearTimeout(hideTimer);
     if (event.target === button) return;
     const block = (event.target as Element).closest<HTMLElement>('[data-reins-block]');
-    // A short delay lets the pointer cross the gap between a block and its button.
     if (!block) {
       hideTimer = window.setTimeout(hide, 300);
       return;
@@ -219,7 +202,6 @@ function attachBlockComments(doc: Document, onAdd: (line: number, snapshot: stri
   });
 }
 
-/** Builds the frame's style for the + button, commented blocks and the highlight, in the app's comment colours. */
 function frameStyle(): string {
   const app = getComputedStyle(document.documentElement);
   function color(name: string, fallback: string): string {
@@ -237,7 +219,6 @@ function frameStyle(): string {
   `;
 }
 
-/** Scrolls the page to a block and outlines it for a moment. If the block is missing, does nothing. */
 function flashBlock(doc: Document, line: number) {
   const block = doc.querySelector<HTMLElement>(`[data-reins-block="${line}"]`);
   if (!block) return;
@@ -246,7 +227,6 @@ function flashBlock(doc: Document, line: number) {
   window.setTimeout(() => block.removeAttribute('data-reins-flash'), 1500);
 }
 
-/** The block a thread points at. */
 function threadLine(thread: CommentThread): number {
   return Array.isArray(thread.line) ? thread.line[0] : thread.line;
 }

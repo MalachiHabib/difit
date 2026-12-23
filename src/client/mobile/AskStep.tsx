@@ -1,19 +1,20 @@
+import type { RoundContent, ThreadHistory } from '../rounds/rounds';
+import type { Message } from '../../review/model';
 import { lazy, Suspense } from 'react';
 
-import type { DiffCommentMessage, DiffLine } from '../../types/diff';
-import { CommentBodyRenderer } from '../components/CommentBodyRenderer';
-import { DeleteButton } from '../components/DeleteButton';
-import { useAskChunks } from '../components/RoundAsks';
-import { viewIdsOf } from '../components/RoundParts';
-import type { RoundContent, ThreadHistory } from '../hooks/useRounds';
-import { viewsNamed, type Ask, type FollowUp } from '../utils/askReview';
-import { isAgentStarted } from '../utils/threadTurn';
+import type { DiffLine } from '../../types/diff';
+import { CommentBodyRenderer } from '../comments/CommentBodyRenderer';
+import { DeleteButton } from '../shared/DeleteButton';
+import { useAskChunks } from '../rounds/useAskChunks';
+import { viewIdsOf } from '../rounds/RoundParts';
+import { viewsNamed, type Ask, type FollowUp } from '../rounds/askReview';
+import { isAgentStarted } from '../comments/threadTurn';
 
-import { Block, CodeLines, type SyntaxTheme } from './ui';
+import { CodeLines } from '../syntax/CodeLines';
+import { Block, type SyntaxTheme } from './ui';
 
 const InlineDiagram = lazy(() => import('../widgets/InlineDiagram'));
 
-/** What you asked, what came back, and the code it changed. */
 export function AskStep({
   ask,
   content,
@@ -30,7 +31,6 @@ export function AskStep({
   history: ThreadHistory | undefined;
   syntaxTheme?: SyntaxTheme;
   followUp: FollowUp | undefined;
-  /** The diagrams as the round left them. */
   diagrams?: string;
   isLatest: boolean;
   onTap: (line: DiffLine) => void;
@@ -40,14 +40,12 @@ export function AskStep({
   const file = part.thread.file;
   const { chunks } = useAskChunks(ask, content, history);
   const known = viewIdsOf(diagrams);
-  // Only what the reply points at: a phone has no room for diagrams nobody mentioned.
   const views = part.replies
     .flatMap((reply) => viewsNamed(reply.body, known))
     .filter((id, index, all) => all.indexOf(id) === index);
-  // Your part of a thread the agent started is an answer, so it needs what it answers.
   const opening = isAgentStarted(part.thread) ? part.thread.messages[0] : undefined;
   const hasCode = chunks !== null && chunks.length > 0;
-  const said = (message: DiffCommentMessage) => (
+  const said = (message: Message) => (
     <div key={message.id} className="flex items-start gap-2">
       <div className="min-w-0 flex-1">
         <CommentBodyRenderer body={message.body} syntaxTheme={syntaxTheme} />
