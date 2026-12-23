@@ -1,20 +1,16 @@
 # <img src="public/logo.svg" alt="reins" height="88" />
 
-A local diff viewer for reviewing changes together with a coding agent. The agent opens a review
-with questions on the lines that need a decision; you answer inline, press **Send**, and
-watch it act. One hub window shows every running review.
-
-reins is a toolbox, not a workflow. How you work (base branch, branch names, diagrams, commits,
-pushing) lives in your repo's own agent instructions, not in reins.
+A local review tool to stay in control while creating software with a coding agent(s).
 
 ## Install
 
 ```sh
 pnpm install && pnpm build
-npm link   # puts `reins` on your PATH
+npm link
 ```
 
 Then give your agent the skills that teach it to run a review:
+(or create your own...)
 
 ```sh
 npx skills add MalachiHabib/reins
@@ -35,9 +31,7 @@ To run while developing, run `pnpm dev`.
 
 ## Settings
 
-- `REINS_HUB_PORT`: the hub's port.
-- `REINS_EDITOR` or `EDITOR`: a preset id (`vscode`, `jetbrains`, `zed`, ...) or a command like
-  `nvim` for **Open in editor**. The settings page overrides it.
+- `REINS_HUB_PORT`: the hub's port (default `4960`).
 - `REINS_CONFIG_DIR`: where settings and running sessions are kept (default `~/.reins`).
 
 ## License
