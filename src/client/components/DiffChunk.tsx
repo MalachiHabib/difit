@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useMemo, memo, useContext } from 'react';
+import React, { useState, useMemo, memo } from 'react';
 
 import {
   type DiffChunk as DiffChunkType,
@@ -11,13 +11,13 @@ import {
 } from '../../types/diff';
 import { DEFAULT_DIFF_VIEW_MODE } from '../../utils/diffMode';
 import { type CursorPosition } from '../hooks/keyboardNavigation';
+import { threadsOnLine, useLineCommenting, type CommentTrigger } from '../hooks/useLineCommenting';
 import {
   computeWordLevelDiff,
   shouldComputeWordDiff,
   type DiffSegment,
 } from '../utils/wordLevelDiff';
 
-import { LookContext } from '../contexts/LookContext';
 import { CommentForm } from './CommentForm';
 import { CommentThreadCard } from './CommentThreadCard';
 import { DiffLineRow } from './DiffLineRow';
@@ -49,16 +49,18 @@ interface DiffChunkProps {
     lineIndex: number,
     side: 'left' | 'right',
   ) => void;
-  commentTrigger?: {
-    fileIndex: number;
-    chunkIndex: number;
-    lineIndex: number;
-  } | null;
+  commentTrigger?: CommentTrigger | null;
   onCommentTriggerHandled?: () => void;
   filename?: string;
   /** The chunk is a whole file: plain source in one column, whatever the diff layout. */
   isWholeFile?: boolean;
 }
+
+// Every line has one row, so a comment asked for on it goes there.
+const placeOf = (line: DiffLine): LineSelection | null => {
+  const lineNumber = line.newLineNumber || line.oldLineNumber;
+  return lineNumber ? { side: line.type === 'delete' ? 'old' : 'new', lineNumber } : null;
+};
 
 /** One chunk of a diff, in the layout the reviewer chose. */
 export const DiffChunk = memo(function DiffChunk({
@@ -90,242 +92,43 @@ function UnifiedDiffChunk({
   filename,
   isWholeFile = false,
 }: DiffChunkProps) {
-  const [startLine, setStartLine] = useState<number | null>(null);
-  const [endLine, setEndLine] = useState<number | null>(null);
-  const [dragSide, setDragSide] = useState<DiffSide | null>(null);
-  const [isDragging, setIsDragging] = useState(false);
-  const [commentingLine, setCommentingLine] = useState<{
-    side: DiffSide;
-    lineNumber: LineNumber;
-  } | null>(null);
-  const [selectionAnchor, setSelectionAnchor] = useState<{
-    side: DiffSide;
-    lineNumber: number;
-  } | null>(null);
+  const {
+    dragRange,
+    commentRange,
+    setSelectionAnchor,
+    openRangeComment,
+    handleCommentButtonMouseDown,
+    dragTo,
+    formProps,
+  } = useLineCommenting({
+    lines: chunk.lines,
+    filename,
+    onAddComment,
+    commentTrigger,
+    onCommentTriggerHandled,
+    placeOf,
+  });
   const [hoveredLine, setHoveredLine] = useState<number | null>(null);
-
-  // Handle comment trigger from keyboard navigation
-  useEffect(() => {
-    if (commentTrigger?.lineIndex !== undefined) {
-      const line = chunk.lines[commentTrigger.lineIndex];
-      if (line) {
-        const lineNumber = line.newLineNumber || line.oldLineNumber;
-        const side: DiffSide = line.type === 'delete' ? 'old' : 'new';
-        if (lineNumber) {
-          setCommentingLine({ side, lineNumber });
-          onCommentTriggerHandled?.();
-        }
-      }
-    }
-  }, [commentTrigger, chunk.lines, onCommentTriggerHandled]);
-
-  const handleAddComment = useCallback(
-    (side: DiffSide, lineNumber: LineNumber) => {
-      if (commentingLine?.side === side && commentingLine?.lineNumber === lineNumber) {
-        setCommentingLine(null);
-      } else {
-        setCommentingLine({ side, lineNumber });
-      }
-    },
-    [commentingLine],
-  );
-
-  const getCommentLineFromAnchor = (selection: LineSelection): LineNumber => {
-    if (!selectionAnchor || selectionAnchor.side !== selection.side) {
-      return selection.lineNumber;
-    }
-
-    const min = Math.min(selectionAnchor.lineNumber, selection.lineNumber);
-    const max = Math.max(selectionAnchor.lineNumber, selection.lineNumber);
-    return min === max ? selection.lineNumber : [min, max];
-  };
-
-  const openShiftClickComment = (selection: LineSelection) => {
-    handleAddComment(selection.side, getCommentLineFromAnchor(selection));
-    setSelectionAnchor(selection);
-  };
-
-  const startCommentDrag = (selection: LineSelection) => {
-    setSelectionAnchor(selection);
-    setStartLine(selection.lineNumber);
-    setEndLine(selection.lineNumber);
-    setDragSide(selection.side);
-    setIsDragging(true);
-  };
-
-  const handleCommentButtonMouseDown = ({
-    isShiftClick,
-    selection,
-  }: {
-    isShiftClick: boolean;
-    selection: LineSelection | null;
-  }) => {
-    if (!selection) return;
-
-    if (isShiftClick) {
-      openShiftClickComment(selection);
-      return;
-    }
-
-    startCommentDrag(selection);
-  };
-
-  const handleRowClick = ({
-    isShiftClick,
-    lineIndex,
-    navigationSide,
-    selection,
-  }: {
-    isShiftClick: boolean;
-    lineIndex: number;
-    navigationSide: 'left' | 'right';
-    selection: LineSelection | null;
-  }) => {
-    if (!selection) {
-      onLineClick?.(fileIndex, chunkIndex, lineIndex, navigationSide);
-      return;
-    }
-
-    if (isShiftClick) {
-      openShiftClickComment(selection);
-      return;
-    }
-
-    setSelectionAnchor(selection);
-    onLineClick?.(fileIndex, chunkIndex, lineIndex, navigationSide);
-  };
-
-  // Global mouse up handler for drag selection: commit the selection wherever
-  // the mouse is released, not only on the comment button itself
-  useEffect(() => {
-    if (!isDragging) {
-      return undefined;
-    }
-
-    const handleGlobalMouseUp = () => {
-      // Defer so the click event fired after mouseup doesn't immediately
-      // close the newly opened (still empty) comment form
-      setTimeout(() => {
-        if (startLine && dragSide) {
-          const actualEndLine = endLine ?? startLine;
-          if (startLine === actualEndLine) {
-            handleAddComment(dragSide, startLine);
-          } else {
-            const min = Math.min(startLine, actualEndLine);
-            const max = Math.max(startLine, actualEndLine);
-            handleAddComment(dragSide, [min, max]);
-          }
-        }
-        setIsDragging(false);
-        setStartLine(null);
-        setEndLine(null);
-        setDragSide(null);
-      }, 0);
-    };
-
-    document.addEventListener('mouseup', handleGlobalMouseUp);
-    return () => {
-      document.removeEventListener('mouseup', handleGlobalMouseUp);
-    };
-  }, [isDragging, startLine, endLine, dragSide, handleAddComment]);
-
-  const openLook = useContext(LookContext);
-  // Removed lines aren't in the code any more, so there's nothing to look at.
-  const handleLook =
-    openLook && filename && commentingLine?.side === 'new'
-      ? (question: string) => {
-          const { lineNumber } = commentingLine;
-          const [start, end] =
-            typeof lineNumber === 'number' ? [lineNumber, lineNumber] : lineNumber;
-          openLook({ file: filename, start, end }, question);
-        }
-      : undefined;
-
-  const handleCancelComment = useCallback(() => {
-    setCommentingLine(null);
-  }, []);
-
-  // Get the code content for the selected lines (for suggestion feature)
-  const getSelectedCodeContent = useCallback((): string => {
-    if (!commentingLine) return '';
-
-    const { side, lineNumber } = commentingLine;
-    const lines = chunk.lines;
-
-    if (typeof lineNumber === 'number') {
-      // Single line
-      const line = lines.find((l) =>
-        side === 'old' ? l.oldLineNumber === lineNumber : l.newLineNumber === lineNumber,
-      );
-      return line?.content ?? '';
-    } else {
-      // Range of lines
-      const [start, end] = lineNumber;
-      const selectedLines = lines.filter((l) => {
-        const ln = side === 'old' ? l.oldLineNumber : l.newLineNumber;
-        return ln !== undefined && ln >= start && ln <= end;
-      });
-      return selectedLines.map((l) => l.content ?? '').join('\n');
-    }
-  }, [commentingLine, chunk.lines]);
-
-  const handleSubmitComment = useCallback(
-    async (body: string) => {
-      if (commentingLine !== null) {
-        const codeContent = getSelectedCodeContent();
-        await onAddComment(commentingLine.lineNumber, body, codeContent, commentingLine.side);
-        setCommentingLine(null);
-      }
-    },
-    [commentingLine, onAddComment, getSelectedCodeContent],
-  );
-
-  const getThreadsForLine = (lineNumber: number, side: DiffSide) => {
-    return threads
-      .filter((thread) => {
-        const lineMatches = Array.isArray(thread.line)
-          ? thread.line[1] === lineNumber
-          : thread.line === lineNumber;
-        const sideMatches = !thread.side || thread.side === side;
-        return lineMatches && sideMatches;
-      })
-      .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
-  };
 
   const getSelectedLineStyle = (lineNumber: number | undefined, side: DiffSide): string => {
     if (!lineNumber) {
       return '';
     }
 
-    // Show selection during drag
-    if (isDragging && startLine && endLine) {
-      const min = Math.min(startLine, endLine);
-      const max = Math.max(startLine, endLine);
-      if (lineNumber >= min && lineNumber <= max) {
-        let classes = 'drag-selected';
-        // Add top border for first line
-        if (lineNumber === min) {
-          classes += ' drag-selected-first';
-        }
-        // Add bottom border for last line
-        if (lineNumber === max) {
-          classes += ' drag-selected-last';
-        }
-        return classes;
-      }
+    // Show selection during drag, on either side: the two share one column
+    if (dragRange && lineNumber >= dragRange.start && lineNumber <= dragRange.end) {
+      const first = lineNumber === dragRange.start ? ' drag-selected-first' : '';
+      const last = lineNumber === dragRange.end ? ' drag-selected-last' : '';
+      return `drag-selected${first}${last}`;
     }
 
     // Show selection for existing comment
-    if (commentingLine && commentingLine.side === side) {
-      const start = Array.isArray(commentingLine.lineNumber)
-        ? commentingLine.lineNumber[0]
-        : commentingLine.lineNumber;
-      const end = Array.isArray(commentingLine.lineNumber)
-        ? commentingLine.lineNumber[1]
-        : commentingLine.lineNumber;
-      if (lineNumber >= start && lineNumber <= end) {
-        return 'comment-selected';
-      }
+    if (
+      commentRange?.side === side &&
+      lineNumber >= commentRange.start &&
+      lineNumber <= commentRange.end
+    ) {
+      return 'comment-selected';
     }
 
     return '';
@@ -400,12 +203,6 @@ function UnifiedDiffChunk({
           {chunk.lines.map((line, index) => {
             const currentLineNumber = line.newLineNumber || line.oldLineNumber || 0;
             const currentLineSide: DiffSide = line.type === 'delete' ? 'old' : 'new';
-            const formTargetLineNumber = commentingLine
-              ? Array.isArray(commentingLine.lineNumber)
-                ? commentingLine.lineNumber[1]
-                : commentingLine.lineNumber
-              : null;
-
             // Determine which line number and side to use for fetching comments
             // Delete lines: use oldLineNumber and 'old' side
             // Add/normal lines: use newLineNumber and 'new' side
@@ -413,7 +210,7 @@ function UnifiedDiffChunk({
               line.type === 'delete' ? line.oldLineNumber : line.newLineNumber;
             const commentSide: DiffSide = line.type === 'delete' ? 'old' : 'new';
             const lineThreads = commentLineNumber
-              ? getThreadsForLine(commentLineNumber, commentSide)
+              ? threadsOnLine(threads, commentLineNumber, commentSide)
               : [];
             // Generate ID for all lines to match the format used in useKeyboardNavigation
             const baseLineId = `file-${fileIndex}-chunk-${chunkIndex}-line-${index}`;
@@ -444,23 +241,9 @@ function UnifiedDiffChunk({
                   }}
                   onMouseLeave={() => setHoveredLine(null)}
                   onMouseMove={() => {
-                    if (isDragging && startLine) {
-                      const lineNumber = line.newLineNumber || line.oldLineNumber;
-                      if (lineNumber) {
-                        setEndLine(lineNumber);
-                      }
-                    }
+                    if (currentLineNumber) dragTo(currentLineNumber);
                   }}
-                  onCommentButtonMouseDown={(e) => {
-                    e.stopPropagation();
-                    if (e.shiftKey) {
-                      e.preventDefault();
-                    }
-                    handleCommentButtonMouseDown({
-                      isShiftClick: e.shiftKey,
-                      selection,
-                    });
-                  }}
+                  onCommentButtonMouseDown={(e) => handleCommentButtonMouseDown(e, selection)}
                   syntaxTheme={syntaxTheme}
                   filename={filename}
                   diffSegments={wordLevelDiffMap.get(index)}
@@ -472,12 +255,12 @@ function UnifiedDiffChunk({
                     if (e.shiftKey) {
                       e.preventDefault();
                     }
-                    handleRowClick({
-                      isShiftClick: e.shiftKey,
-                      lineIndex: index,
-                      navigationSide: side,
-                      selection,
-                    });
+                    if (selection && e.shiftKey) {
+                      openRangeComment(selection);
+                      return;
+                    }
+                    if (selection) setSelectionAnchor(selection);
+                    onLineClick?.(fileIndex, chunkIndex, index, side);
                   }}
                 />
 
@@ -501,21 +284,13 @@ function UnifiedDiffChunk({
                   </tr>
                 ))}
 
-                {commentingLine &&
-                  commentingLine.side === currentLineSide &&
-                  formTargetLineNumber === currentLineNumber && (
+                {commentRange?.side === currentLineSide &&
+                  commentRange.end === currentLineNumber && (
                     <tr className="bg-[var(--bg-secondary)]">
                       <td colSpan={columnCount} className="p-0">
                         <div className="flex justify-center">
                           <div className="w-full">
-                            <CommentForm
-                              onSubmit={handleSubmitComment}
-                              onCancel={handleCancelComment}
-                              onLook={handleLook}
-                              selectedCode={getSelectedCodeContent()}
-                              syntaxTheme={syntaxTheme}
-                              filename={filename}
-                            />
+                            <CommentForm {...formProps} syntaxTheme={syntaxTheme} />
                           </div>
                         </div>
                       </td>

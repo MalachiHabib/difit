@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import type { ReactNode } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
 import type { CommentThread, DiffChunk as DiffChunkData } from '../../types/diff';
@@ -219,6 +219,59 @@ describe('DiffChunk range comments', () => {
         'new',
       );
     });
+  });
+});
+
+describe.each(['unified', 'split'] as const)('DiffChunk in the %s layout', (mode) => {
+  const renderChunk = (props: Partial<ComponentProps<typeof DiffChunk>>) =>
+    renderWithProviders(
+      <DiffChunk
+        chunk={testChunk}
+        chunkIndex={0}
+        threads={[]}
+        onAddComment={asyncNoop}
+        onRemoveThread={noop}
+        onReplyToThread={asyncNoop}
+        onRemoveMessage={noop}
+        onUpdateMessage={noop}
+        filename="src/example.ts"
+        mode={mode}
+        {...props}
+      />,
+    );
+
+  it('comments on the lines dragged over, from either end', async () => {
+    const onAddComment = vi.fn().mockResolvedValue(undefined);
+    const { container } = renderChunk({ onAddComment });
+    const rows = container.querySelectorAll('[data-diff-line-row="true"]');
+    const cell = (row: number) => rows[row]!.children[mode === 'split' ? 2 : 1]!;
+
+    fireEvent.mouseEnter(cell(2));
+    fireEvent.mouseOver(cell(2));
+    fireEvent.mouseDown(screen.getByRole('button', { name: 'Add a comment' }));
+    fireEvent.mouseMove(cell(0));
+    fireEvent.mouseUp(document);
+
+    fireEvent.change(await screen.findByRole('textbox'), { target: { value: 'All of it' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+    await waitFor(() =>
+      expect(onAddComment).toHaveBeenCalledWith([10, 12], 'All of it', expect.any(String), 'new'),
+    );
+  });
+
+  it('takes a keyboard comment on a removed line only where the line has a row of its own', () => {
+    const onCommentTriggerHandled = vi.fn();
+    const removed: DiffChunkData = {
+      ...testChunk,
+      lines: [{ type: 'delete', content: 'gone', oldLineNumber: 10 }],
+    };
+    renderChunk({
+      chunk: removed,
+      commentTrigger: { fileIndex: 0, chunkIndex: 0, lineIndex: 0 },
+      onCommentTriggerHandled,
+    });
+    expect(screen.queryAllByRole('textbox')).toHaveLength(mode === 'unified' ? 1 : 0);
+    expect(onCommentTriggerHandled).toHaveBeenCalled();
   });
 });
 
