@@ -20,10 +20,6 @@ jobs:
       matrix:
         script: [check, format, knip, test, build]
     steps:
-      - name: put the workspace in memory, as the disk is slow
-        run: |
-          sudo mount -t tmpfs -o "size=4G,mode=755,uid=$(id -u),gid=$(id -g)" tmpfs "$RUNNER_WORKSPACE"
-          mkdir "$GITHUB_WORKSPACE"
       - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
