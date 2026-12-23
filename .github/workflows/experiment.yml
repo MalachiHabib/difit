@@ -4,31 +4,30 @@ on:
 permissions:
   contents: read
 jobs:
-  race:
-    name: ${{ matrix.v }}-${{ matrix.n }}
+  go:
+    name: ${{ matrix.name }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     strategy:
       fail-fast: false
       matrix:
-        v: [pnpm, pnpm-ram, pnpm-warm, bun, deno, npm]
-        n: [1, 2]
+        include:
+          - { name: check, run: pnpm run check }
+          - { name: rest, run: "pnpm run --no-bail --aggregate-output '/^(format|knip|build)$/'" }
+          - { name: test1, run: pnpm test --maxWorkers=4 --shard=1/2 }
+          - { name: test2, run: pnpm test --maxWorkers=4 --shard=2/2 }
+          - { name: bench1, run: bash .github/experiment.sh }
+          - { name: bench2, run: bash .github/experiment.sh }
     steps:
+      - name: ram
+        run: sudo mount -t tmpfs -o size=8g,uid=$(id -u) tmpfs "$RUNNER_WORKSPACE" && mkdir -p "$GITHUB_WORKSPACE"
+        working-directory: /
       - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
-      - run: bash .github/experiment.sh ${{ matrix.v }}
-  nmcache:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/cache@v5
-        with:
-          path: node_modules
-          key: exp-nm-${{ hashFiles('pnpm-lock.yaml') }}
-        id: c
-      - run: bash .github/experiment.sh nmcache
+      - name: setup
+        run: bash .github/setup.sh
+      - name: run
+        run: ${{ matrix.run }}
         env:
-          HIT: ${{ steps.c.outputs.cache-hit }}
+          TMPDIR: /dev/shm
