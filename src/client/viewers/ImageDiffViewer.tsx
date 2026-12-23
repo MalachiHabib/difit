@@ -124,7 +124,7 @@ export function ImageDiffViewer({
       <div className="bg-github-bg-primary p-4">
         <div className="text-center">
           <div className="mb-2">
-            <span className="text-github-accent font-medium">Added Image</span>
+            <span className="text-diff-addition-text font-medium">Added Image</span>
           </div>
           <div className="inline-block border border-github-border rounded-md p-4 bg-github-bg-secondary">
             <div className="text-github-text-muted mb-2" style={{ fontSize: '14px' }}>

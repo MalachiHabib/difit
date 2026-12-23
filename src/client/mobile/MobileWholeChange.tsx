@@ -65,7 +65,7 @@ export function MobileWholeChange({
               )}
             </span>
             <span className="shrink-0 font-mono text-[13px]">
-              <span className="text-github-accent">+{file.additions}</span>{' '}
+              <span className="text-diff-addition-text">+{file.additions}</span>{' '}
               <span className="text-github-danger">−{file.deletions}</span>
             </span>
           </button>

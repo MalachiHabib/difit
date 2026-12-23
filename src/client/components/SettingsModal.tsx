@@ -3,10 +3,10 @@ import { useState, useEffect } from 'react';
 import { useHotkeysContext } from 'react-hotkeys-hook';
 
 import type { DiffViewMode } from '../../types/diff';
-import type { ColorVisionMode } from '../utils/appearanceTheme';
+import type { ColorVisionMode, Palette } from '../utils/appearanceTheme';
 import { formatAutoViewedPatterns, parseAutoViewedPatterns } from '../utils/autoViewedPatterns';
 import {
-  getFallbackSyntaxTheme,
+  getDefaultSyntaxTheme,
   getThemesForResolvedTheme,
   isSyntaxThemeForResolvedTheme,
 } from '../utils/themeLoader';
@@ -17,6 +17,7 @@ interface AppearanceSettings {
   fontSize: number;
   fontFamily: string;
   theme: 'light' | 'dark' | 'auto';
+  palette: Palette;
   syntaxTheme: string;
   colorVision: ColorVisionMode;
   autoViewedPatterns: string[];
@@ -38,6 +39,7 @@ const DEFAULT_SETTINGS: AppearanceSettings = {
   fontFamily:
     '-apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif',
   theme: 'light',
+  palette: 'github',
   syntaxTheme: 'github',
   colorVision: 'normal',
   autoViewedPatterns: [],
@@ -58,6 +60,11 @@ const FONT_FAMILIES = [
 const DIFF_MODES: { id: DiffViewMode; label: string }[] = [
   { id: 'split', label: 'Side by side' },
   { id: 'unified', label: 'One column' },
+];
+
+const PALETTES: { id: Palette; label: string }[] = [
+  { id: 'github', label: 'GitHub' },
+  { id: 'zed', label: 'Zed Gruvbox' },
 ];
 
 const COLOR_VISION_MODES = [
@@ -141,15 +148,21 @@ export function SettingsModal({
 
     const isCurrentThemeValid = isSyntaxThemeForResolvedTheme(settings.syntaxTheme, effectiveTheme);
 
-    // If current theme becomes invalid, auto-select first item
+    // If current theme becomes invalid, auto-select the palette's own
     if (!isCurrentThemeValid) {
-      const firstTheme = getFallbackSyntaxTheme(effectiveTheme);
-      if (firstTheme) {
-        newSettings.syntaxTheme = firstTheme.id;
-      }
+      newSettings.syntaxTheme = getDefaultSyntaxTheme(effectiveTheme, settings.palette);
     }
 
     onSettingsChange(newSettings);
+  };
+
+  /** Switches the palette, and the syntax theme with it so the code matches. */
+  const handlePaletteChange = (palette: Palette) => {
+    onSettingsChange({
+      ...settings,
+      palette,
+      syntaxTheme: getDefaultSyntaxTheme(getCurrentTheme(), palette),
+    });
   };
 
   const handleReset = () => {
@@ -159,6 +172,7 @@ export function SettingsModal({
         fontSize: DEFAULT_SETTINGS.fontSize,
         fontFamily: DEFAULT_SETTINGS.fontFamily,
         theme: DEFAULT_SETTINGS.theme,
+        palette: DEFAULT_SETTINGS.palette,
         syntaxTheme: DEFAULT_SETTINGS.syntaxTheme,
         colorVision: DEFAULT_SETTINGS.colorVision,
       });
@@ -279,6 +293,29 @@ export function SettingsModal({
                         }`}
                       >
                         {theme.charAt(0).toUpperCase() + theme.slice(1)}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-github-text-primary mb-2">
+                    Palette
+                  </label>
+                  <div className="flex gap-2">
+                    {PALETTES.map((palette) => (
+                      <button
+                        key={palette.id}
+                        type="button"
+                        onClick={() => handlePaletteChange(palette.id)}
+                        aria-pressed={settings.palette === palette.id}
+                        className={`px-3 py-2 text-sm rounded border transition-colors ${
+                          settings.palette === palette.id
+                            ? 'bg-github-accent text-white border-github-accent'
+                            : 'bg-github-bg-tertiary text-github-text-secondary border-github-border hover:text-github-text-primary'
+                        }`}
+                      >
+                        {palette.label}
                       </button>
                     ))}
                   </div>
@@ -415,7 +452,7 @@ export function SettingsModal({
           </button>
           <button
             onClick={onClose}
-            className="px-4 py-2 text-sm bg-github-accent text-white rounded hover:bg-green-600"
+            className="px-4 py-2 text-sm bg-github-accent text-white rounded hover:opacity-90"
           >
             Close
           </button>

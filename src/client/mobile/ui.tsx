@@ -154,7 +154,7 @@ export function BigText(props: ComponentProps<'textarea'>) {
 }
 
 const LINE_TONES: Partial<Record<DiffLine['type'], string>> = {
-  add: 'border-github-accent bg-diff-addition-bg',
+  add: 'border-diff-addition-border bg-diff-addition-bg',
   delete: 'border-github-danger bg-diff-deletion-bg',
 };
 
