@@ -1,7 +1,7 @@
 const OPEN_DIAGRAM = 'reins:open-diagram';
 
 /** Which diagram view to open, and for an earlier round, the diagram source as it was then. */
-export type OpenDiagramRequest = { viewId: string; source?: string; label?: string };
+export type OpenDiagramRequest = { viewId: string; source?: string };
 
 /** Opens a diagram view in a floating window, the same as its ◇ Diagram chip on the code. */
 export function openDiagram(request: OpenDiagramRequest) {
@@ -44,15 +44,5 @@ export function diagramChanges(before: string, after: string) {
     if (!old.has(id)) added.push(id);
     else if (old.get(id) !== text) changed.push(id);
   }
-  // A change to the model outside any view can change every view; show it as one line.
-  const modelChanged =
-    stripViews(before).replace(/\s+/g, ' ').trim() !==
-    stripViews(after).replace(/\s+/g, ' ').trim();
-  return { added, changed, modelChanged };
-}
-
-function stripViews(source: string) {
-  let rest = source;
-  for (const text of viewsOf(source).values()) rest = rest.replace(text, '');
-  return rest.replace(/^\s*\/\/.*$/gm, '');
+  return { added, changed };
 }

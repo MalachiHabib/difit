@@ -1,5 +1,4 @@
 import { type DiffFile } from '../../types/diff';
-export { getLanguageFromPath } from './languageDetection';
 
 /**
  * Generate SHA-256 hash of diff content
@@ -38,10 +37,7 @@ export function getDiffContentForHashing(file: DiffFile): string {
   // Create a stable string representation of the diff
   const chunks = file.chunks
     .map((chunk) => {
-      const lines = chunk.lines
-        .filter((line) => line.type !== 'hunk' && line.type !== 'header')
-        .map((line) => `${line.type}:${line.content}`)
-        .join('\n');
+      const lines = chunk.lines.map((line) => `${line.type}:${line.content}`).join('\n');
       return `${chunk.header}\n${lines}`;
     })
     .join('\n\n');

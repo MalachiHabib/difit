@@ -29,25 +29,11 @@ type TooltipChildProps = HTMLAttributes<HTMLElement> & {
 interface TooltipProps {
   content: ReactNode;
   children: ReactElement<TooltipChildProps>;
-  placement?: 'top' | 'bottom' | 'left' | 'right';
-  className?: string;
 }
 
-const getClosedTransform = (side: string) => {
-  if (side === 'top') {
-    return 'translateY(4px)';
-  }
-
-  if (side === 'bottom') {
-    return 'translateY(-4px)';
-  }
-
-  if (side === 'left') {
-    return 'translateX(4px)';
-  }
-
-  return 'translateX(-4px)';
-};
+// Opens above its trigger, or below when there's no room above.
+const getClosedTransform = (side: string) =>
+  side === 'top' ? 'translateY(4px)' : 'translateY(-4px)';
 
 const assignRef = <T,>(ref: Ref<T> | undefined, value: T | null) => {
   if (typeof ref === 'function') {
@@ -60,14 +46,14 @@ const assignRef = <T,>(ref: Ref<T> | undefined, value: T | null) => {
   }
 };
 
-export function Tooltip({ content, children, placement = 'top', className = '' }: TooltipProps) {
+export function Tooltip({ content, children }: TooltipProps) {
   const [isOpen, setIsOpen] = useState(false);
   const tooltipId = useId();
 
   const { refs, floatingStyles, context } = useFloating({
     open: isOpen,
     onOpenChange: setIsOpen,
-    placement,
+    placement: 'top',
     middleware: [offset(8), flip(), shift({ padding: 8 })],
     whileElementsMounted: autoUpdate,
   });
@@ -104,12 +90,6 @@ export function Tooltip({ content, children, placement = 'top', className = '' }
     ...childProps,
     'aria-describedby': isOpen ? tooltipId : undefined,
   });
-  const contentClassName = [
-    'w-64 rounded-md border border-github-border bg-github-bg-primary px-3 py-2 text-xs text-github-text-primary',
-    className,
-  ]
-    .filter(Boolean)
-    .join(' ');
 
   return (
     <>
@@ -129,7 +109,10 @@ export function Tooltip({ content, children, placement = 'top', className = '' }
             style={floatingStyles}
             className="z-[60]"
           >
-            <div style={transitionStyles} className={contentClassName}>
+            <div
+              style={transitionStyles}
+              className="w-64 rounded-md border border-github-border bg-github-bg-primary px-3 py-2 text-xs text-github-text-primary"
+            >
               {content}
             </div>
           </div>

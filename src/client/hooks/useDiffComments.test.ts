@@ -36,8 +36,8 @@ vi.mock('../services/StorageService', () => ({
   },
 }));
 
-// Mock diffUtils
-vi.mock('../utils/diffUtils', () => ({
+// Mock languageDetection
+vi.mock('../utils/languageDetection', () => ({
   getLanguageFromPath: vi.fn((path: string) => {
     if (path.endsWith('.ts') || path.endsWith('.tsx')) return 'typescript';
     if (path.endsWith('.js') || path.endsWith('.jsx')) return 'javascript';

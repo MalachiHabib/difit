@@ -773,7 +773,6 @@ function App() {
                     {viewRound === null && activeView === 'overview' && (
                       <div className="min-h-0 flex-1">
                         <ReviewOverview
-                          page
                           widgets={reviewWidgets}
                           files={diffData.files}
                           onOpenFile={openFile}

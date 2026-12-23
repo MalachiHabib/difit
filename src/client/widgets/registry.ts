@@ -11,8 +11,6 @@ export type WidgetProps = {
   /** The files in the diff, so a widget can link to them. */
   files: DiffFile[];
   onOpenFile: (path: string) => void;
-  /** True when shown in the fullscreen view, where the widget should fill its container. */
-  fullscreen?: boolean;
   /** Adds a comment on a line of the widget's source file. Absent when the widget has no file. */
   onComment?: (line: number, body: string) => Promise<void>;
   /** The user's code colours, for widgets that show code. */

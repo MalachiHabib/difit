@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 
-import type { DiffFile, DiffLine } from '../../types/diff';
+import type { DiffFile } from '../../types/diff';
 import { FrontmatterTable } from '../components/FrontmatterTable';
 import { MermaidDiagram } from '../components/MermaidDiagram';
 import { PrismSyntaxHighlighter } from '../components/PrismSyntaxHighlighter';
@@ -70,10 +70,6 @@ const headingStyles = [
   'text-base font-semibold',
 ];
 
-const isDeletionLine = (line: DiffLine) => line.type === 'delete' || line.type === 'remove';
-
-const isContextLine = (line: DiffLine) => line.type === 'normal' || line.type === 'context';
-
 const appendBlockLine = (blocks: PreviewBlock[], type: PreviewBlockType, line: string) => {
   const last = blocks[blocks.length - 1];
   if (last && last.type === type) {
@@ -95,9 +91,7 @@ const buildPreviewBlocks = (chunks: MergedChunk[]): PreviewBlock[] => {
 
   chunks.forEach((chunk) => {
     chunk.lines.forEach((line) => {
-      if (line.type === 'header' || line.type === 'hunk') return;
-
-      if (isDeletionLine(line)) {
+      if (line.type === 'delete') {
         pendingDeletes.push(line.content);
         return;
       }
@@ -111,11 +105,9 @@ const buildPreviewBlocks = (chunks: MergedChunk[]): PreviewBlock[] => {
         return;
       }
 
-      if (isContextLine(line)) {
-        flushDeleteLines(blocks, pendingDeletes);
-        inChange = false;
-        appendBlockLine(blocks, 'context', line.content);
-      }
+      flushDeleteLines(blocks, pendingDeletes);
+      inChange = false;
+      appendBlockLine(blocks, 'context', line.content);
     });
 
     flushDeleteLines(blocks, pendingDeletes);

@@ -18,7 +18,7 @@ export interface DiffChunk {
 }
 
 export interface DiffLine {
-  type: 'add' | 'delete' | 'normal' | 'hunk' | 'remove' | 'context' | 'header';
+  type: 'add' | 'delete' | 'normal';
   content: string;
   oldLineNumber?: number;
   newLineNumber?: number;

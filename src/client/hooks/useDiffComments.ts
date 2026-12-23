@@ -3,7 +3,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { type BaseMode, type DiffCommentThread, type DiffSide } from '../../types/diff';
 import { createId } from '../../utils/createId';
 import { storageService } from '../services/StorageService';
-import { getLanguageFromPath } from '../utils/diffUtils';
+import { getLanguageFromPath } from '../utils/languageDetection';
 import { REVIEWER_AUTHOR } from '../../utils/reviewProtocol';
 
 interface AddThreadParams {

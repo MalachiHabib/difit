@@ -113,7 +113,7 @@ export default function CodeLens({ source, scrollRef, onComment }: Props) {
   // Rounds and replies open views by name; an earlier round brings the diagram as it was then.
   useEffect(
     () =>
-      onOpenDiagram(({ viewId, source: pastSource, label }) => {
+      onOpenDiagram(({ viewId, source: pastSource }) => {
         if (pastSource === undefined || pastSource === source) {
           setOpen((ids) => (ids.includes(viewId) ? ids : [...ids, viewId]));
           return;
@@ -121,7 +121,7 @@ export default function CodeLens({ source, scrollRef, onComment }: Props) {
         setPast((windows) =>
           windows.some((w) => w.viewId === viewId && w.source === pastSource)
             ? windows
-            : [...windows, { viewId, source: pastSource, label: label ?? 'earlier' }],
+            : [...windows, { viewId, source: pastSource }],
         );
       }),
     [source],
@@ -184,7 +184,7 @@ export default function CodeLens({ source, scrollRef, onComment }: Props) {
       ))}
       {past.map((request, index) => (
         <PastLensWindow
-          key={`${request.label}:${request.viewId}`}
+          key={`${request.viewId}:${request.source}`}
           request={request}
           index={open.length + index}
           onClose={() => setPast((windows) => windows.filter((w) => w !== request))}
@@ -223,7 +223,7 @@ function PastLensWindow({
       source={request.source}
       links={links}
       owners={owners}
-      label={request.label}
+      label="earlier"
       onClose={onClose}
     />
   );

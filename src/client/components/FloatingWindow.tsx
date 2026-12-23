@@ -79,8 +79,6 @@ type Props = {
   closeLabel?: string;
   /** Raises the window over other windows. */
   zIndex?: number;
-  /** Highlights the border, for example to show a mode is on. */
-  accent?: boolean;
   children: ReactNode;
 };
 
@@ -95,7 +93,6 @@ export function FloatingWindow({
   onClose,
   closeLabel = 'Close',
   zIndex,
-  accent,
   children,
 }: Props) {
   const [rect, setRect] = useState(initial);
@@ -153,9 +150,7 @@ export function FloatingWindow({
       ref={root}
       role="dialog"
       aria-label={label}
-      className={`fixed z-40 flex flex-col rounded-lg border bg-github-bg-primary shadow-xl ${
-        accent ? 'border-[#a371f7]' : 'border-github-border'
-      }`}
+      className="fixed z-40 flex flex-col rounded-lg border border-github-border bg-github-bg-primary shadow-xl"
       style={{ ...style, zIndex }}
     >
       <div

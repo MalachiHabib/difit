@@ -143,15 +143,12 @@ export function RoundAsks(props: Props) {
 
   const after = content ? (diagramsAfter(content, diagramSource) ?? '') : '';
   const diagrams = useMemo(() => {
-    if (!content || !after) return { views: [], modelChanged: false };
+    if (!content || !after) return [];
     const found = diagramChanges(diagramsAt(content.round) ?? '', after);
-    return {
-      views: [
-        ...found.added.map((id) => ({ id, how: 'added' })),
-        ...found.changed.map((id) => ({ id, how: 'changed' })),
-      ],
-      modelChanged: found.modelChanged,
-    };
+    return [
+      ...found.added.map((id) => ({ id, how: 'added' })),
+      ...found.changed.map((id) => ({ id, how: 'changed' })),
+    ];
   }, [content, after]);
   const also = props.alsoChanged ?? [];
   const fromAgent = content?.fromAgent ?? [];
@@ -161,7 +158,7 @@ export function RoundAsks(props: Props) {
     ...ids,
     ...(fromAgent.length > 0 ? ['agent' as const] : []),
     ...(also.length > 0 ? ['also' as const] : []),
-    ...(diagrams.views.length > 0 ? ['diagrams' as const] : []),
+    ...(diagrams.length > 0 ? ['diagrams' as const] : []),
     'done',
   ];
 
@@ -325,7 +322,7 @@ export function RoundAsks(props: Props) {
               />
             ))}
           </ol>
-          {(fromAgent.length > 0 || also.length > 0 || diagrams.views.length > 0) && (
+          {(fromAgent.length > 0 || also.length > 0 || diagrams.length > 0) && (
             <div className="space-y-0.5 border-t border-github-border px-1.5 py-2">
               {fromAgent.length > 0 && (
                 <RailItem
@@ -343,7 +340,7 @@ export function RoundAsks(props: Props) {
                   label="Also changed"
                 />
               )}
-              {diagrams.views.length > 0 && (
+              {diagrams.length > 0 && (
                 <RailItem
                   isCurrent={current === 'diagrams'}
                   onClick={() => go('diagrams')}
@@ -411,7 +408,7 @@ export function RoundAsks(props: Props) {
             />
           )}
           {current === 'diagrams' && (
-            <DiagramsPane views={diagrams.views} source={after} isCurrent={isLatest} n={n} />
+            <DiagramsPane views={diagrams} source={after} isCurrent={isLatest} n={n} />
           )}
           {current === 'done' && (
             <DonePane

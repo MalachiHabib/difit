@@ -14,18 +14,14 @@ const MARK_LABELS: Record<DiagramMark, string> = {
 };
 
 /** Renders Mermaid diagram text in reins' colours, with nodes linked to changed files and a legend. */
-export function MermaidWidget({ source, files, onOpenFile, fullscreen }: WidgetProps) {
+export function MermaidWidget({ source, files, onOpenFile }: WidgetProps) {
   const [summary, setSummary] = useState<DiagramSummary | null>(null);
 
   return (
-    <div className={fullscreen ? 'flex h-full flex-col' : undefined}>
+    <div className="flex h-full flex-col">
       <MermaidDiagram
         chart={source}
-        className={
-          fullscreen
-            ? 'mermaid-fullscreen min-h-0 flex-1 p-6'
-            : 'p-4 [&_.mermaid-diagram_svg]:mx-auto'
-        }
+        className="mermaid-fullscreen min-h-0 flex-1 p-6"
         onRender={(svg) => setSummary(linkDiagramToFiles(svg, files, onOpenFile))}
       />
       {summary && (summary.marks.length > 0 || summary.hasLinks) && (

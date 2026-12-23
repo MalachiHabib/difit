@@ -41,19 +41,6 @@ describe('ReviewOverview', () => {
     expect(screen.queryByText('A -> B')).not.toBeInTheDocument();
   });
 
-  it('collapses the body and opens a fullscreen dialog that Escape closes', () => {
-    render(<ReviewOverview widgets={widgets} files={[]} onOpenFile={vi.fn()} />);
-
-    fireEvent.click(screen.getByRole('button', { name: /Overview/ }));
-    expect(screen.queryByText('A -> B')).not.toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Open diagram fullscreen' }));
-    expect(screen.getByRole('dialog', { name: 'Module map' })).toBeInTheDocument();
-
-    fireEvent.keyDown(window, { key: 'Escape' });
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-  });
-
   it('switches a diagram to its numbered source and back', () => {
     render(
       <ReviewOverview

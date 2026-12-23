@@ -24,19 +24,14 @@ const parseOnce = (source: string) => {
 /** The smallest zoom at which a box's name can be read on a phone. */
 const READABLE = 0.6;
 
-/**
- * One diagram view drawn in the page, as it was in `source`. Opens in a floating window too.
- * `label` marks a view as it was in an earlier round.
- */
+/** One diagram view drawn in the page, as it was in `source`. Opens in a floating window too. */
 export default function InlineDiagram({
   source,
   viewId,
-  label,
   isCurrent,
 }: {
   source: string;
   viewId: string;
-  label?: string;
   /** The source is the diagrams as they are now, so the window can take comments. */
   isCurrent: boolean;
 }) {
@@ -72,11 +67,10 @@ export default function InlineDiagram({
       <figcaption className="flex items-center gap-2 border-b border-[#a371f7]/30 px-3 py-1.5 text-xs">
         <span className="text-[#a371f7]">◇</span>
         <span className="font-semibold text-github-text-primary">{view?.title ?? viewId}</span>
-        {label && <span className="text-github-text-muted">· {label}</span>}
         <span className="flex-1" />
         <button
           type="button"
-          onClick={() => openDiagram({ viewId, source: isCurrent ? undefined : source, label })}
+          onClick={() => openDiagram({ viewId, source: isCurrent ? undefined : source })}
           className="flex items-center gap-1 rounded px-1.5 py-0.5 max-md:hidden text-github-text-secondary hover:bg-[#a371f7]/15 hover:text-[#a371f7]"
           title="Open in its own window"
         >

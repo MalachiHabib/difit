@@ -60,7 +60,17 @@ interface DiffChunkProps {
   isWholeFile?: boolean;
 }
 
+/** One chunk of a diff, in the layout the reviewer chose. */
 export const DiffChunk = memo(function DiffChunk({
+  mode = DEFAULT_DIFF_VIEW_MODE,
+  isWholeFile = false,
+  ...props
+}: DiffChunkProps) {
+  if (mode === 'split' && !isWholeFile) return <SideBySideDiffChunk {...props} />;
+  return <UnifiedDiffChunk {...props} mode={mode} isWholeFile={isWholeFile} />;
+});
+
+function UnifiedDiffChunk({
   chunk,
   chunkIndex,
   threads,
@@ -70,7 +80,7 @@ export const DiffChunk = memo(function DiffChunk({
   onReplyToThread,
   onRemoveMessage,
   onUpdateMessage,
-  mode = DEFAULT_DIFF_VIEW_MODE,
+  mode,
   syntaxTheme,
   cursor = null,
   fileIndex = 0,
@@ -282,22 +292,6 @@ export const DiffChunk = memo(function DiffChunk({
       .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
   };
 
-  const getCommentLayout = (line: DiffLine): 'left' | 'right' | 'full' => {
-    // In unified mode and for a whole file, always use full width for comments
-    if (mode === 'unified' || isWholeFile) {
-      return 'full';
-    }
-
-    switch (line.type) {
-      case 'delete':
-        return 'left';
-      case 'add':
-        return 'right';
-      default:
-        return 'full';
-    }
-  };
-
   const getSelectedLineStyle = (lineNumber: number | undefined, side: DiffSide): string => {
     if (!lineNumber) {
       return '';
@@ -397,30 +391,6 @@ export const DiffChunk = memo(function DiffChunk({
     return map;
   }, [chunk.lines]);
 
-  // Use side-by-side component for split mode
-  if (mode === 'split' && !isWholeFile) {
-    return (
-      <SideBySideDiffChunk
-        chunk={chunk}
-        chunkIndex={chunkIndex}
-        threads={threads}
-        showAuthorBadges={showAuthorBadges}
-        onAddComment={onAddComment}
-        onRemoveThread={onRemoveThread}
-        onReplyToThread={onReplyToThread}
-        onRemoveMessage={onRemoveMessage}
-        onUpdateMessage={onUpdateMessage}
-        syntaxTheme={syntaxTheme}
-        cursor={cursor}
-        fileIndex={fileIndex}
-        onLineClick={onLineClick}
-        filename={filename}
-        commentTrigger={commentTrigger}
-        onCommentTriggerHandled={onCommentTriggerHandled}
-      />
-    );
-  }
-
   const columnCount = isWholeFile ? 2 : 3;
 
   return (
@@ -511,54 +481,33 @@ export const DiffChunk = memo(function DiffChunk({
                   }}
                 />
 
-                {lineThreads.map((thread) => {
-                  const layout = getCommentLayout(line);
-                  return (
-                    <tr key={thread.id} className="bg-github-bg-secondary">
-                      <td colSpan={columnCount} className="p-0 border-t border-github-border">
-                        <div
-                          className={`flex ${
-                            layout === 'left'
-                              ? 'justify-start'
-                              : layout === 'right'
-                                ? 'justify-end'
-                                : 'justify-center'
-                          }`}
-                        >
-                          <div className={`${layout === 'full' ? 'w-full' : 'w-1/2'} m-2 mx-4`}>
-                            <CommentThreadCard
-                              thread={thread}
-                              showAuthorBadges={showAuthorBadges}
-                              onRemoveThread={onRemoveThread}
-                              onReplyToThread={onReplyToThread}
-                              onRemoveMessage={onRemoveMessage}
-                              onUpdateMessage={onUpdateMessage}
-                              syntaxTheme={syntaxTheme}
-                            />
-                          </div>
+                {lineThreads.map((thread) => (
+                  <tr key={thread.id} className="bg-github-bg-secondary">
+                    <td colSpan={columnCount} className="p-0 border-t border-github-border">
+                      <div className="flex justify-center">
+                        <div className="w-full m-2 mx-4">
+                          <CommentThreadCard
+                            thread={thread}
+                            showAuthorBadges={showAuthorBadges}
+                            onRemoveThread={onRemoveThread}
+                            onReplyToThread={onReplyToThread}
+                            onRemoveMessage={onRemoveMessage}
+                            onUpdateMessage={onUpdateMessage}
+                            syntaxTheme={syntaxTheme}
+                          />
                         </div>
-                      </td>
-                    </tr>
-                  );
-                })}
+                      </div>
+                    </td>
+                  </tr>
+                ))}
 
                 {commentingLine &&
                   commentingLine.side === currentLineSide &&
                   formTargetLineNumber === currentLineNumber && (
                     <tr className="bg-[var(--bg-secondary)]">
                       <td colSpan={columnCount} className="p-0">
-                        <div
-                          className={`flex ${
-                            getCommentLayout(line) === 'left'
-                              ? 'justify-start'
-                              : getCommentLayout(line) === 'right'
-                                ? 'justify-end'
-                                : 'justify-center'
-                          }`}
-                        >
-                          <div
-                            className={`${getCommentLayout(line) === 'full' ? 'w-full' : 'w-1/2'}`}
-                          >
+                        <div className="flex justify-center">
+                          <div className="w-full">
                             <CommentForm
                               onSubmit={handleSubmitComment}
                               onCancel={handleCancelComment}
@@ -579,4 +528,4 @@ export const DiffChunk = memo(function DiffChunk({
       </table>
     </div>
   );
-});
+}

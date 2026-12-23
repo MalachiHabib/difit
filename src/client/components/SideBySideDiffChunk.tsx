@@ -171,13 +171,10 @@ export function SideBySideDiffChunk({
   useEffect(() => {
     if (commentTrigger?.lineIndex !== undefined) {
       const line = chunk.lines[commentTrigger.lineIndex];
-      if (line && line.type !== 'delete') {
-        const lineNumber = line.newLineNumber;
-        if (lineNumber) {
-          setCommentingLine({ side: 'new', lineNumber });
-          onCommentTriggerHandled?.();
-        }
-      }
+      const lineNumber = line?.newLineNumber;
+      if (line?.type !== 'delete' && lineNumber) setCommentingLine({ side: 'new', lineNumber });
+      // A removed line takes no comment here, but its trigger is spent too, so a reload can't fire it.
+      if (lineNumber || line?.oldLineNumber) onCommentTriggerHandled?.();
     }
   }, [commentTrigger, chunk.lines, onCommentTriggerHandled]);
 

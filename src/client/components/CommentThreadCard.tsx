@@ -425,20 +425,18 @@ function OptionButtons({
   onPick,
   onOther,
   isWritingOther = false,
-  stacked = false,
 }: {
   answer: OptionAnswer;
   onPick: (letter: string) => void;
   onOther: () => void;
   isWritingOther?: boolean;
-  stacked?: boolean;
 }) {
   const isOther = isWritingOther || (answer.answerId !== undefined && !answer.chosen);
   return (
     <div
       role="group"
       aria-label="Answer"
-      className={`flex gap-1.5 ${stacked ? 'flex-col' : 'flex-wrap'}`}
+      className="flex flex-wrap gap-1.5"
       onClick={(e) => e.stopPropagation()}
     >
       {answer.options.map((option, index) => {
