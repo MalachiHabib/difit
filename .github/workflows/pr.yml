@@ -14,18 +14,31 @@ concurrency:
 jobs:
   # A runner each, all at once, so the run takes as long as its slowest check.
   check:
-    name: ${{ matrix.script }}
+    name: ${{ matrix.name }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     strategy:
       # One that fails doesn't stop the others, so one run reports everything.
       fail-fast: false
       matrix:
-        script: [check, format, knip, test, build]
+        include:
+          - name: check
+            run: pnpm run check
+          - name: format, knip and build
+            run: pnpm run --no-bail --aggregate-output '/^(format|knip|build)$/'
+          - name: page tests
+            run: pnpm test --maxWorkers=4 --project 'page*'
+          - name: other tests
+            run: pnpm test --maxWorkers=4 --project '!page*'
     steps:
+      # The runner's disk is the slowest part of an install, so work in memory.
+      - name: Mount a RAM disk
+        working-directory: /
+        run: |
+          sudo mount -t tmpfs -o "size=8g,uid=$(id -u)" tmpfs "$RUNNER_WORKSPACE"
+          mkdir "$GITHUB_WORKSPACE"
       - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
-      - uses: jdx/mise-action@v5.6.2
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm run ${{ matrix.script }}
+      - run: bash .github/setup.sh
+      - run: ${{ matrix.run }}
