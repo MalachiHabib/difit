@@ -23,6 +23,8 @@ jobs:
       matrix:
         script: [check, format, knip, test, build]
     steps:
+      # The runner's disk is the slow part of an install, so the checkout and packages live in memory.
+      - run: sudo mount -t tmpfs -o "size=4G,mode=755,uid=$(id -u),gid=$(id -g)" tmpfs "$RUNNER_WORKSPACE"
       - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
