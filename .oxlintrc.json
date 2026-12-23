@@ -20,7 +20,7 @@
     "dist/**",
     "build/**",
     "node_modules/**",
-    "scripts/**",
+    "dev/dev.js",
     "*.config.js",
     "*.config.mjs",
     "*.config.ts",
