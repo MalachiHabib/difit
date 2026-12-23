@@ -22,7 +22,7 @@ import { CommentBodyRenderer } from './CommentBodyRenderer';
 import { AlsoPane, DiagramsPane, DonePane, type OpenAsk } from './RoundPanes';
 import { PURPLE } from './RoundParts';
 import { KeyHints, RailAsk, RailItem } from './RoundRail';
-import type { AppearanceSettings } from './SettingsModal';
+import type { AppearanceSettings } from '../utils/appearanceSettings';
 
 /** What the pane shows: an ask by its thread id, or 'agent', 'also', 'diagrams' or 'done'. */
 type Item = string;

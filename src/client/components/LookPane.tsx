@@ -10,7 +10,7 @@ import { useLookView, type LookView } from '../hooks/useLooks';
 import { AskCode } from './AskCode';
 import { codeChunk } from './CodeSnippet';
 import { CommentBodyRenderer } from './CommentBodyRenderer';
-import type { AppearanceSettings } from './SettingsModal';
+import type { AppearanceSettings } from '../utils/appearanceSettings';
 
 export type LookPaneProps = {
   spot: LookSpot;

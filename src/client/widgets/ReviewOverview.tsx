@@ -5,7 +5,7 @@ import type { CommentThread, DiffFile, DiffSide, LineNumber, ReviewWidget } from
 import { CommentButton } from '../components/CommentButton';
 import { CommentForm } from '../components/CommentForm';
 import { CommentThreadCard } from '../components/CommentThreadCard';
-import type { AppearanceSettings } from '../components/SettingsModal';
+import type { AppearanceSettings } from '../utils/appearanceSettings';
 
 import { getWidgetComponent } from './registry';
 import { SaveImageButton } from './SaveImageButton';

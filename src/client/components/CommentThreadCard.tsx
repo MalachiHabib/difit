@@ -8,7 +8,7 @@ import { threadLocation } from '../utils/threadTurn';
 import { CommentBodyRenderer } from './CommentBodyRenderer';
 import { CommentForm } from './CommentForm';
 import { DeleteButton } from './DeleteButton';
-import type { AppearanceSettings } from './SettingsModal';
+import type { AppearanceSettings } from '../utils/appearanceSettings';
 import { isReviewer } from '../../utils/reviewProtocol';
 
 interface ThreadMessageItemProps {

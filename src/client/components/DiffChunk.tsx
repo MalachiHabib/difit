@@ -21,7 +21,7 @@ import {
 import { CommentForm } from './CommentForm';
 import { CommentThreadCard } from './CommentThreadCard';
 import { DiffLineRow } from './DiffLineRow';
-import type { AppearanceSettings } from './SettingsModal';
+import type { AppearanceSettings } from '../utils/appearanceSettings';
 import { SideBySideDiffChunk } from './SideBySideDiffChunk';
 
 interface DiffChunkProps {

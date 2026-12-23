@@ -18,7 +18,7 @@ import { TextDiffViewer } from '../viewers/TextDiffViewer';
 import type { DiffViewerBodyProps } from '../viewers/types';
 
 import { DiffViewerHeader } from './DiffViewerHeader';
-import type { AppearanceSettings } from './SettingsModal';
+import type { AppearanceSettings } from '../utils/appearanceSettings';
 
 interface DiffViewerProps {
   file: DiffFile;

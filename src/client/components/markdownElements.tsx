@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 
-import type { AppearanceSettings } from './SettingsModal';
+import type { AppearanceSettings } from '../utils/appearanceSettings';
 import { extractMarkdownText, isElementWithCodeProps, isSafeUrl } from '../utils/markdownUtils';
 
 import { PrismSyntaxHighlighter } from './PrismSyntaxHighlighter';

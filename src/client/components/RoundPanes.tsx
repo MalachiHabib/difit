@@ -9,7 +9,7 @@ import { AskCode } from './AskCode';
 import { Peekable } from './AskPane';
 import { commitHeading, CommitSteps } from './CommitSteps';
 import { firstLine, Kbd, plural, PURPLE } from './RoundParts';
-import type { AppearanceSettings } from './SettingsModal';
+import type { AppearanceSettings } from '../utils/appearanceSettings';
 
 const InlineDiagram = lazy(() => import('../widgets/InlineDiagram'));
 

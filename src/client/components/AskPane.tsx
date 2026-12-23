@@ -12,7 +12,7 @@ import { CommentBodyRenderer } from './CommentBodyRenderer';
 import { CommentForm } from './CommentForm';
 import { DeleteButton } from './DeleteButton';
 import { Kbd, PURPLE, viewIdsOf } from './RoundParts';
-import type { AppearanceSettings } from './SettingsModal';
+import type { AppearanceSettings } from '../utils/appearanceSettings';
 
 const InlineDiagram = lazy(() => import('../widgets/InlineDiagram'));
 

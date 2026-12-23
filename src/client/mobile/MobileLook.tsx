@@ -7,7 +7,8 @@ import type { LookPaneProps } from '../components/LookPane';
 import { LookContext, type OpenLook } from '../contexts/LookContext';
 import { useLookView } from '../hooks/useLooks';
 
-import { BigButton, BigText, Block, CodeLines, Screen } from './ui';
+import { CodeLines } from '../components/CodeLines';
+import { BigButton, BigText, Block, Screen } from './ui';
 
 const shortName = (file: string) => file.split('/').at(-1) ?? file;
 

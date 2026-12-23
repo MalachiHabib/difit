@@ -13,7 +13,7 @@ import { CodeSnippet } from './CodeSnippet';
 import { DiffCodeLine } from './DiffCodeLine';
 import { MarkdownCodeBlock, readCodeBlock, sharedMarkdownElements } from './markdownElements';
 import { MermaidDiagram } from './MermaidDiagram';
-import type { AppearanceSettings } from './SettingsModal';
+import type { AppearanceSettings } from '../utils/appearanceSettings';
 
 const COMMENT_REMARK_PLUGINS = [remarkGfm, remarkBreaks];
 

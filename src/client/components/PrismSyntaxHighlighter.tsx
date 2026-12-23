@@ -6,7 +6,7 @@ import { getPrismLanguageFromFilename } from '../utils/languageDetection';
 import Prism from '../utils/prism';
 import { getSyntaxTheme } from '../utils/syntaxThemes';
 
-import type { AppearanceSettings } from './SettingsModal';
+import type { AppearanceSettings } from '../utils/appearanceSettings';
 
 export interface PrismSyntaxHighlighterProps {
   code: string;

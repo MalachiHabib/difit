@@ -15,7 +15,7 @@ import { isAgentStarted } from '../utils/threadTurn';
 import { AskCode } from './AskCode';
 import { CommentBodyRenderer } from './CommentBodyRenderer';
 import { FloatingWindow } from './FloatingWindow';
-import type { AppearanceSettings } from './SettingsModal';
+import type { AppearanceSettings } from '../utils/appearanceSettings';
 
 const MAX_MARKED_LINES = 3000;
 

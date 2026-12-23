@@ -17,7 +17,7 @@ import { CommentButton } from './CommentButton';
 import { CommentForm } from './CommentForm';
 import { CommentThreadCard } from './CommentThreadCard';
 import { EnhancedPrismSyntaxHighlighter } from './EnhancedPrismSyntaxHighlighter';
-import type { AppearanceSettings } from './SettingsModal';
+import type { AppearanceSettings } from '../utils/appearanceSettings';
 import { WordLevelDiffHighlighter } from './WordLevelDiffHighlighter';
 
 interface SideBySideDiffChunkProps {

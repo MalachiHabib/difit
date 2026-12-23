@@ -3,7 +3,7 @@ import { useFileLevelTokensLookup } from '../contexts/FileLevelTokensContext';
 import { type DiffSegment } from '../utils/wordLevelDiff';
 
 import { EnhancedPrismSyntaxHighlighter } from './EnhancedPrismSyntaxHighlighter';
-import type { AppearanceSettings } from './SettingsModal';
+import type { AppearanceSettings } from '../utils/appearanceSettings';
 import { WordLevelDiffHighlighter } from './WordLevelDiffHighlighter';
 
 interface DiffCodeLineProps {

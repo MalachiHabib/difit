@@ -4,7 +4,7 @@ import type { DiffChunk, DiffLine } from '../../types/diff';
 import { sideBySide } from '../utils/askReview';
 
 import { EnhancedPrismSyntaxHighlighter } from './EnhancedPrismSyntaxHighlighter';
-import type { AppearanceSettings } from './SettingsModal';
+import type { AppearanceSettings } from '../utils/appearanceSettings';
 
 const CODE =
   'min-w-0 flex-1 whitespace-pre-wrap break-all px-3 [&_code]:!bg-transparent [&_pre]:m-0 [&_pre]:!bg-transparent [&_pre]:p-0';

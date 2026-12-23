@@ -8,7 +8,7 @@ import { lineNow, wholeFileRows } from '../utils/askReview';
 import { CommentBodyRenderer } from './CommentBodyRenderer';
 import { CommentForm } from './CommentForm';
 import { EnhancedPrismSyntaxHighlighter } from './EnhancedPrismSyntaxHighlighter';
-import type { AppearanceSettings } from './SettingsModal';
+import type { AppearanceSettings } from '../utils/appearanceSettings';
 import { useReviewUrl } from '../contexts/ReviewUrlContext';
 import { blobPath } from '../utils/blobPath';
 

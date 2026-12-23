@@ -3,7 +3,8 @@ import { useState, useEffect } from 'react';
 import { useHotkeysContext } from 'react-hotkeys-hook';
 
 import type { DiffViewMode } from '../../types/diff';
-import type { ColorVisionMode, Palette } from '../utils/appearanceTheme';
+import { type AppearanceSettings, DEFAULT_APPEARANCE_SETTINGS } from '../utils/appearanceSettings';
+import type { Palette } from '../utils/appearanceTheme';
 import { formatAutoViewedPatterns, parseAutoViewedPatterns } from '../utils/autoViewedPatterns';
 import {
   getDefaultSyntaxTheme,
@@ -12,16 +13,6 @@ import {
 } from '../utils/themeLoader';
 import { centered, FloatingWindow } from './FloatingWindow';
 import { Tooltip } from './Tooltip';
-
-interface AppearanceSettings {
-  fontSize: number;
-  fontFamily: string;
-  theme: 'light' | 'dark' | 'auto';
-  palette: Palette;
-  syntaxTheme: string;
-  colorVision: ColorVisionMode;
-  autoViewedPatterns: string[];
-}
 
 interface SettingsModalProps {
   isOpen: boolean;
@@ -33,17 +24,6 @@ interface SettingsModalProps {
 }
 
 type SettingsSection = 'appearance' | 'review' | 'system';
-
-const DEFAULT_SETTINGS: AppearanceSettings = {
-  fontSize: 14,
-  fontFamily:
-    '-apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif',
-  theme: 'light',
-  palette: 'github',
-  syntaxTheme: 'github',
-  colorVision: 'normal',
-  autoViewedPatterns: [],
-};
 
 const FONT_FAMILIES = [
   {
@@ -169,21 +149,23 @@ export function SettingsModal({
     if (activeSection === 'appearance') {
       onSettingsChange({
         ...settings,
-        fontSize: DEFAULT_SETTINGS.fontSize,
-        fontFamily: DEFAULT_SETTINGS.fontFamily,
-        theme: DEFAULT_SETTINGS.theme,
-        palette: DEFAULT_SETTINGS.palette,
-        syntaxTheme: DEFAULT_SETTINGS.syntaxTheme,
-        colorVision: DEFAULT_SETTINGS.colorVision,
+        fontSize: DEFAULT_APPEARANCE_SETTINGS.fontSize,
+        fontFamily: DEFAULT_APPEARANCE_SETTINGS.fontFamily,
+        theme: DEFAULT_APPEARANCE_SETTINGS.theme,
+        palette: DEFAULT_APPEARANCE_SETTINGS.palette,
+        syntaxTheme: DEFAULT_APPEARANCE_SETTINGS.syntaxTheme,
+        colorVision: DEFAULT_APPEARANCE_SETTINGS.colorVision,
       });
       return;
     }
 
     onSettingsChange({
       ...settings,
-      autoViewedPatterns: DEFAULT_SETTINGS.autoViewedPatterns,
+      autoViewedPatterns: DEFAULT_APPEARANCE_SETTINGS.autoViewedPatterns,
     });
-    setAutoViewedPatternsInput(formatAutoViewedPatterns(DEFAULT_SETTINGS.autoViewedPatterns));
+    setAutoViewedPatternsInput(
+      formatAutoViewedPatterns(DEFAULT_APPEARANCE_SETTINGS.autoViewedPatterns),
+    );
   };
 
   if (!isOpen) return null;
@@ -461,5 +443,3 @@ export function SettingsModal({
     </FloatingWindow>
   );
 }
-
-export type { AppearanceSettings };

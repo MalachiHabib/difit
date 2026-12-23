@@ -6,10 +6,10 @@ import type { LookSpot } from '../../types/look';
 import { LookContext } from '../contexts/LookContext';
 
 import { useViewport } from '../hooks/useViewport';
-import { CodeLines } from '../mobile/ui';
+import { CodeLines } from './CodeLines';
 
 import { AskCode } from './AskCode';
-import type { AppearanceSettings } from './SettingsModal';
+import type { AppearanceSettings } from '../utils/appearanceSettings';
 import { useReviewUrl } from '../contexts/ReviewUrlContext';
 import { blobPath } from '../utils/blobPath';
 

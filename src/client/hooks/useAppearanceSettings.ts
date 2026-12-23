@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 
-import type { AppearanceSettings } from '../components/SettingsModal';
+import { type AppearanceSettings, DEFAULT_APPEARANCE_SETTINGS } from '../utils/appearanceSettings';
 import {
   fetchClientSettings,
   hasUnsavedClientSetting,
@@ -17,17 +17,6 @@ import {
 } from '../utils/appearanceTheme';
 import { getDefaultSyntaxTheme, isSyntaxThemeForResolvedTheme } from '../utils/themeLoader';
 
-const DEFAULT_SETTINGS: AppearanceSettings = {
-  fontSize: 14,
-  fontFamily:
-    '-apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif',
-  theme: 'light',
-  palette: 'github',
-  syntaxTheme: 'github',
-  colorVision: 'normal',
-  autoViewedPatterns: [],
-};
-
 // Key for appearance settings inside the server-persisted client settings object.
 const APPEARANCE_SETTINGS_KEY = 'appearance';
 
@@ -41,7 +30,7 @@ const normalizeStoredSettings = (raw: unknown): AppearanceSettings | null => {
   };
 
   return {
-    ...DEFAULT_SETTINGS,
+    ...DEFAULT_APPEARANCE_SETTINGS,
     ...parsed,
     autoViewedPatterns: normalizeAutoViewedPatterns(parsed.autoViewedPatterns),
   };
@@ -75,7 +64,7 @@ export function useAppearanceSettings(): UseAppearanceSettingsReturn {
     } catch (error) {
       console.warn('Failed to load appearance settings from localStorage:', error);
     }
-    return DEFAULT_SETTINGS;
+    return DEFAULT_APPEARANCE_SETTINGS;
   });
 
   const settingsRef = useRef(settings);

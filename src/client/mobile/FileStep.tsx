@@ -4,7 +4,8 @@ import { CommentBodyRenderer } from '../components/CommentBodyRenderer';
 import { DeleteButton } from '../components/DeleteButton';
 
 import { placeOf } from './CommentSheet';
-import { Block, CodeLines, type SyntaxTheme } from './ui';
+import { CodeLines } from '../components/CodeLines';
+import { Block, type SyntaxTheme } from './ui';
 
 /** Changes in one file, with the comments on them under their lines. */
 export function FileStep({

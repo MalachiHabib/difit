@@ -9,7 +9,8 @@ import type { RoundContent, ThreadHistory } from '../hooks/useRounds';
 import { viewsNamed, type Ask, type FollowUp } from '../utils/askReview';
 import { isAgentStarted } from '../utils/threadTurn';
 
-import { Block, CodeLines, type SyntaxTheme } from './ui';
+import { CodeLines } from '../components/CodeLines';
+import { Block, type SyntaxTheme } from './ui';
 
 const InlineDiagram = lazy(() => import('../widgets/InlineDiagram'));
 

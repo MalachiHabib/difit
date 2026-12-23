@@ -1,7 +1,7 @@
 import { createElement, lazy, Suspense, type ComponentType } from 'react';
 
 import type { DiffFile } from '../../types/diff';
-import type { AppearanceSettings } from '../components/SettingsModal';
+import type { AppearanceSettings } from '../utils/appearanceSettings';
 
 import { MarkdownWidget } from './MarkdownWidget';
 import { MermaidWidget } from './MermaidWidget';

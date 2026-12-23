@@ -2,7 +2,7 @@ import { ScanSearch } from 'lucide-react';
 import React, { useState } from 'react';
 
 import { CommentBodyRenderer, hasSuggestionInBody } from './CommentBodyRenderer';
-import type { AppearanceSettings } from './SettingsModal';
+import type { AppearanceSettings } from '../utils/appearanceSettings';
 
 interface CommentFormProps {
   onSubmit: (body: string) => Promise<void>;

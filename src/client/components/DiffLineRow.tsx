@@ -5,7 +5,7 @@ import { type DiffSegment } from '../utils/wordLevelDiff';
 
 import { CommentButton } from './CommentButton';
 import { DiffCodeLine } from './DiffCodeLine';
-import type { AppearanceSettings } from './SettingsModal';
+import type { AppearanceSettings } from '../utils/appearanceSettings';
 
 interface DiffLineRowProps {
   line: DiffLine | ExpandedLine;
