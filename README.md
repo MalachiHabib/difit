@@ -61,5 +61,4 @@ them the same way. A stdin diff, deleted files and images have no File view.
 
 ## License
 
-[MIT](LICENSE). An independent project, not affiliated with
-[yoshiko-pg/difit](https://github.com/yoshiko-pg/difit), whose code it started from.
+[MIT](LICENSE). See [third-party notices](THIRD_PARTY_NOTICES.md).
