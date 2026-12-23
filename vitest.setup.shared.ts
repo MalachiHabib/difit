@@ -9,7 +9,6 @@ if (!process.env.VITEST_SERVER_TEST) {
 
 console.error = vi.fn();
 
-// The next file in this worker starts clean.
 afterAll(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();

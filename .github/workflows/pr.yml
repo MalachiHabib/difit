@@ -19,16 +19,5 @@ jobs:
         with:
           persist-credentials: false
       - uses: jdx/mise-action@v5.6.2
-      - id: install
-        run: pnpm install --frozen-lockfile
-
-      - run: pnpm run check
-        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-      - run: pnpm run format
-        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-      - run: pnpm run knip
-        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-      - run: pnpm test
-        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-      - run: pnpm run build
-        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run --no-bail --aggregate-output '/^(check|format|knip|test|build)$/'
