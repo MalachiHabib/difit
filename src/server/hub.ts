@@ -10,8 +10,8 @@ import type { ServerEvent } from '../types/watch.js';
 import { createId } from '../utils/createId.js';
 import { getDiffSelectionKey } from '../utils/diffSelection.js';
 
+import { createReview, type Review } from './review.js';
 import { rememberRepo } from './savedReviews.js';
-import { createReview, type Review } from './server.js';
 import { parseUserSettingsPatch, readUserConfig, updateUserClientSettings } from './user-config.js';
 
 const CLIENT_DIR = join(dirname(fileURLToPath(import.meta.url)), '..', 'client');
