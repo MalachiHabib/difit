@@ -28,8 +28,9 @@ every review. Goal: work on several changes at once, understand the code, and st
   `useMutation`. Retries and errors are set once, in `queryClient.ts`. `src/git` reads the repository.
 - `src/utils` and `src/types` are shared. Tests sit next to the code as `*.test.ts(x)`; test a rule
   on the core, not through HTTP.
-- `pnpm install`, then `pnpm dev`, `pnpm test`, `pnpm build`. Versions are pinned in `mise.toml`.
-- `pnpm check`, `pnpm format`, `pnpm knip`, `pnpm test` and `pnpm build` must pass. GitHub
+- `bun install`, then `bun dev`, `bun run test`, `bun run build`. reins runs on Bun, and `bun test` is
+  not the test runner: Vitest is. Versions are pinned in `mise.toml`.
+- `bun run check`, `format`, `knip`, `test` and `build` must pass. GitHub
   runs them on every pull request (`.github/workflows/pr.yml`); nothing runs them on commit.
 - **No code comments** unless one is absolutely essential: a directive or type a tool reads, or a
   trap the code can't show and a reader would get wrong. Say it with names and small functions.

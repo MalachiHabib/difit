@@ -11,7 +11,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  check:
+  run:
     name: ${{ matrix.script }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -28,5 +28,13 @@ jobs:
         with:
           persist-credentials: false
       - uses: jdx/mise-action@v5.6.2
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm run ${{ matrix.script }}
+      - run: bun install --frozen-lockfile
+      - run: bun run ${{ matrix.script }}
+
+  checks:
+    needs: run
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 1
+    steps:
+      - run: test "${{ needs.run.result }}" = success

@@ -4,6 +4,8 @@ import { afterEach, vi } from 'vitest';
 
 afterEach(cleanup);
 
+globalThis.fetch = vi.fn();
+
 Object.defineProperty(window, 'getComputedStyle', {
   value: () => ({
     getPropertyValue: () => '',

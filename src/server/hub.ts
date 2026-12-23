@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
+import { realpathSync } from 'node:fs';
 import { type Server } from 'node:http';
 import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 
 import express, { type Response } from 'express';
 
@@ -17,7 +17,7 @@ import {
   updateUserClientSettings,
 } from '../utils/user-config.js';
 
-const CLIENT_DIR = join(dirname(fileURLToPath(import.meta.url)), '..', 'client');
+const CLIENT_DIR = join(dirname(realpathSync(process.execPath)), 'client');
 
 const REVIEW_HUES = [215, 28, 140, 275, 330, 180, 0, 50, 245, 90, 300, 195];
 

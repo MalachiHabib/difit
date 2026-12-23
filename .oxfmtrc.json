@@ -19,5 +19,5 @@
       }
     }
   ],
-  "ignorePatterns": ["**/dist/**", "**/build/**", "**/node_modules/**", "pnpm-lock.yaml"]
+  "ignorePatterns": ["**/dist/**", "**/build/**", "**/node_modules/**", "bun.lock"]
 }

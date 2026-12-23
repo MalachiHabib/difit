@@ -6,7 +6,6 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import type { Command } from 'commander';
-import { fetch } from 'undici';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import { createCommentCommand } from './cli/comment.js';

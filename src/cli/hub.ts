@@ -29,18 +29,17 @@ export async function ensureHub(
   host = '127.0.0.1',
 ): Promise<void> {
   if (await isHubUp(url)) return;
-  const scriptPath = process.argv[1];
-  if (!scriptPath) throw new Error('Unable to find the reins entrypoint');
   if (await answers(url)) {
     throw new Error(
       `Something else is using port ${port}, maybe an older reins hub. Stop it, or set REINS_HUB_PORT.`,
     );
   }
-  spawn(
-    process.execPath,
-    [scriptPath, 'hub', '--no-open', '--port', String(port), '--host', host],
-    { detached: true, windowsHide: true, stdio: 'ignore', cwd: homedir() },
-  ).unref();
+  spawn(process.execPath, ['hub', '--no-open', '--port', String(port), '--host', host], {
+    detached: true,
+    windowsHide: true,
+    stdio: 'ignore',
+    cwd: homedir(),
+  }).unref();
   for (let attempt = 0; attempt < 100; attempt++) {
     await new Promise((resolve) => setTimeout(resolve, 50));
     if (await isHubUp(url)) return;

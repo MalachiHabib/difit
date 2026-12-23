@@ -16,6 +16,7 @@ const EXACT_FILENAMES = new Set([
   'Package.resolved',
   'packages.lock.json',
   '.terraform.lock.hcl',
+  'bun.lock',
   'bun.lockb',
   'gradle.lockfile',
   'uv.lock',

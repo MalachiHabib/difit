@@ -6,14 +6,10 @@ import { join } from 'path';
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-process.env.VITEST_SERVER_TEST = 'true';
-
 import type { CommitState } from '../review/commitRequest.js';
 import { createDiffSelection } from '../utils/diffSelection.js';
 
 import { serveReview } from './testReview.js';
-
-const { fetch } = await import('undici');
 
 describe('finishing a review', () => {
   let dir: string;

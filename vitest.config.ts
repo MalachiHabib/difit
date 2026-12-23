@@ -40,7 +40,6 @@ export default defineConfig({
     globals: true,
     projects: [...projects('page', true), ...projects('node', false)],
     pool: 'forks',
-    execArgv: ['--no-experimental-webstorage'],
   },
   server: {
     fs: {

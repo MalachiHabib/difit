@@ -4,12 +4,8 @@ import { join } from 'path';
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
-process.env.VITEST_SERVER_TEST = 'true';
-
 import { serveReview } from './testReview.js';
 
-const { fetch } = await import('undici');
-globalThis.fetch = fetch as any;
 const parserInstances = vi.hoisted(() => [] as any[]);
 
 vi.mock('../review/reviewStore.js', () => {
