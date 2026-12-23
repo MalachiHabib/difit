@@ -1,0 +1,225 @@
+import { MessageSquarePlus, X } from 'lucide-react';
+import { useQuery } from '@tanstack/react-query';
+import { useContext, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+
+import type { DiffChunk, DiffLine } from '../../types/diff';
+import { LookContext } from '../looks/LookContext';
+import { lineNow, wholeFileRows } from './askReview';
+
+import { CommentBodyRenderer } from '../comments/CommentBodyRenderer';
+import { CommentForm } from '../comments/CommentForm';
+import { EnhancedPrismSyntaxHighlighter } from '../syntax/EnhancedPrismSyntaxHighlighter';
+import type { AppearanceSettings } from '../settings/appearanceSettings';
+import { fileTextQuery } from '../api/fileService';
+import { useReviewAddress } from '../page/ReviewAddressContext';
+import { roundDiffQuery } from './useRounds';
+
+const CODE =
+  'min-w-0 flex-1 whitespace-pre-wrap break-all pr-3 [&_code]:!bg-transparent [&_pre]:m-0 [&_pre]:!bg-transparent [&_pre]:p-0';
+
+type PeekDraft = { id: string; line: number; body: string };
+
+type Props = {
+  file: string;
+  title: ReactNode;
+  at: string;
+  n: number;
+  mark?: { start: number; end: number };
+  gone?: boolean;
+  drafts: PeekDraft[];
+  syntaxTheme?: AppearanceSettings['syntaxTheme'];
+  onComment: (line: number, body: string, code: string) => Promise<void>;
+  onClose: () => void;
+};
+
+type RoundFile = {
+  text: string;
+  chunks: DiffChunk[];
+  now: (line: number) => number | undefined;
+};
+
+function useRoundFile(file: string, at: string, n: number) {
+  const review = useReviewAddress();
+  const isNow = at === 'working';
+  const then = useQuery(fileTextQuery(review, file, at));
+  const latest = useQuery({ ...fileTextQuery(review, file, 'working'), enabled: !isNow });
+  const diff = useQuery(roundDiffQuery(review, n));
+  const isLoading = then.isPending || diff.isPending || (!isNow && latest.isPending);
+
+  const own = diff.data?.files?.find((f) => f.path === file);
+  const failed = !isLoading && then.data === undefined && !own;
+  const text = then.data ?? '';
+  const latestText = latest.data ?? '';
+  const now = useMemo(
+    () => (isNow ? (line: number) => line : lineNow(text, latestText)),
+    [isNow, text, latestText],
+  );
+  const data: RoundFile | null =
+    isLoading || failed ? null : { text, chunks: own?.chunks ?? [], now };
+  return { data, failed };
+}
+
+export function AskPeek(props: Props) {
+  const { file, mark, gone, onComment, drafts } = props;
+  const { data, failed } = useRoundFile(file, props.at, props.n);
+  const rows = data ? wholeFileRows(data.text, data.chunks) : [];
+  const [composing, setComposing] = useState<number | null>(null);
+  const body = useRef<HTMLDivElement>(null);
+  const openLook = useContext(LookContext);
+
+  const isMarked = (line: DiffLine) => {
+    if (!mark) return false;
+    const n = gone
+      ? line.type === 'delete'
+        ? line.oldLineNumber
+        : undefined
+      : line.type !== 'delete'
+        ? line.newLineNumber
+        : undefined;
+    return n !== undefined && n >= mark.start && n <= mark.end;
+  };
+
+  const loaded = data !== null;
+  useLayoutEffect(() => {
+    if (!loaded) return;
+    const first =
+      body.current?.querySelector('[data-mark="true"]') ??
+      body.current?.querySelector('[data-change="true"]');
+    if (first instanceof HTMLElement && body.current) {
+      body.current.scrollTop = first.offsetTop - body.current.clientHeight / 3;
+    }
+  }, [loaded]);
+
+  return (
+    <div
+      role="dialog"
+      aria-label={file}
+      className="absolute inset-0 z-20 flex flex-col bg-github-bg-primary"
+    >
+      <header className="shrink-0 border-b border-github-border bg-github-bg-secondary py-3 shadow-sm">
+        <div className="mx-auto flex max-w-[1180px] items-start gap-4 px-8">
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-x-2 text-xs text-github-text-muted">
+              <span className="font-mono text-github-text-secondary">{file}</span>
+            </div>
+            <div className="mt-1 line-clamp-3 text-[15px] text-github-text-primary">
+              {props.title}
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={props.onClose}
+            className="flex shrink-0 items-center gap-1.5 rounded-md border border-github-border bg-github-bg-primary px-2.5 py-1 text-xs text-github-text-secondary hover:text-github-text-primary"
+          >
+            <X size={13} /> Close
+            <kbd className="font-mono text-[10px] text-github-text-muted">Space</kbd>
+          </button>
+        </div>
+      </header>
+      <div ref={body} className="relative min-h-0 flex-1 overflow-y-auto">
+        <div className="mx-auto max-w-[1180px] px-8 py-4">
+          {failed && (
+            <p className="text-sm text-github-text-muted">
+              reins couldn't read this file at that point.
+            </p>
+          )}
+          {!data && !failed && <p className="text-sm text-github-text-muted">Loading…</p>}
+          {data && (
+            <div className="overflow-hidden rounded-lg border border-github-border font-mono text-[12.5px] leading-[22px]">
+              {rows.map((row, index) => {
+                const n = row.type === 'delete' ? undefined : row.newLineNumber;
+                const target = n === undefined ? undefined : data.now(n);
+                const marked = isMarked(row);
+                const here = target === undefined ? [] : drafts.filter((d) => d.line === target);
+                return (
+                  <div key={index}>
+                    <div
+                      data-mark={marked ? 'true' : undefined}
+                      data-change={row.type !== 'normal' ? 'true' : undefined}
+                      className={`group flex ${
+                        row.type === 'add'
+                          ? 'bg-diff-addition-bg'
+                          : row.type === 'delete'
+                            ? 'bg-diff-deletion-bg'
+                            : ''
+                      }`}
+                    >
+                      <span className="relative w-6 shrink-0 select-none">
+                        {target !== undefined && (
+                          <button
+                            type="button"
+                            aria-label={`Comment on line ${n}`}
+                            onClick={() => setComposing(n ?? null)}
+                            className="absolute left-1 top-[3px] hidden h-4 w-4 items-center justify-center rounded bg-github-accent text-white group-hover:flex"
+                          >
+                            <MessageSquarePlus size={11} />
+                          </button>
+                        )}
+                      </span>
+                      <span
+                        className={`w-11 shrink-0 select-none pr-2 text-right ${
+                          marked
+                            ? 'text-[#a371f7] shadow-[inset_3px_0_#a371f7]'
+                            : 'text-github-text-muted'
+                        }`}
+                      >
+                        {row.type === 'delete' ? row.oldLineNumber : row.newLineNumber}
+                      </span>
+                      <span
+                        className={`w-4 shrink-0 select-none ${
+                          row.type === 'add' ? 'text-diff-addition-text' : 'text-github-danger'
+                        }`}
+                      >
+                        {row.type === 'add' ? '+' : row.type === 'delete' ? '−' : ' '}
+                      </span>
+                      <EnhancedPrismSyntaxHighlighter
+                        code={row.content || ' '}
+                        filename={file}
+                        syntaxTheme={props.syntaxTheme}
+                        className={`${CODE} ${row.type === 'delete' ? 'line-through decoration-github-danger/60' : ''}`}
+                      />
+                    </div>
+                    {here.map((draft) => (
+                      <div
+                        key={draft.id}
+                        className="border-y border-github-warning/30 bg-github-warning/5 py-2 pl-[5.25rem] pr-4 font-sans text-sm"
+                      >
+                        <span className="text-[10px] font-semibold uppercase tracking-wide text-github-warning">
+                          Your comment
+                        </span>
+                        <div className="text-github-text-primary">
+                          <CommentBodyRenderer body={draft.body} />
+                        </div>
+                      </div>
+                    ))}
+                    {composing === n && target !== undefined && (
+                      <div className="border-y border-github-border bg-github-bg-secondary py-2 pl-[5.25rem] pr-4 font-sans">
+                        <CommentForm
+                          embedded
+                          title={`Line ${n}`}
+                          submitLabel="Add comment"
+                          placeholder="What should change here?"
+                          onSubmit={async (text) => {
+                            await onComment(target, text, row.content);
+                            setComposing(null);
+                          }}
+                          onCancel={() => setComposing(null)}
+                          onLook={
+                            openLook
+                              ? (question) =>
+                                  openLook({ file, start: target, end: target }, question)
+                              : undefined
+                          }
+                        />
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

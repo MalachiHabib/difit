@@ -1,7 +1,7 @@
 import React from 'react';
 
-import { DiffChunk } from '../components/DiffChunk';
-import { ExpandButton } from '../components/ExpandButton';
+import { DiffChunk } from '../diff/DiffChunk';
+import { ExpandButton } from '../diff/ExpandButton';
 
 import type { DiffViewerBodyProps } from './types';
 

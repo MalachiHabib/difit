@@ -6,12 +6,10 @@ import { createCliStdoutProxy } from './dev-stdout.js';
 
 const rawArgs = process.argv.slice(2);
 const cliArgs = [...rawArgs, '--no-open', '--keep-alive'];
-// Its own port, so it never talks to the reins you have installed.
 const port = process.env.REINS_HUB_PORT || '4970';
 const serverUrl = `http://127.0.0.1:${port}`;
 const env = { ...process.env, REINS_HUB_PORT: port };
 
-// Wait for CLI server to be ready, then start Vite
 let serverProcess = null;
 let cliProcess = null;
 let compileProcess = null;
@@ -44,14 +42,11 @@ const cliStdoutProxy = createCliStdoutProxy({
 
 function startCliProcess() {
   cliProcess = spawn(process.execPath, ['dist/cli/index.js', ...cliArgs], {
-    // Keep stdin attached so CLI can decide stdin mode by itself.
     stdio: ['inherit', 'pipe', 'inherit'],
     env,
   });
 
   cliProcess.stdout.on('data', (data) => {
-    // Wait for CLI server before starting Vite to prevent proxy connection errors.
-    // Suppress dev-only startup lines but continue mirroring shutdown output such as review comments.
     cliStdoutProxy.push(data.toString());
   });
 

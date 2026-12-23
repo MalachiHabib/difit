@@ -2,64 +2,30 @@ import React, { useEffect, useMemo, useState } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 
-import type { DiffFile, DiffLine } from '../../types/diff';
-import { FrontmatterTable } from '../components/FrontmatterTable';
-import { MermaidDiagram } from '../components/MermaidDiagram';
-import { PrismSyntaxHighlighter } from '../components/PrismSyntaxHighlighter';
-import type { MergedChunk } from '../hooks/useExpandedLines';
-import { extractFrontmatter, getFrontmatterLines } from '../utils/frontmatter';
-import { computeFrontmatterDiff } from '../utils/frontmatterDiff';
-import { extractMarkdownText, isElementWithCodeProps, isSafeUrl } from '../utils/markdownUtils';
+import type { DiffFile } from '../../types/diff';
+import { FrontmatterTable } from '../markdown/FrontmatterTable';
+import {
+  MarkdownCodeBlock,
+  readCodeBlock,
+  sharedMarkdownElements,
+} from '../markdown/markdownElements';
+import { MermaidDiagram } from '../widgets/MermaidDiagram';
+import { useMarkdownSources } from '../markdown/useMarkdownSources';
+import { extractFrontmatter, getFrontmatterLines } from '../markdown/frontmatter';
+import { computeFrontmatterDiff } from '../markdown/frontmatterDiff';
+import {
+  buildPreviewBlocks,
+  buildRenderBlocks,
+  isPlainPreviewBlock,
+  stripFrontmatterBlocks,
+  type PreviewBlock,
+  type PreviewBlockType,
+} from '../markdown/markdownPreviewBlocks';
+import { isSafeUrl } from '../markdown/markdownUtils';
 
 import { PreviewModeTabs, type PreviewMode } from './PreviewModeTabs';
 import { TextDiffViewer } from './TextDiffViewer';
 import type { DiffViewerBodyProps } from './types';
-import { useReviewUrl } from '../contexts/ReviewUrlContext';
-
-type PreviewBlockType = 'add' | 'delete' | 'change' | 'context';
-
-type PreviewBlock = {
-  type: PreviewBlockType;
-  lines: string[];
-};
-
-type PreviewLineEntry = {
-  type: PreviewBlockType;
-  content: string;
-};
-
-type MarkdownRenderBlock = {
-  kind: 'markdown';
-  type: PreviewBlockType;
-  lines: string[];
-};
-
-type FencedCodeRenderBlock = {
-  kind: 'fenced-code';
-  lines: PreviewLineEntry[];
-};
-
-type PreviewRenderBlock = MarkdownRenderBlock | FencedCodeRenderBlock;
-
-type FenceInfo = {
-  marker: '`' | '~';
-  length: number;
-  raw: string;
-};
-
-const isFetchableRef = (ref?: string) => Boolean(ref && ref !== 'stdin');
-
-type PreviewSource = { path: string; ref: string } | null;
-
-type PreviewSourcePair = {
-  base: PreviewSource;
-  target: PreviewSource;
-};
-
-type PreviewContents = {
-  base: string | null;
-  target: string | null;
-};
 
 const headingStyles = [
   'text-[26px] font-semibold',
@@ -69,142 +35,6 @@ const headingStyles = [
   'text-base font-semibold uppercase tracking-wide',
   'text-base font-semibold',
 ];
-
-const isDeletionLine = (line: DiffLine) => line.type === 'delete' || line.type === 'remove';
-
-const isContextLine = (line: DiffLine) => line.type === 'normal' || line.type === 'context';
-
-const appendBlockLine = (blocks: PreviewBlock[], type: PreviewBlockType, line: string) => {
-  const last = blocks[blocks.length - 1];
-  if (last && last.type === type) {
-    last.lines.push(line);
-    return;
-  }
-  blocks.push({ type, lines: [line] });
-};
-
-const flushDeleteLines = (blocks: PreviewBlock[], pendingDeletes: string[]) => {
-  pendingDeletes.forEach((line) => appendBlockLine(blocks, 'delete', line));
-  pendingDeletes.length = 0;
-};
-
-const buildPreviewBlocks = (chunks: MergedChunk[]): PreviewBlock[] => {
-  const blocks: PreviewBlock[] = [];
-  const pendingDeletes: string[] = [];
-  let inChange = false;
-
-  chunks.forEach((chunk) => {
-    chunk.lines.forEach((line) => {
-      if (line.type === 'header' || line.type === 'hunk') return;
-
-      if (isDeletionLine(line)) {
-        pendingDeletes.push(line.content);
-        return;
-      }
-
-      if (line.type === 'add') {
-        if (pendingDeletes.length > 0) {
-          flushDeleteLines(blocks, pendingDeletes);
-          inChange = true;
-        }
-        appendBlockLine(blocks, inChange ? 'change' : 'add', line.content);
-        return;
-      }
-
-      if (isContextLine(line)) {
-        flushDeleteLines(blocks, pendingDeletes);
-        inChange = false;
-        appendBlockLine(blocks, 'context', line.content);
-      }
-    });
-
-    flushDeleteLines(blocks, pendingDeletes);
-    inChange = false;
-  });
-
-  return blocks;
-};
-
-const stripCarriageReturn = (line: string) => line.replace(/\r$/, '');
-
-/**
- * Removes the leading YAML frontmatter lines from the diff preview blocks so the
- * `---` delimiters and raw YAML are not rendered as markdown below the dedicated
- * frontmatter table. Deleted lines are matched against the base frontmatter,
- * added/changed lines against the target frontmatter, and context lines against
- * both. Matching is content-verified: as soon as a line no longer matches the
- * expected frontmatter (e.g. the diff starts below the frontmatter, so the first
- * lines are body content), stripping stops and the remaining blocks are kept
- * untouched.
- */
-const stripFrontmatterBlocks = (
-  blocks: PreviewBlock[],
-  baseLines: string[],
-  targetLines: string[],
-): PreviewBlock[] => {
-  if (baseLines.length === 0 && targetLines.length === 0) {
-    return blocks;
-  }
-
-  let baseIndex = 0;
-  let targetIndex = 0;
-  let stripping = true;
-  const result: PreviewBlock[] = [];
-
-  for (const block of blocks) {
-    if (!stripping) {
-      result.push(block);
-      continue;
-    }
-
-    const keptLines: string[] = [];
-
-    for (const rawLine of block.lines) {
-      if (!stripping) {
-        keptLines.push(rawLine);
-        continue;
-      }
-
-      const line = stripCarriageReturn(rawLine);
-      const baseMatches = baseIndex < baseLines.length && baseLines[baseIndex] === line;
-      const targetMatches = targetIndex < targetLines.length && targetLines[targetIndex] === line;
-
-      let matched = false;
-      if (block.type === 'delete') {
-        matched = baseMatches;
-        if (matched) baseIndex += 1;
-      } else if (block.type === 'add' || block.type === 'change') {
-        matched = targetMatches;
-        if (matched) targetIndex += 1;
-      } else {
-        // context: the line is unchanged, so it must sit within the frontmatter
-        // on every side that actually has frontmatter.
-        matched =
-          (baseLines.length === 0 || baseMatches) && (targetLines.length === 0 || targetMatches);
-        if (matched) {
-          if (baseMatches) baseIndex += 1;
-          if (targetMatches) targetIndex += 1;
-        }
-      }
-
-      if (!matched) {
-        stripping = false;
-        keptLines.push(rawLine);
-        continue;
-      }
-
-      if (baseIndex >= baseLines.length && targetIndex >= targetLines.length) {
-        stripping = false;
-      }
-    }
-
-    if (keptLines.length > 0) {
-      result.push({ type: block.type, lines: keptLines });
-    }
-  }
-
-  return result;
-};
 
 const getMarkdownComponents = (syntaxTheme?: DiffViewerBodyProps['syntaxTheme']) => ({
   h1: ({ children }: { children?: React.ReactNode }) => (
@@ -241,66 +71,17 @@ const getMarkdownComponents = (syntaxTheme?: DiffViewerBodyProps['syntaxTheme'])
     </blockquote>
   ),
   hr: () => <hr className="border-github-border" />,
-  a: ({ href, children }: { href?: string; children?: React.ReactNode }) => {
-    const safeHref = href ?? '';
-    if (!safeHref || !isSafeUrl(safeHref)) {
-      return <span>{children}</span>;
-    }
-    const isExternal = safeHref.startsWith('http');
+  ...sharedMarkdownElements,
+  pre: ({ children }: { children?: React.ReactNode }) => {
+    const { language, code } = readCodeBlock(children);
+    if (language === 'mermaid' && code.trim()) return <MermaidDiagram chart={code} />;
     return (
-      <a
-        href={safeHref}
-        target={isExternal ? '_blank' : undefined}
-        rel={isExternal ? 'noreferrer' : undefined}
-        className="text-sky-400 hover:text-sky-300 underline underline-offset-4"
+      <MarkdownCodeBlock
+        className="markdown-preview-code border border-github-border bg-github-bg-secondary p-3 overflow-x-auto text-sm"
+        syntaxTheme={syntaxTheme}
       >
         {children}
-      </a>
-    );
-  },
-  img: ({ src, alt }: { src?: string; alt?: string }) => {
-    const safeSrc = src ?? '';
-    if (!safeSrc || !isSafeUrl(safeSrc)) {
-      return null;
-    }
-    return (
-      <img
-        src={safeSrc}
-        alt={alt ?? ''}
-        loading="lazy"
-        className="max-w-full rounded border border-github-border"
-      />
-    );
-  },
-  pre: ({ children }: { children?: React.ReactNode }) => {
-    const nodes = Array.isArray(children) ? children : [children];
-    const codeElement = nodes.find(isElementWithCodeProps);
-    const codeText = extractMarkdownText(codeElement ?? children);
-    const match = /language-(\S+)/.exec(codeElement?.props.className ?? '');
-    const language = match?.[1];
-    const normalizedCodeText = codeText.replace(/\n$/, '');
-
-    if (language === 'mermaid' && normalizedCodeText.trim()) {
-      return <MermaidDiagram chart={normalizedCodeText} />;
-    }
-
-    if (!codeText.trim()) {
-      return (
-        <pre className="markdown-preview-code border border-github-border bg-github-bg-secondary p-3 overflow-x-auto text-sm">
-          {children}
-        </pre>
-      );
-    }
-
-    return (
-      <pre className="markdown-preview-code border border-github-border bg-github-bg-secondary p-3 overflow-x-auto text-sm">
-        <PrismSyntaxHighlighter
-          code={normalizedCodeText}
-          language={language}
-          syntaxTheme={syntaxTheme}
-          className="font-mono text-github-text-primary"
-        />
-      </pre>
+      </MarkdownCodeBlock>
     );
   },
   code: ({ className, children }: { className?: string; children?: React.ReactNode }) => {
@@ -317,13 +98,6 @@ const getMarkdownComponents = (syntaxTheme?: DiffViewerBodyProps['syntaxTheme'])
     <div className="overflow-x-auto">
       <table className="w-full border-collapse text-sm">{children}</table>
     </div>
-  ),
-  thead: ({ children }: { children?: React.ReactNode }) => (
-    <thead className="bg-github-bg-secondary">{children}</thead>
-  ),
-  tbody: ({ children }: { children?: React.ReactNode }) => <tbody>{children}</tbody>,
-  tr: ({ children }: { children?: React.ReactNode }) => (
-    <tr className="border-b border-github-border">{children}</tr>
   ),
   th: ({ children }: { children?: React.ReactNode }) => (
     <th className="px-3 py-2 text-left font-semibold border border-github-border">{children}</th>
@@ -344,124 +118,6 @@ const getBlockStyle = (type: PreviewBlockType) => {
     default:
       return 'border-l-4 border-transparent';
   }
-};
-
-const isReferenceDefinitionLine = (line: string) => /^\s*\[[^\]]+\]:\s+\S+/.test(line);
-
-const isFootnoteDefinitionLine = (line: string) => /^\s*\[\^[^\]]+\]:\s+/.test(line);
-
-const isHtmlCommentLine = (line: string) => {
-  const trimmedLine = line.trim();
-  return (
-    trimmedLine.length >= '<!---->'.length &&
-    trimmedLine.startsWith('<!--') &&
-    trimmedLine.endsWith('-->')
-  );
-};
-
-const isNonRenderableLine = (line: string) =>
-  line.trim() === '' ||
-  isReferenceDefinitionLine(line) ||
-  isFootnoteDefinitionLine(line) ||
-  isHtmlCommentLine(line);
-
-const isPlainPreviewBlock = (lines: string[]) => lines.every(isNonRenderableLine);
-
-const parseFenceStart = (line: string): FenceInfo | null => {
-  const match = line.match(/^\s{0,3}(`{3,}|~{3,})(.*)$/);
-  if (!match) return null;
-
-  const marker = match[1];
-  if (!marker) return null;
-
-  return {
-    marker: marker[0] as '`' | '~',
-    length: marker.length,
-    raw: line,
-  };
-};
-
-const isFenceEnd = (line: string, fence: FenceInfo) => {
-  const match = line.match(/^\s{0,3}(`{3,}|~{3,})\s*$/);
-  if (!match?.[1]) return false;
-
-  return match[1][0] === fence.marker && match[1].length >= fence.length;
-};
-
-const buildRenderBlocks = (blocks: PreviewBlock[]): PreviewRenderBlock[] => {
-  const renderBlocks: PreviewRenderBlock[] = [];
-  let currentMarkdownBlock: MarkdownRenderBlock | null = null;
-  let currentFence: { fence: FenceInfo; lines: PreviewLineEntry[] } | null = null;
-
-  const flushMarkdownBlock = () => {
-    if (!currentMarkdownBlock) return;
-    renderBlocks.push(currentMarkdownBlock);
-    currentMarkdownBlock = null;
-  };
-
-  const pushMarkdownLine = (type: PreviewBlockType, line: string) => {
-    if (currentMarkdownBlock?.type === type) {
-      currentMarkdownBlock.lines.push(line);
-      return;
-    }
-
-    flushMarkdownBlock();
-    currentMarkdownBlock = {
-      kind: 'markdown',
-      type,
-      lines: [line],
-    };
-  };
-
-  const flushFence = (closingFenceLine?: string) => {
-    if (!currentFence) return;
-
-    const hasOnlyContextLines = currentFence.lines.every((line) => line.type === 'context');
-
-    if (closingFenceLine && hasOnlyContextLines) {
-      pushMarkdownLine('context', currentFence.fence.raw);
-      currentFence.lines.forEach((line) => {
-        pushMarkdownLine('context', line.content);
-      });
-      pushMarkdownLine('context', closingFenceLine);
-    } else {
-      flushMarkdownBlock();
-      renderBlocks.push({
-        kind: 'fenced-code',
-        lines: currentFence.lines,
-      });
-    }
-
-    currentFence = null;
-  };
-
-  blocks.forEach((block) => {
-    block.lines.forEach((line) => {
-      if (currentFence) {
-        if (isFenceEnd(line, currentFence.fence)) {
-          flushFence(line);
-          return;
-        }
-
-        currentFence.lines.push({ type: block.type, content: line });
-        return;
-      }
-
-      const fence = parseFenceStart(line);
-      if (fence) {
-        flushMarkdownBlock();
-        currentFence = { fence, lines: [] };
-        return;
-      }
-
-      pushMarkdownLine(block.type, line);
-    });
-  });
-
-  flushFence();
-  flushMarkdownBlock();
-
-  return renderBlocks;
 };
 
 const getCodeLineClass = (type: PreviewBlockType) => {
@@ -499,8 +155,6 @@ const MarkdownDiffPreview = ({
     const baseData = baseAvailable ? extractFrontmatter(baseContent).data : null;
     const targetData = targetAvailable ? extractFrontmatter(targetContent).data : null;
 
-    // When both sides needed for the diff are available we render a structured
-    // table and strip the raw frontmatter lines from the preview blocks below.
     const canDiff =
       fileStatus === 'added'
         ? targetAvailable
@@ -509,9 +163,6 @@ const MarkdownDiffPreview = ({
           : baseAvailable && targetAvailable;
 
     if (canDiff) {
-      // Stripping only applies when the diff actually reaches the top of the
-      // file; otherwise leading body lines that merely look like frontmatter
-      // (e.g. a `---` horizontal rule) would be stripped by mistake.
       const stripBaseLines =
         !diffStartsAtFileTop || fileStatus === 'added'
           ? []
@@ -530,8 +181,6 @@ const MarkdownDiffPreview = ({
       return { view, stripBaseLines, stripTargetLines };
     }
 
-    // partial fetch failure or stdin — snapshot fallback with explanatory label.
-    // The raw frontmatter lines are retained in the preview blocks.
     if (targetAvailable && targetData !== null) {
       return {
         view: (
@@ -651,167 +300,19 @@ const MarkdownFullPreview = ({
 export function MarkdownDiffViewer(props: DiffViewerBodyProps) {
   const { file, baseCommitish, targetCommitish, mergedChunks, syntaxTheme } = props;
   const [mode, setMode] = useState<PreviewMode>('diff');
-  const reviewUrl = useReviewUrl();
-  const [contents, setContents] = useState<PreviewContents>({ base: null, target: null });
-  const [isPreviewLoading, setIsPreviewLoading] = useState(false);
-  const [previewError, setPreviewError] = useState<string | null>(null);
-  const [partialFailureLabel, setPartialFailureLabel] = useState<string | null>(null);
-  const [loadedSourcesKey, setLoadedSourcesKey] = useState<string | null>(null);
+  const {
+    contents,
+    isPreviewLoading,
+    previewError,
+    partialFailureLabel,
+    fullPreviewContent,
+    hasFullPreview,
+  } = useMarkdownSources(file, baseCommitish, targetCommitish);
   const previewBlocks = useMemo(() => buildPreviewBlocks(mergedChunks), [mergedChunks]);
-  // Frontmatter can only appear in the diff when the first chunk starts at the
-  // top of the file; a chunk starting mid-file must be body content even if its
-  // leading lines happen to match the frontmatter (e.g. a `---` horizontal rule).
   const diffStartsAtFileTop = useMemo(() => {
     const firstChunk = mergedChunks[0];
     return firstChunk !== undefined && (firstChunk.oldStart <= 1 || firstChunk.newStart <= 1);
   }, [mergedChunks]);
-
-  const previewSources = useMemo<PreviewSourcePair>(() => {
-    const target: PreviewSource =
-      file.status === 'deleted'
-        ? null
-        : targetCommitish
-          ? { path: file.path, ref: targetCommitish }
-          : null;
-
-    const base: PreviewSource =
-      file.status === 'added'
-        ? null
-        : baseCommitish
-          ? { path: file.oldPath || file.path, ref: baseCommitish }
-          : null;
-
-    return { base, target };
-  }, [baseCommitish, targetCommitish, file.path, file.oldPath, file.status]);
-
-  const previewSourcesKey = useMemo(() => {
-    const baseKey = previewSources.base
-      ? `${previewSources.base.ref}:${previewSources.base.path}`
-      : '';
-    const targetKey = previewSources.target
-      ? `${previewSources.target.ref}:${previewSources.target.path}`
-      : '';
-    if (!baseKey && !targetKey) return null;
-    return `${baseKey}|${targetKey}`;
-  }, [previewSources]);
-
-  useEffect(() => {
-    const baseSource =
-      previewSources.base && isFetchableRef(previewSources.base.ref) ? previewSources.base : null;
-    const targetSource =
-      previewSources.target && isFetchableRef(previewSources.target.ref)
-        ? previewSources.target
-        : null;
-
-    if (!previewSourcesKey || (!baseSource && !targetSource)) {
-      setContents({ base: null, target: null });
-      setLoadedSourcesKey(null);
-      setPreviewError(null);
-      setPartialFailureLabel(null);
-      setIsPreviewLoading(false);
-      return;
-    }
-
-    let isCanceled = false;
-
-    const fetchBlob = async (source: PreviewSource): Promise<string | null> => {
-      if (!source) return null;
-      const encodedPath = encodeURIComponent(source.path);
-      const response = await fetch(
-        reviewUrl(`/api/blob/${encodedPath}?ref=${encodeURIComponent(source.ref)}`),
-      );
-      if (!response.ok) {
-        throw new Error(`Failed to fetch preview: ${response.statusText}`);
-      }
-      return response.text();
-    };
-
-    const run = async () => {
-      if (previewSourcesKey !== loadedSourcesKey) {
-        setContents({ base: null, target: null });
-      }
-      setIsPreviewLoading(true);
-      setPreviewError(null);
-
-      const [baseResult, targetResult] = await Promise.allSettled([
-        fetchBlob(baseSource),
-        fetchBlob(targetSource),
-      ]);
-
-      if (isCanceled) return;
-
-      const nextBase = baseResult.status === 'fulfilled' ? baseResult.value : null;
-      const nextTarget = targetResult.status === 'fulfilled' ? targetResult.value : null;
-
-      const failures: string[] = [];
-      if (baseSource && baseResult.status === 'rejected') {
-        failures.push(
-          baseResult.reason instanceof Error ? baseResult.reason.message : 'base fetch failed',
-        );
-      }
-      if (targetSource && targetResult.status === 'rejected') {
-        failures.push(
-          targetResult.reason instanceof Error
-            ? targetResult.reason.message
-            : 'target fetch failed',
-        );
-      }
-
-      setContents({ base: nextBase, target: nextTarget });
-      setLoadedSourcesKey(previewSourcesKey);
-
-      const baseFailed = baseSource !== null && baseResult.status === 'rejected';
-      const targetFailed = targetSource !== null && targetResult.status === 'rejected';
-      const allFailed =
-        (baseSource ? baseFailed : true) &&
-        (targetSource ? targetFailed : true) &&
-        failures.length > 0;
-
-      setPreviewError(allFailed ? failures.join('; ') : null);
-
-      if (allFailed) {
-        setPartialFailureLabel(null);
-      } else if (baseFailed) {
-        setPartialFailureLabel('Base content unavailable — showing partial preview.');
-      } else if (targetFailed) {
-        setPartialFailureLabel('Target content unavailable — showing partial preview.');
-      } else {
-        setPartialFailureLabel(null);
-      }
-
-      setIsPreviewLoading(false);
-    };
-
-    const relevantContent = file.status === 'deleted' ? contents.base : contents.target;
-
-    if (previewSourcesKey !== loadedSourcesKey || relevantContent === null) {
-      void run();
-    } else {
-      setIsPreviewLoading(false);
-    }
-
-    return () => {
-      isCanceled = true;
-    };
-  }, [
-    contents.base,
-    contents.target,
-    file.status,
-    loadedSourcesKey,
-    previewSources,
-    previewSourcesKey,
-    reviewUrl,
-  ]);
-
-  const fullPreviewContent = useMemo(
-    () => (file.status === 'deleted' ? contents.base : contents.target),
-    [contents.base, contents.target, file.status],
-  );
-
-  const hasFullPreview = useMemo(
-    () => previewSourcesKey === loadedSourcesKey && fullPreviewContent !== null,
-    [fullPreviewContent, loadedSourcesKey, previewSourcesKey],
-  );
 
   useEffect(() => {
     if (mode === 'full-preview' && !hasFullPreview) {

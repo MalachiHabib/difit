@@ -1,6 +1,6 @@
 import type { DiffFile } from '../../types/diff';
-import { isImageFile } from '../utils/imageUtils';
-import { isMarkdownFile } from '../utils/markdownUtils';
+import { isImageFile } from '../shared/imageUtils';
+import { isMarkdownFile } from '../markdown/markdownUtils';
 
 import { ImageDiffViewer } from './ImageDiffViewer';
 import { MarkdownDiffViewer } from './MarkdownDiffViewer';

@@ -12,7 +12,6 @@ export const BACKDROPS: Backdrop[] = [
   { id: 'none', label: 'None', colours: null },
 ];
 
-/** A diagram cut to its content, with the colour it sits on. */
 export type DiagramCapture = { image: HTMLCanvasElement; background: string };
 
 const SCALE = 2;
@@ -39,7 +38,6 @@ const SVG_PAINT = [
 const FLOW_CONTENT =
   '.react-flow__node, .react-flow__edge path, .react-flow__edge text, .react-flow__edgelabel-renderer > *';
 
-/** Draws the diagram in an element at twice its size, cut to its content whatever the zoom. If the element has no diagram, draws the whole element. */
 export async function captureDiagram(element: HTMLElement): Promise<DiagramCapture> {
   const background = backgroundOf(element);
   const restore = inlineSvgPaint(element);
@@ -55,7 +53,6 @@ export async function captureDiagram(element: HTMLElement): Promise<DiagramCaptu
   }
 }
 
-/** Draws a captured diagram on a rounded card inside a pastel border. If the backdrop is none, draws only the card on a transparent background. */
 export function frameDiagram(capture: DiagramCapture, backdrop: Backdrop): HTMLCanvasElement {
   const { image } = capture;
   const width = image.width / SCALE;
@@ -98,7 +95,6 @@ export function frameDiagram(capture: DiagramCapture, backdrop: Backdrop): HTMLC
   return canvas;
 }
 
-/** Downloads a canvas as a PNG named after the given text. */
 export function downloadCanvas(canvas: HTMLCanvasElement, fileName: string): void {
   const link = document.createElement('a');
   link.href = canvas.toDataURL('image/png');
@@ -106,7 +102,6 @@ export function downloadCanvas(canvas: HTMLCanvasElement, fileName: string): voi
   link.click();
 }
 
-/** Draws a React Flow viewport at zoom 1, cut to the boxes, lines and labels it holds. */
 async function captureFlow(viewport: HTMLElement): Promise<HTMLCanvasElement> {
   const zoom = new DOMMatrix(getComputedStyle(viewport).transform).a || 1;
   const origin = viewport.getBoundingClientRect();
@@ -137,7 +132,6 @@ function notControl(node: Node): boolean {
   return !(node instanceof Element && CONTROL_SELECTORS.some((selector) => node.matches(selector)));
 }
 
-/** Finds the first element matching the selector under the root, including inside shadow roots. If none matches, returns null. */
 function findDeep(root: ParentNode, selector: string): HTMLElement | null {
   const found = root.querySelector<HTMLElement>(selector);
   if (found) return found;
@@ -148,7 +142,6 @@ function findDeep(root: ParentNode, selector: string): HTMLElement | null {
   return null;
 }
 
-/** Sets each SVG shape's computed stroke and fill as its inline style, including inside shadow roots, and returns a function that restores the original styles. */
 function inlineSvgPaint(element: HTMLElement): () => void {
   const originals = svgShapes(element).map((shape) => {
     const original = shape.getAttribute('style');
@@ -166,7 +159,6 @@ function inlineSvgPaint(element: HTMLElement): () => void {
   };
 }
 
-/** Finds every SVG shape under the root, including inside shadow roots. */
 function svgShapes(root: ParentNode): SVGElement[] {
   const shapes = [...root.querySelectorAll<SVGElement>(SVG_SHAPES)];
   for (const host of root.querySelectorAll('*')) {
@@ -175,7 +167,6 @@ function svgShapes(root: ParentNode): SVGElement[] {
   return shapes;
 }
 
-/** Finds the first solid background colour on the element or its ancestors. If there is none, returns white. */
 function backgroundOf(element: HTMLElement): string {
   for (let current: HTMLElement | null = element; current; current = current.parentElement) {
     const colour = getComputedStyle(current).backgroundColor;

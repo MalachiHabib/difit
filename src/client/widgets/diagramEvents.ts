@@ -1,0 +1,43 @@
+const OPEN_DIAGRAM = 'reins:open-diagram';
+
+export type OpenDiagramRequest = { viewId: string; source?: string };
+
+export function openDiagram(request: OpenDiagramRequest) {
+  window.dispatchEvent(new CustomEvent<OpenDiagramRequest>(OPEN_DIAGRAM, { detail: request }));
+}
+
+export function onOpenDiagram(onOpen: (request: OpenDiagramRequest) => void) {
+  const listener = (event: Event) => onOpen((event as CustomEvent<OpenDiagramRequest>).detail);
+  window.addEventListener(OPEN_DIAGRAM, listener);
+  return () => window.removeEventListener(OPEN_DIAGRAM, listener);
+}
+
+export function viewsOf(source: string): Map<string, string> {
+  const views = new Map<string, string>();
+  const pattern = /\b(?:dynamic\s+|deployment\s+)?view\s+(\w+)[^{]*\{/g;
+  for (const match of source.matchAll(pattern)) {
+    const id = match[1];
+    if (!id) continue;
+    let depth = 1;
+    let index = (match.index ?? 0) + match[0].length;
+    while (index < source.length && depth > 0) {
+      if (source[index] === '{') depth += 1;
+      else if (source[index] === '}') depth -= 1;
+      index += 1;
+    }
+    views.set(id, source.slice(match.index, index).replace(/\s+/g, ' ').trim());
+  }
+  return views;
+}
+
+export function diagramChanges(before: string, after: string) {
+  const old = viewsOf(before);
+  const next = viewsOf(after);
+  const added: string[] = [];
+  const changed: string[] = [];
+  for (const [id, text] of next) {
+    if (!old.has(id)) added.push(id);
+    else if (old.get(id) !== text) changed.push(id);
+  }
+  return { added, changed };
+}

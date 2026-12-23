@@ -1,0 +1,197 @@
+import { describe, expect, it } from 'vitest';
+
+import { validateCommitish, validateDiffArguments } from './commitish';
+
+describe('commitish', () => {
+  describe('validateCommitish', () => {
+    it('should validate full SHA hashes', () => {
+      expect(validateCommitish('a1b2c3d4e5f6789012345678901234567890abcd')).toBe(true);
+      expect(validateCommitish('abc123')).toBe(true);
+    });
+
+    it('should validate SHA hashes with parent references', () => {
+      expect(validateCommitish('a1b2c3d4e5f6789012345678901234567890abcd^')).toBe(true);
+      expect(validateCommitish('abc123^')).toBe(true);
+      expect(validateCommitish('abc123^^')).toBe(true);
+      expect(validateCommitish('bd4b7513e075b5b245284c38fd23427b9bd0f42e^')).toBe(true);
+    });
+
+    it('should validate SHA hashes with ancestor references', () => {
+      expect(validateCommitish('a1b2c3d4e5f6789012345678901234567890abcd~1')).toBe(true);
+      expect(validateCommitish('abc123~5')).toBe(true);
+      expect(validateCommitish('abc123~10')).toBe(true);
+      expect(validateCommitish('bd4b7513e075b5b245284c38fd23427b9bd0f42e~2')).toBe(true);
+    });
+
+    it('should validate HEAD references', () => {
+      expect(validateCommitish('HEAD')).toBe(true);
+      expect(validateCommitish('HEAD~')).toBe(true);
+      expect(validateCommitish('HEAD~1')).toBe(true);
+      expect(validateCommitish('HEAD~10')).toBe(true);
+      expect(validateCommitish('HEAD~~')).toBe(true);
+      expect(validateCommitish('HEAD^')).toBe(true);
+      expect(validateCommitish('HEAD^1')).toBe(true);
+      expect(validateCommitish('HEAD^2')).toBe(true);
+      expect(validateCommitish('HEAD~^')).toBe(true);
+      expect(validateCommitish('HEAD~2^1')).toBe(true);
+    });
+
+    it('should validate @ references (Git alias for HEAD)', () => {
+      expect(validateCommitish('@')).toBe(true);
+      expect(validateCommitish('@~')).toBe(true);
+      expect(validateCommitish('@~1')).toBe(true);
+      expect(validateCommitish('@~10')).toBe(true);
+      expect(validateCommitish('@^')).toBe(true);
+      expect(validateCommitish('@^1')).toBe(true);
+      expect(validateCommitish('@^2')).toBe(true);
+      expect(validateCommitish('@~2^1')).toBe(true);
+    });
+
+    it('should validate branch names', () => {
+      expect(validateCommitish('main')).toBe(true);
+      expect(validateCommitish('feature/new-feature')).toBe(true);
+      expect(validateCommitish('develop')).toBe(true);
+      expect(validateCommitish('feature-123')).toBe(true);
+      expect(validateCommitish('feature_branch')).toBe(true);
+      expect(validateCommitish('hotfix@bug')).toBe(true);
+      expect(validateCommitish('feature+new')).toBe(true);
+      expect(validateCommitish('feature=test')).toBe(true);
+      expect(validateCommitish('feature!important')).toBe(true);
+      expect(validateCommitish('feature,list')).toBe(true);
+      expect(validateCommitish('feature;test')).toBe(true);
+      expect(validateCommitish('feature"quoted"')).toBe(true);
+      expect(validateCommitish("feature'quoted'")).toBe(true);
+      expect(validateCommitish('release/v2.3.1')).toBe(true);
+      expect(validateCommitish('bugfix/login-timeout')).toBe(true);
+    });
+
+    it('should validate branch and remote refs with revision suffixes', () => {
+      expect(validateCommitish('main^')).toBe(true);
+      expect(validateCommitish('main~')).toBe(true);
+      expect(validateCommitish('origin/main~2')).toBe(true);
+      expect(validateCommitish('codex/comment-thread^')).toBe(true);
+      expect(validateCommitish('feature/new-feature^2')).toBe(true);
+      expect(validateCommitish('release/v2.3.1~3^1')).toBe(true);
+    });
+
+    it('should validate special cases', () => {
+      expect(validateCommitish('.')).toBe(true);
+    });
+
+    it('should reject invalid input', () => {
+      expect(validateCommitish('')).toBe(false);
+      expect(validateCommitish('   ')).toBe(false);
+      expect(validateCommitish('abc')).toBe(true);
+
+      expect(validateCommitish('-feature')).toBe(false);
+      expect(validateCommitish('feature.')).toBe(false);
+      expect(validateCommitish('@')).toBe(true);
+      expect(validateCommitish('feature..test')).toBe(false);
+      expect(validateCommitish('feature@{upstream}')).toBe(false);
+      expect(validateCommitish('feature//test')).toBe(false);
+      expect(validateCommitish('/feature')).toBe(false);
+      expect(validateCommitish('feature/')).toBe(false);
+      expect(validateCommitish('feature.lock')).toBe(false);
+      expect(validateCommitish('feature^invalid')).toBe(false);
+      expect(validateCommitish('feature~invalid')).toBe(false);
+      expect(validateCommitish('feature:invalid')).toBe(false);
+      expect(validateCommitish('feature?invalid')).toBe(false);
+      expect(validateCommitish('feature*invalid')).toBe(false);
+      expect(validateCommitish('feature[invalid')).toBe(false);
+      expect(validateCommitish('feature\\invalid')).toBe(false);
+      expect(validateCommitish('feature invalid')).toBe(false);
+      expect(validateCommitish('feature/.hidden')).toBe(false);
+      expect(validateCommitish('feature/test.lock')).toBe(false);
+    });
+  });
+
+  describe('validateDiffArguments', () => {
+    describe('format validation', () => {
+      it('should reject invalid target commitish format', () => {
+        const result = validateDiffArguments('', 'HEAD');
+        expect(result.valid).toBe(false);
+        expect(result.error).toBe('Invalid target commit-ish format');
+      });
+
+      it('should reject invalid base commitish format', () => {
+        const result = validateDiffArguments('HEAD', '');
+        expect(result.valid).toBe(false);
+        expect(result.error).toBe('Invalid base commit-ish format');
+      });
+    });
+
+    describe('special argument restrictions', () => {
+      it('should reject special arguments in base position', () => {
+        const result1 = validateDiffArguments('HEAD', 'working');
+        expect(result1.valid).toBe(false);
+        expect(result1.error).toBe(
+          'Special arguments (working, staged, .) are only allowed as target, not base. Got base: working',
+        );
+
+        const result2 = validateDiffArguments('main', 'staged');
+        expect(result2.valid).toBe(false);
+        expect(result2.error).toBe(
+          'Special arguments (working, staged, .) are only allowed as target, not base. Got base: staged',
+        );
+
+        const result3 = validateDiffArguments('HEAD', '.');
+        expect(result3.valid).toBe(false);
+        expect(result3.error).toBe(
+          'Special arguments (working, staged, .) are only allowed as target, not base. Got base: .',
+        );
+      });
+
+      it('should allow special arguments in target position', () => {
+        expect(validateDiffArguments('working')).toEqual({ valid: true });
+        expect(validateDiffArguments('staged', 'HEAD')).toEqual({ valid: true });
+        expect(validateDiffArguments('.', 'main')).toEqual({ valid: true });
+      });
+
+      it('should allow staged as base only with working target', () => {
+        expect(validateDiffArguments('working', 'staged')).toEqual({ valid: true });
+
+        const result = validateDiffArguments('HEAD', 'staged');
+        expect(result.valid).toBe(false);
+        expect(result.error).toBe(
+          'Special arguments (working, staged, .) are only allowed as target, not base. Got base: staged',
+        );
+      });
+    });
+
+    describe('same value comparison', () => {
+      it('should reject same target and base values', () => {
+        const result1 = validateDiffArguments('HEAD', 'HEAD');
+        expect(result1.valid).toBe(false);
+        expect(result1.error).toBe('Cannot compare HEAD with itself');
+
+        const result2 = validateDiffArguments('main', 'main');
+        expect(result2.valid).toBe(false);
+        expect(result2.error).toBe('Cannot compare main with itself');
+      });
+    });
+
+    describe('working directory restrictions', () => {
+      it('should reject working with compareWith', () => {
+        const result = validateDiffArguments('working', 'HEAD');
+        expect(result.valid).toBe(false);
+        expect(result.error).toBe(
+          '"working" shows unstaged changes and cannot be compared with another commit. Use "." instead to compare all uncommitted changes with a specific commit.',
+        );
+      });
+
+      it('should reject working with other commits', () => {
+        const result1 = validateDiffArguments('working', 'main');
+        expect(result1.valid).toBe(false);
+        expect(result1.error).toBe(
+          '"working" shows unstaged changes and cannot be compared with another commit. Use "." instead to compare all uncommitted changes with a specific commit.',
+        );
+
+        const result2 = validateDiffArguments('working', 'abc123');
+        expect(result2.valid).toBe(false);
+        expect(result2.error).toBe(
+          '"working" shows unstaged changes and cannot be compared with another commit. Use "." instead to compare all uncommitted changes with a specific commit.',
+        );
+      });
+    });
+  });
+});

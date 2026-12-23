@@ -8,20 +8,16 @@ import { join } from 'node:path';
 import { fetch } from 'undici';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { OpenedReview, ReviewOptions, ReviewSummary } from '../types/reviews.js';
+import type { OpenedReview, PageState, ReviewOptions, ReviewSummary } from '../types/reviews.js';
 import { DiffMode } from '../types/watch.js';
 import { createDiffSelection } from '../utils/diffSelection.js';
 
 import { startHub } from './hub.js';
 
-type Event = { type: string; reviews?: ReviewSummary[]; appearance?: unknown };
-
-// Runs against real repositories, since what keeps reviews apart is where each one reads and writes.
 describe('one server for every review', () => {
   let dir: string;
   let server: Server;
   let base: string;
-  // Inside a git hook these point at the real repository; the test must not touch it.
   const env = Object.fromEntries(
     Object.entries(process.env).filter(([name]) => !name.startsWith('GIT_')),
   );
@@ -54,29 +50,12 @@ describe('one server for every review', () => {
   const list = async () => (await (await fetch(`${base}/api/reviews`)).json()) as ReviewSummary[];
   const comment = (id: string, body: string) =>
     fetch(
-      `${base}/r/${id}/api/comment-imports`,
+      `${base}/r/${id}/api/comments`,
       json({ type: 'thread', filePath: 'a.txt', position: { side: 'new', line: 1 }, body }),
     );
 
-  /** Opens a page's live connection and keeps the events it gets. */
-  const openPage = async (review?: string) => {
-    const events: Event[] = [];
-    const controller = new AbortController();
-    const response = await fetch(`${base}/api/events${review ? `?review=${review}` : ''}`, {
-      signal: controller.signal,
-    });
-    void (async () => {
-      const decoder = new TextDecoder();
-      let text = '';
-      for await (const chunk of response.body ?? []) {
-        text += decoder.decode(chunk as Uint8Array, { stream: true });
-        const parts = text.split('\n\n');
-        text = parts.pop() ?? '';
-        events.push(...parts.map((part) => JSON.parse(part.slice(6)) as Event));
-      }
-    })().catch(() => {});
-    return { events, close: () => controller.abort() };
-  };
+  const poll = async (page: string, review = '') =>
+    (await (await fetch(`${base}/api/state?page=${page}&review=${review}`)).json()) as PageState;
 
   beforeEach(async () => {
     dir = mkdtempSync(join(tmpdir(), 'reins-hub-'));
@@ -129,7 +108,7 @@ describe('one server for every review', () => {
     const first = await openReview(optionsFor(makeRepo('one')));
     await openReview(optionsFor(makeRepo('two')));
 
-    await fetch(`${base}/r/${first.id}/api/review-submissions?agent=1`);
+    await fetch(`${base}/r/${first.id}/api/sends?agent=`);
 
     expect((await list()).map(({ agent }) => agent)).toEqual(['listening', 'away']);
   });
@@ -178,23 +157,22 @@ describe('one server for every review', () => {
     expect(await list()).toEqual([]);
   });
 
-  it('tells open pages about a new review, and only the page on it about its comments', async () => {
+  it('tells a page what is open, and what changed on the review it shows', async () => {
     const { id } = await openReview(optionsFor(makeRepo('one')));
-    const onIt = await openPage(id);
-    const elsewhere = await openPage();
+    const other = await openReview(optionsFor(makeRepo('two')));
+    const before = await poll('p', id);
+    expect(before.reviews).toHaveLength(2);
 
-    await openReview(optionsFor(makeRepo('two')));
+    await comment(other.id, 'elsewhere');
+    expect((await poll('p', id)).review).toEqual(before.review);
+
     await comment(id, 'hello');
-
-    await vi.waitFor(() => {
-      expect(elsewhere.events.at(-1)?.reviews).toHaveLength(2);
-      expect(onIt.events.map(({ type }) => type)).toContain('commentsChanged');
-    });
-    expect(elsewhere.events.map(({ type }) => type)).not.toContain('commentsChanged');
+    const after = await poll('p', id);
+    expect(after.review?.talk).toBeGreaterThan(before.review?.talk ?? 0);
+    expect(after.review?.code).toBe(before.review?.code);
   });
 
   it('saves settings and tells every page about a new theme', async () => {
-    const page = await openPage();
     const save = (client: object) =>
       fetch(`${base}/api/user-settings`, json({ client }, 'PUT')).then((r) => r.json());
 
@@ -204,11 +182,7 @@ describe('one server for every review', () => {
       client: { sidebarWidth: 320, appearance: { theme: 'dark' } },
     });
 
-    await vi.waitFor(() =>
-      expect(page.events.filter(({ type }) => type === 'appearanceChanged')).toEqual([
-        { type: 'appearanceChanged', appearance: { theme: 'dark' } },
-      ]),
-    );
+    expect((await poll('p')).appearance).toEqual({ theme: 'dark' });
     const saved = readFileSync(join(dir, 'config', 'config.json'), 'utf8');
     expect(JSON.parse(saved)).toMatchObject({ client: { sidebarWidth: 320 } });
     expect((await fetch(`${base}/api/user-settings`, json({ client: 1 }, 'PUT'))).status).toBe(400);
@@ -232,11 +206,12 @@ describe('one server for every review', () => {
   it('closes a review with its page only when asked to', async () => {
     const left = await openReview({ ...optionsFor(makeRepo('one')), endsWithPage: true });
     const kept = await openReview(optionsFor(makeRepo('two')));
-    const page = await openPage(left.id);
-    const other = await openPage(kept.id);
+    await poll('one', left.id);
+    await poll('two', kept.id);
+    const leave = (page: string) => fetch(`${base}/api/pages/${page}/leave`, { method: 'POST' });
 
-    page.close();
-    other.close();
+    await leave('one');
+    await leave('two');
 
     await vi.waitFor(
       async () => expect((await list()).map(({ id }) => id)).toEqual([kept.id]),

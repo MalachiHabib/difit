@@ -1,0 +1,94 @@
+import type { DiffChunk, DiffResponse } from '../../types/diff';
+
+export type NoiseSettings = { hideImports: boolean; hidden: string[] };
+
+export type NoiseFilterResult = {
+  diff: DiffResponse | null;
+  hiddenFiles: number;
+  hiddenHunks: number;
+};
+
+const IMPORT_LINE_PATTERNS = [
+  /^\s*import\b/,
+  /^\s*package\s+[\w.]+;?\s*$/,
+  /^\s*export\s+(\*|type\s*\{|\{)[^;]*\bfrom\s+['"]/,
+  /^\s*from\s+[\w.]+\s+import\b/,
+  /^\s*using\s+[\w.]+;\s*$/,
+  /^\s*#include\b/,
+  /^\s*\}\s*from\s+['"][^'"]+['"];?\s*$/,
+];
+
+const IMPORTED_NAME_PATTERN = /^\s*(type\s+)?\w+(\s+as\s+\w+)?,\s*$/;
+
+const isImportLine = (content: string) =>
+  IMPORT_LINE_PATTERNS.some((pattern) => pattern.test(content));
+
+export function isImportOnlyHunk(chunk: DiffChunk): boolean {
+  const changed = chunk.lines
+    .filter((line) => line.type === 'add' || line.type === 'delete')
+    .filter((line) => line.content.trim());
+  const hasImport = chunk.lines.some((line) => isImportLine(line.content));
+  return (
+    changed.length > 0 &&
+    hasImport &&
+    changed.every((line) => isImportLine(line.content) || IMPORTED_NAME_PATTERN.test(line.content))
+  );
+}
+
+function globToRegExp(glob: string): RegExp {
+  const pattern = glob.includes('/') ? glob.replace(/^\//, '') : `**/${glob}`;
+  let source = '';
+  for (let i = 0; i < pattern.length; i++) {
+    const char = pattern[i] ?? '';
+    if (pattern.startsWith('**/', i)) {
+      source += '(?:.*/)?';
+      i += 2;
+    } else if (pattern.startsWith('**', i)) {
+      source += '.*';
+      i += 1;
+    } else if (char === '*') {
+      source += '[^/]*';
+    } else if (char === '?') {
+      source += '[^/]';
+    } else {
+      source += char.replace(/[.+^${}()|[\]\\]/g, '\\$&');
+    }
+  }
+  return new RegExp(`^${source}$`);
+}
+
+export function matchesAnyPattern(path: string, patterns: string[]): boolean {
+  return patterns.some((pattern) => pattern.trim() && globToRegExp(pattern.trim()).test(path));
+}
+
+export function filterNoise(
+  diff: DiffResponse | null,
+  { hideImports, hidden }: NoiseSettings,
+): NoiseFilterResult {
+  if (!diff) return { diff, hiddenFiles: 0, hiddenHunks: 0 };
+
+  if (!hideImports && hidden.length === 0) {
+    return { diff, hiddenFiles: 0, hiddenHunks: 0 };
+  }
+
+  let hiddenFiles = 0;
+  let hiddenHunks = 0;
+  const files = diff.files.flatMap((file) => {
+    if (matchesAnyPattern(file.path, hidden)) {
+      hiddenFiles++;
+      return [];
+    }
+    if (!hideImports) return [file];
+
+    const chunks = file.chunks.filter((chunk) => !isImportOnlyHunk(chunk));
+    if (chunks.length === file.chunks.length) return [file];
+    if (chunks.length === 0) {
+      hiddenFiles++;
+      return [];
+    }
+    hiddenHunks += file.chunks.length - chunks.length;
+    return [{ ...file, chunks }];
+  });
+
+  return { diff: { ...diff, files }, hiddenFiles, hiddenHunks };
+}

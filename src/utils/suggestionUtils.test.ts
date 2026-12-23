@@ -73,7 +73,7 @@ code
 \`\`\`text after`;
       const result = parseSuggestionBlocks(body);
       expect(result).toHaveLength(1);
-      expect(result[0].startIndex).toBe(11); // Position of first backtick
+      expect(result[0].startIndex).toBe(11);
       expect(result[0].endIndex).toBeGreaterThan(result[0].startIndex);
     });
 

@@ -1,80 +1,60 @@
-import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
+import { screen, fireEvent, waitFor, act } from '@testing-library/react';
 import { HotkeysProvider } from 'react-hotkeys-hook';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import '@testing-library/jest-dom';
 
 import { mockFetch } from '../../vitest.setup';
-import type { DiffCommentThread, DiffResponse } from '../types/diff';
+import type { Comment } from '../review/model';
+import type { DiffResponse } from '../types/diff';
 
+import { render } from './api/testing';
 import App from './App';
-import { useDiffComments } from './hooks/useDiffComments';
-import { useViewedFiles } from './hooks/useViewedFiles';
+import { useViewedFiles } from './diff/useViewedFiles';
 
-// Mock the useViewport hook
-vi.mock('./hooks/useViewport', () => ({
-  useViewport: vi.fn(() => ({ isMobile: false, isDesktop: true })),
+vi.mock('./shared/useViewport', () => ({
+  useViewport: vi.fn(() => ({ isMobile: false })),
 }));
 
-// Mock the useDiffComments hook
-vi.mock('./hooks/useDiffComments', () => ({
-  useDiffComments: vi.fn(() => ({
-    hasLoadedComments: true,
-    threads: mockComments,
-    replaceThreads: mockReplaceThreads,
-    addThread: vi.fn(),
-    removeThread: vi.fn(),
-    removeMessage: vi.fn(),
-    replyToThread: vi.fn(),
-    updateMessage: vi.fn(),
-    clearAllComments: mockClearAllComments,
+const mockSend = vi.fn(() => Promise.resolve());
+vi.mock('./useReview', () => ({
+  useReview: vi.fn(() => ({
+    comments: mockComments,
+    rounds: [],
+    looks: [],
+    hidden: [],
+    send: mockSend,
   })),
 }));
 
-// Mock the useViewedFiles hook
 const mockClearViewedFiles = vi.fn();
 const mockToggleFileViewed = vi.fn();
 let mockViewedFiles = new Set<string>();
 let mockHasLoadedInitialViewedFiles = true;
-vi.mock('./hooks/useViewedFiles', () => ({
+vi.mock('./diff/useViewedFiles', () => ({
   useViewedFiles: vi.fn(() => ({
     viewedFiles: mockViewedFiles,
     changedSinceViewedFiles: new Set<string>(),
     hasLoadedInitialViewedFiles: mockHasLoadedInitialViewedFiles,
     toggleFileViewed: mockToggleFileViewed,
-    isFileContentChanged: vi.fn(),
-    getViewedFileRecord: vi.fn(),
     clearViewedFiles: mockClearViewedFiles,
   })),
 }));
 
-const mockWatchState = { shouldReload: false };
-
-vi.mock('./hooks/useFileWatch', () => ({
-  useFileWatch: vi.fn(({ onReload }: { onReload: () => Promise<void> }) => ({
-    shouldReload: mockWatchState.shouldReload,
-    reload: vi.fn(async () => {
-      await onReload();
-      mockWatchState.shouldReload = false;
-    }),
-  })),
+let codeVersion = 0;
+vi.mock('./page/usePageState', () => ({
+  usePageState: () => ({
+    state: { reviews: [], review: { code: codeVersion, talk: 0, agent: { count: 0 } } },
+    refresh: vi.fn(),
+  }),
 }));
 
-// Mock navigator.sendBeacon
-Object.defineProperty(navigator, 'sendBeacon', {
-  writable: true,
-  value: vi.fn(),
-});
-
-// Mock window.confirm
 const mockConfirm = vi.fn();
 Object.defineProperty(window, 'confirm', {
   writable: true,
   value: mockConfirm,
 });
 
-let mockComments: DiffCommentThread[] = [];
-const mockReplaceThreads = vi.fn();
-const mockClearAllComments = vi.fn();
+let mockComments: Comment[] = [];
 
 function createMockThread({
   id,
@@ -88,27 +68,14 @@ function createMockThread({
   line: number;
   body: string;
   author?: string;
-}): DiffCommentThread {
-  const timestamp = '2024-01-01T00:00:00.000Z';
+}): Comment {
   return {
     id,
-    filePath,
-    createdAt: timestamp,
-    updatedAt: timestamp,
-    position: { side: 'new', line },
-    messages: [
-      {
-        id,
-        body,
-        author,
-        createdAt: timestamp,
-        updatedAt: timestamp,
-      },
-    ],
+    on: filePath === 'general' ? 'review' : { file: filePath, side: 'new', start: line, end: line },
+    messages: [{ id, body, author, at: '2024-01-01T00:00:00.000Z' }],
   };
 }
 
-// Helper to render App with HotkeysProvider
 const renderApp = () => {
   return render(
     <HotkeysProvider initiallyActiveScopes={['navigation']}>
@@ -122,7 +89,6 @@ beforeEach(() => {
   vi.unstubAllEnvs();
   mockViewedFiles = new Set<string>();
   mockHasLoadedInitialViewedFiles = true;
-  mockReplaceThreads.mockReset();
 });
 
 const mockDiffResponse: DiffResponse = {
@@ -144,29 +110,28 @@ const mockDiffResponse: DiffResponse = {
   isEmpty: false,
 };
 
+it('says so when a send never reached the server', async () => {
+  mockComments = [
+    createMockThread({ id: 'test-1', filePath: 'test.ts', line: 10, body: 'Test comment' }),
+  ];
+  mockFetch(mockDiffResponse);
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+  renderApp();
+  const send = await screen.findByRole('button', { name: /^Send/ });
+  mockSend.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+
+  fireEvent.click(send);
+
+  expect(await screen.findByRole('alert')).toHaveTextContent("didn't save");
+  vi.mocked(console.error).mockRestore();
+});
+
 describe('App Component - Clear Comments Functionality', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockComments = [];
     mockConfirm.mockReturnValue(false);
     mockFetch(mockDiffResponse);
-  });
-
-  describe('Send to agent Button', () => {
-    it('records a review submission on the server', async () => {
-      mockComments = [
-        createMockThread({ id: 'test-1', filePath: 'test.ts', line: 10, body: 'Test comment' }),
-      ];
-
-      renderApp();
-
-      const sendButton = await screen.findByRole('button', { name: /^Send/ });
-      fireEvent.click(sendButton);
-
-      await waitFor(() => {
-        expect(global.fetch).toHaveBeenCalledWith('/api/review-submissions', { method: 'POST' });
-      });
-    });
   });
 
   it('shows what the agent says about the whole change above the files, not your own', async () => {
@@ -190,21 +155,6 @@ describe('App Component - Clear Comments Functionality', () => {
   });
 
   describe('Clean flag on Startup', () => {
-    it('should clear existing comments when clearComments flag is true in response', async () => {
-      const responseWithClearFlag: DiffResponse = {
-        ...mockDiffResponse,
-        clearComments: true,
-      };
-
-      mockFetch(responseWithClearFlag);
-
-      renderApp();
-
-      await waitFor(() => {
-        expect(mockClearAllComments).toHaveBeenCalledWith();
-      });
-    });
-
     it('should clear viewed files when clearComments flag is true in response', async () => {
       const responseWithClearFlag: DiffResponse = {
         ...mockDiffResponse,
@@ -218,131 +168,6 @@ describe('App Component - Clear Comments Functionality', () => {
       await waitFor(() => {
         expect(mockClearViewedFiles).toHaveBeenCalled();
       });
-    });
-
-    it('should log message when clearing comments via CLI flag', async () => {
-      const consoleLogSpy = vi.spyOn(console, 'log').mockImplementation(() => {});
-
-      const responseWithClearFlag: DiffResponse = {
-        ...mockDiffResponse,
-        clearComments: true,
-      };
-
-      mockFetch(responseWithClearFlag);
-
-      renderApp();
-
-      await waitFor(() => {
-        expect(consoleLogSpy).toHaveBeenCalledWith(
-          '✅ All existing comments and viewed files cleared as requested via --clean flag',
-        );
-      });
-
-      consoleLogSpy.mockRestore();
-    });
-
-    it('hydrates comments from the server comment session on startup', async () => {
-      const serverThreads = [
-        createMockThread({
-          id: 'imported-thread',
-          filePath: 'test.ts',
-          line: 10,
-          body: 'Imported comment',
-        }),
-      ];
-
-      vi.mocked(global.fetch).mockImplementation((input) => {
-        const url = String(input);
-
-        if (url.startsWith('/api/comments-json')) {
-          return Promise.resolve({
-            ok: true,
-            json: async () => ({ threads: serverThreads }),
-          } as Response);
-        }
-
-        if (url.startsWith('/api/comments')) {
-          return Promise.resolve({
-            ok: true,
-            json: async () => ({ success: true }),
-          } as Response);
-        }
-
-        return Promise.resolve({
-          ok: true,
-          json: async () => mockDiffResponse,
-          blob: async () => ({ size: 1024 }),
-        } as Response);
-      });
-
-      renderApp();
-
-      await waitFor(() => {
-        expect(mockReplaceThreads).toHaveBeenCalledWith(serverThreads);
-      });
-
-      expect(vi.mocked(global.fetch)).toHaveBeenCalledWith(
-        '/api/comments-json?base=HEAD%5E&target=HEAD',
-      );
-    });
-
-    it('preserves server-provided comments after clearing local comments on startup', async () => {
-      mockComments = [
-        createMockThread({
-          id: 'stale-local-thread',
-          filePath: 'test.ts',
-          line: 5,
-          body: 'Stale local comment',
-        }),
-      ];
-      const serverThreads = [
-        createMockThread({
-          id: 'imported-thread',
-          filePath: 'test.ts',
-          line: 10,
-          body: 'Imported comment',
-        }),
-      ];
-      const responseWithClearFlag: DiffResponse = {
-        ...mockDiffResponse,
-        clearComments: true,
-      };
-
-      vi.mocked(global.fetch).mockImplementation((input) => {
-        const url = String(input);
-
-        if (url.startsWith('/api/comments-json')) {
-          return Promise.resolve({
-            ok: true,
-            json: async () => ({ threads: serverThreads }),
-          } as Response);
-        }
-
-        if (url.startsWith('/api/comments')) {
-          return Promise.resolve({
-            ok: true,
-            json: async () => ({ success: true }),
-          } as Response);
-        }
-
-        return Promise.resolve({
-          ok: true,
-          json: async () => responseWithClearFlag,
-          blob: async () => ({ size: 1024 }),
-        } as Response);
-      });
-
-      renderApp();
-
-      await waitFor(() => {
-        expect(mockClearAllComments).toHaveBeenCalledWith();
-      });
-
-      await waitFor(() => {
-        expect(mockReplaceThreads).toHaveBeenCalledWith(serverThreads);
-      });
-
-      expect(mockReplaceThreads).not.toHaveBeenCalledWith([...serverThreads, ...mockComments]);
     });
   });
 });
@@ -382,92 +207,6 @@ describe('App Component - Initial file collapsing', () => {
   });
 });
 
-describe('App Component - Comment sync', () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    mockConfirm.mockReturnValue(false);
-    mockFetch(mockDiffResponse);
-  });
-
-  it('syncs an empty comment list after the last comment is resolved', async () => {
-    mockComments = [
-      createMockThread({ id: 'test-1', filePath: 'test.ts', line: 10, body: 'Test comment' }),
-    ];
-
-    const mockGlobalFetch = vi.mocked(global.fetch);
-    const { rerender } = renderApp();
-
-    await waitFor(() => {
-      const commentCalls = mockGlobalFetch.mock.calls.filter(([url]) =>
-        String(url).startsWith('/api/comments?'),
-      );
-      expect(commentCalls).toHaveLength(1);
-
-      const [url, request] = commentCalls[0] as [string, RequestInit];
-      expect(url).toBe('/api/comments?base=HEAD%5E&target=HEAD');
-      expect(request.method).toBe('POST');
-      expect(JSON.parse(String(request.body))).toEqual({
-        threads: [
-          expect.objectContaining({
-            id: 'test-1',
-            filePath: 'test.ts',
-            position: { side: 'new', line: 10 },
-            messages: [
-              expect.objectContaining({
-                id: 'test-1',
-                body: 'Test comment',
-                author: 'User',
-              }),
-            ],
-          }),
-        ],
-      });
-    });
-
-    mockComments = [];
-    rerender(
-      <HotkeysProvider initiallyActiveScopes={['navigation']}>
-        <App />
-      </HotkeysProvider>,
-    );
-
-    await waitFor(() => {
-      const commentCalls = mockGlobalFetch.mock.calls.filter(([url]) =>
-        String(url).startsWith('/api/comments?'),
-      );
-      expect(commentCalls).toHaveLength(2);
-
-      const [url, request] = commentCalls[1] as [string, RequestInit];
-      expect(url).toBe('/api/comments?base=HEAD%5E&target=HEAD');
-      expect(request.method).toBe('POST');
-      expect(JSON.parse(String(request.body))).toEqual({ threads: [] });
-    });
-  });
-
-  it('sends an empty comment list on unload when no comments remain', async () => {
-    mockComments = [];
-    const addEventListenerSpy = vi.spyOn(window, 'addEventListener');
-
-    renderApp();
-
-    await waitFor(() => {
-      expect(addEventListenerSpy).toHaveBeenCalledWith('beforeunload', expect.any(Function));
-    });
-
-    const beforeUnloadHandler = addEventListenerSpy.mock.calls.find(
-      ([eventName]) => eventName === 'beforeunload',
-    )?.[1] as (() => void) | undefined;
-    expect(beforeUnloadHandler).toBeDefined();
-    beforeUnloadHandler?.();
-
-    expect(navigator.sendBeacon).toHaveBeenCalledWith(
-      '/api/comments?base=HEAD%5E&target=HEAD',
-      JSON.stringify({ threads: [] }),
-    );
-    addEventListenerSpy.mockRestore();
-  });
-});
-
 describe('App Component - Diff Mode Persistence', () => {
   const openDiffLayoutSettings = async () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Settings' }));
@@ -504,12 +243,10 @@ describe('App Component - Diff Mode Persistence', () => {
     const mockGlobalFetch = vi.mocked(global.fetch);
     mockGlobalFetch.mockClear();
     mockComments = [];
-    mockClearAllComments.mockReset();
     mockConfirm.mockReturnValue(false);
-    mockWatchState.shouldReload = true;
     mockFetch(mockDiffResponse);
 
-    renderApp();
+    const { rerender } = renderApp();
     await openDiffLayoutSettings();
 
     const unifiedButton = await screen.findByRole('button', { name: 'One column' });
@@ -519,6 +256,12 @@ describe('App Component - Diff Mode Persistence', () => {
       expect(unifiedButton).toHaveClass('bg-github-accent');
     });
 
+    codeVersion = 1;
+    rerender(
+      <HotkeysProvider initiallyActiveScopes={['navigation']}>
+        <App />
+      </HotkeysProvider>,
+    );
     await waitFor(() => {
       const loads = mockGlobalFetch.mock.calls.filter(([url]) =>
         String(url).startsWith('/api/diff'),
@@ -529,7 +272,7 @@ describe('App Component - Diff Mode Persistence', () => {
     await waitFor(() => {
       expect(unifiedButton).toHaveClass('bg-github-accent');
     });
-    mockWatchState.shouldReload = false;
+    codeVersion = 0;
   });
 });
 
@@ -554,24 +297,16 @@ describe('App Component - Merge-base selection', () => {
     renderApp();
 
     await waitFor(() => {
-      expect(vi.mocked(useDiffComments)).toHaveBeenCalledWith(
+      expect(vi.mocked(useViewedFiles)).toHaveBeenCalledWith(
         '1234567',
         '98664e1',
         'abc123',
+        response.files,
         undefined,
+        [],
         undefined,
       );
     });
-
-    expect(vi.mocked(useViewedFiles)).toHaveBeenCalledWith(
-      '1234567',
-      '98664e1',
-      'abc123',
-      response.files,
-      undefined,
-      [],
-      undefined,
-    );
   });
 });
 

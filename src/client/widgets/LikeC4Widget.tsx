@@ -1,82 +1,19 @@
 import { LikeC4ModelProvider, ReactLikeC4 } from '@likec4/diagram';
-import { fromSource } from '@likec4/language-services/browser';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 
-import { getResolvedTheme, type ResolvedTheme } from '../utils/appearanceTheme';
+import { CommentForm } from '../comments/CommentForm';
 
-import { CommentForm } from '../components/CommentForm';
-import { PageScroll } from '../components/DiagramZoom';
-
+import { useLikeC4Model, useResolvedTheme } from './likec4';
 import { describeSubject, findSourceLine, type DiagramSubject } from './likec4SourceLine';
 import type { WidgetProps } from './registry';
 
-type Layouted = Awaited<ReturnType<Awaited<ReturnType<typeof fromSource>>['layoutedModel']>>;
-
-type ViewOption = { id: string; title: string };
-
-type Parsed = { model: Layouted; views: ViewOption[]; viewId: string } | { errors: string[] };
-
-/** Parses LikeC4 text and lays out its views. If the text has errors or no views, returns the messages. */
-export async function parse(source: string): Promise<Parsed> {
-  const likec4 = await fromSource(source);
-  try {
-    if (likec4.hasErrors()) {
-      return {
-        errors: likec4.getErrors().map((error) => `Line ${error.line + 1}: ${error.message}`),
-      };
-    }
-    const model = await likec4.layoutedModel();
-    const views = [...model.views()].map((view) => ({
-      id: view.id,
-      title: view.title ?? view.id,
-    }));
-    const first = views.find((view) => view.id === 'index') ?? views[0];
-    if (!first) return { errors: ['The model has no views.'] };
-    return { model, views, viewId: first.id };
-  } finally {
-    await likec4.dispose();
-  }
-}
-
-/** Follows reins' light or dark theme as it changes. */
-export function useResolvedTheme(): ResolvedTheme {
-  const [theme, setTheme] = useState(getResolvedTheme);
-  useEffect(() => {
-    const observer = new MutationObserver(() => setTheme(getResolvedTheme()));
-    observer.observe(document.documentElement, {
-      attributes: true,
-      attributeFilter: ['data-theme'],
-    });
-    return () => observer.disconnect();
-  }, []);
-  return theme;
-}
-
-/** Renders a LikeC4 model's views as an interactive diagram, starting at the `index` view. If the model has more than one view, shows a button per view. If comments are on, clicking a box or line opens a comment form instead of LikeC4's details dialogs. */
-export default function LikeC4Widget({ source, fullscreen, onComment }: WidgetProps) {
-  const [parsed, setParsed] = useState<Parsed | null>(null);
-  const [viewId, setViewId] = useState<string | null>(null);
+export default function LikeC4Widget({ source, onComment }: WidgetProps) {
+  const { parsed, isCurrent } = useLikeC4Model(source);
+  const [picked, setPicked] = useState<{ source: string; viewId: string } | null>(null);
   const [subject, setSubject] = useState<DiagramSubject | null>(null);
   const theme = useResolvedTheme();
 
-  useEffect(() => {
-    let cancelled = false;
-    setParsed(null);
-    void parse(source)
-      .catch((error: unknown) => ({
-        errors: [error instanceof Error ? error.message : String(error)],
-      }))
-      .then((result) => {
-        if (cancelled) return;
-        setParsed(result);
-        setViewId('viewId' in result ? result.viewId : null);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [source]);
-
-  if (!parsed) {
+  if (!parsed || !isCurrent) {
     return <div className="p-4 text-sm text-github-text-secondary">Laying out diagram…</div>;
   }
   if ('errors' in parsed) {
@@ -89,17 +26,15 @@ export default function LikeC4Widget({ source, fullscreen, onComment }: WidgetPr
     );
   }
 
-  const activeViewId = viewId ?? parsed.viewId;
+  const activeViewId = picked?.source === source ? picked.viewId : parsed.viewId;
   const showView = (id: string) => {
     setSubject(null);
-    setViewId(id);
+    setPicked({ source, viewId: id });
   };
   const subjectLine = subject && findSourceLine(source, subject);
-  // On its own screen there's no page to scroll, so a plain scroll moves the diagram.
-  const Frame = fullscreen ? 'div' : PageScroll;
 
   return (
-    <div className={`flex flex-col ${fullscreen ? 'h-full' : 'h-[60vh]'}`}>
+    <div className="flex h-full flex-col">
       {parsed.views.length > 1 && (
         <div
           role="group"
@@ -123,8 +58,7 @@ export default function LikeC4Widget({ source, fullscreen, onComment }: WidgetPr
           ))}
         </div>
       )}
-      {/* LikeC4 sets z-indexes up to about 1000 on its panels, so isolate keeps them below reins' overlays. */}
-      <Frame className="relative isolate min-h-0 flex-1">
+      <div className="relative isolate min-h-0 flex-1">
         <LikeC4ModelProvider likec4model={parsed.model}>
           <ReactLikeC4
             viewId={activeViewId}
@@ -177,7 +111,7 @@ export default function LikeC4Widget({ source, fullscreen, onComment }: WidgetPr
             />
           </div>
         )}
-      </Frame>
+      </div>
     </div>
   );
 }

@@ -8,8 +8,6 @@ const virtualViteEnvModuleId = '\0virtual:@vite/env';
 const viteEnvStubPath = resolveFromRoot('vitest.env.stub.ts');
 const viteEnvClientPathPattern = /\/vite\/dist\/client\/env\.mjs$/;
 
-// Building a DOM and loading modules again for each file costs more than the tests do, so files
-// share a worker. A file that mocks a module gets its own, as the mock would reach the others.
 const testFiles = fs.globSync('{src,dev}/**/*.test.{ts,tsx}');
 const mocksModules = (file: string) => fs.readFileSync(file, 'utf8').includes('vi.mock(');
 const isPageTest = (file: string) => file.startsWith(path.join('src', 'client'));
@@ -42,14 +40,7 @@ export default defineConfig({
     globals: true,
     projects: [...projects('page', true), ...projects('node', false)],
     pool: 'forks',
-    // Node 26 has its own localStorage, which hides the one from happy-dom.
     execArgv: ['--no-experimental-webstorage'],
-  },
-  resolve: {
-    alias: [
-      { find: '@', replacement: resolveFromRoot('src') },
-      { find: '@/types', replacement: resolveFromRoot('src/types') },
-    ],
   },
   server: {
     fs: {

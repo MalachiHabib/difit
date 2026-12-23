@@ -1,3 +1,3 @@
-import { bootstrapAppearanceTheme } from './utils/appearanceTheme';
+import { bootstrapAppearanceTheme } from './settings/appearanceTheme';
 
 bootstrapAppearanceTheme();

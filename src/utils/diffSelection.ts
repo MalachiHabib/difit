@@ -23,17 +23,6 @@ export function createDiffSelection(
   };
 }
 
-export function diffSelectionsEqual(
-  left: DiffSelection | null | undefined,
-  right: DiffSelection | null | undefined,
-): boolean {
-  return (
-    left?.baseCommitish === right?.baseCommitish &&
-    left?.targetCommitish === right?.targetCommitish &&
-    normalizeBaseMode(left?.baseMode) === normalizeBaseMode(right?.baseMode)
-  );
-}
-
 export function getDiffSelectionKey(selection: DiffSelection): string {
   return `${selection.baseCommitish}:${selection.targetCommitish}:${normalizeBaseMode(selection.baseMode)}`;
 }

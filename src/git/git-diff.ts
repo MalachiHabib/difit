@@ -1,0 +1,690 @@
+import { simpleGit, type SimpleGit } from 'simple-git';
+import { resolve, sep } from 'path';
+
+import {
+  type DiffChunk,
+  type DiffFile,
+  type DiffLine,
+  type DiffResponse,
+  type DiffSelection,
+} from '../types/diff.js';
+import { shortHash, validateDiffArguments } from '../utils/commitish.js';
+import { getMergeBaseTargetRef, normalizeBaseMode } from '../utils/diffSelection.js';
+
+import { isGeneratedFile } from './generated-file-check.js';
+import { repositoryRelativePath } from './repositoryPath.js';
+
+export class GitDiffParser {
+  private git: SimpleGit;
+  private repoPath: string;
+  private static readonly GENERATED_HEADER_SCAN_BYTES = 4 * 1024;
+  private static readonly GITATTRIBUTES_CHECK_CHUNK_SIZE = 200;
+
+  constructor(repoPath = process.cwd()) {
+    this.repoPath = repoPath;
+    this.git = simpleGit(repoPath);
+  }
+
+  private async resolveBaseCommitish(selection: DiffSelection): Promise<string> {
+    if (normalizeBaseMode(selection.baseMode) !== 'merge-base') {
+      return selection.baseCommitish;
+    }
+
+    const targetRef = getMergeBaseTargetRef(selection.targetCommitish);
+    const mergeBase = await this.git.raw(['merge-base', targetRef, selection.baseCommitish]);
+    return mergeBase.trim();
+  }
+
+  async parseDiff(
+    selection: DiffSelection,
+    ignoreWhitespace = false,
+    contextLines?: number,
+  ): Promise<DiffResponse> {
+    const { targetCommitish, baseCommitish } = selection;
+    const requestedBaseMode =
+      normalizeBaseMode(selection.baseMode) === 'merge-base' ? 'merge-base' : undefined;
+
+    try {
+      const validation = validateDiffArguments(targetCommitish, baseCommitish);
+      if (!validation.valid) {
+        throw new Error(validation.error);
+      }
+
+      const effectiveBaseCommitish = await this.resolveBaseCommitish(selection);
+      let resolvedCommit: string;
+      let diffArgs: string[];
+      let resolvedBaseCommitish = effectiveBaseCommitish;
+      let resolvedTargetCommitish = targetCommitish;
+      let attributesRef = targetCommitish;
+
+      if (targetCommitish === 'working') {
+        resolvedCommit = 'Working Directory (unstaged changes)';
+        diffArgs = [];
+      } else if (targetCommitish === 'staged') {
+        const baseHash = await this.git.revparse([effectiveBaseCommitish]);
+        resolvedCommit = `${shortHash(baseHash)} vs Staging Area (staged changes)`;
+        resolvedBaseCommitish = shortHash(baseHash);
+        diffArgs = ['--cached', effectiveBaseCommitish];
+      } else if (targetCommitish === '.') {
+        const baseHash = await this.git.revparse([effectiveBaseCommitish]);
+        resolvedCommit = `${shortHash(baseHash)} vs Working Directory (all uncommitted changes)`;
+        resolvedBaseCommitish = shortHash(baseHash);
+        diffArgs = [effectiveBaseCommitish];
+      } else {
+        const targetHash = await this.git.revparse([targetCommitish]);
+        const baseHash = await this.git.revparse([effectiveBaseCommitish]);
+        resolvedCommit = `${shortHash(baseHash)}...${shortHash(targetHash)}`;
+        resolvedBaseCommitish = shortHash(baseHash);
+        resolvedTargetCommitish = shortHash(targetHash);
+        attributesRef = targetHash;
+        diffArgs = [baseHash, targetHash];
+      }
+
+      if (ignoreWhitespace) {
+        diffArgs.push('-w');
+      }
+
+      if (contextLines !== undefined) {
+        diffArgs.push(`-U${contextLines}`);
+      }
+
+      diffArgs.push('--no-ext-diff', '--color=never');
+
+      const diffRaw = await this.git.diff(diffArgs);
+      const files = await this.markGitattributesGeneratedFiles(
+        this.parseUnifiedDiff(diffRaw),
+        attributesRef,
+      );
+
+      return {
+        commit: resolvedCommit,
+        files,
+        isEmpty: files.length === 0,
+        baseCommitish: resolvedBaseCommitish,
+        targetCommitish: resolvedTargetCommitish,
+        requestedBaseCommitish: baseCommitish,
+        requestedTargetCommitish: targetCommitish,
+        requestedBaseMode,
+      };
+    } catch (error) {
+      throw new Error(
+        `Failed to parse diff for ${targetCommitish} vs ${baseCommitish}: ${error instanceof Error ? error.message : 'Unknown error'}`,
+      );
+    }
+  }
+
+  private parseUnifiedDiff(diffText: string): DiffFile[] {
+    const files: DiffFile[] = [];
+    const fileBlocks = diffText.split(/^diff --git /m).slice(1);
+
+    if (fileBlocks.length > 0) {
+      for (const fileBlock of fileBlocks) {
+        const block = `diff --git ${fileBlock}`;
+        const file = this.parseFileBlock(block);
+        if (file) {
+          files.push(file);
+        }
+      }
+
+      return files;
+    }
+
+    for (const fileBlock of this.splitPlainUnifiedDiff(diffText)) {
+      const file = this.parseFileBlock(fileBlock, 'plain');
+      if (file) {
+        files.push(file);
+      }
+    }
+
+    return files;
+  }
+
+  private splitPlainUnifiedDiff(diffText: string): string[] {
+    const lines = diffText.split(/\r?\n/);
+    const blocks: string[] = [];
+    let blockStart: number | null = null;
+    let remainingOldLines = 0;
+    let remainingNewLines = 0;
+
+    for (let index = 0; index < lines.length; index++) {
+      const line = lines[index];
+
+      if (blockStart !== null && line.startsWith('@@')) {
+        const match = line.match(/@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/);
+        if (match) {
+          remainingOldLines = parseInt(match[2] ?? '1');
+          remainingNewLines = parseInt(match[4] ?? '1');
+        }
+        continue;
+      }
+
+      if (blockStart !== null && (remainingOldLines > 0 || remainingNewLines > 0)) {
+        if (line.startsWith('\\')) {
+          continue;
+        }
+        if (line.startsWith('+')) {
+          remainingNewLines--;
+        } else if (line.startsWith('-')) {
+          remainingOldLines--;
+        } else if (line.startsWith(' ')) {
+          remainingOldLines--;
+          remainingNewLines--;
+        }
+        continue;
+      }
+
+      if (line.startsWith('--- ') && lines[index + 1]?.startsWith('+++ ')) {
+        if (blockStart !== null) {
+          blocks.push(lines.slice(blockStart, index).join('\n'));
+        }
+        blockStart = index;
+      }
+    }
+
+    if (blockStart !== null) {
+      blocks.push(lines.slice(blockStart).join('\n'));
+    }
+
+    return blocks;
+  }
+
+  private getGitattributesSourceArgs(ref: string): string[] {
+    if (ref === 'working' || ref === '.') {
+      return [];
+    }
+
+    if (ref === 'staged') {
+      return ['--cached'];
+    }
+
+    return ['--source', ref];
+  }
+
+  private parseGitattributesGeneratedOutput(output: string): Set<string> {
+    const generatedPaths = new Set<string>();
+    const fields = output.split('\0');
+
+    for (let i = 0; i + 2 < fields.length; i += 3) {
+      const [path, attribute, value] = fields.slice(i, i + 3);
+      if (attribute === 'linguist-generated' && value === 'true') {
+        generatedPaths.add(path);
+      }
+    }
+
+    return generatedPaths;
+  }
+
+  private async getGitattributesGeneratedPaths(
+    filepaths: string[],
+    ref: string,
+  ): Promise<Set<string>> {
+    if (filepaths.length === 0) {
+      return new Set();
+    }
+
+    const generatedPaths = new Set<string>();
+
+    try {
+      for (let i = 0; i < filepaths.length; i += GitDiffParser.GITATTRIBUTES_CHECK_CHUNK_SIZE) {
+        const chunk = filepaths.slice(i, i + GitDiffParser.GITATTRIBUTES_CHECK_CHUNK_SIZE);
+        const output = await this.git.raw([
+          'check-attr',
+          '-z',
+          ...this.getGitattributesSourceArgs(ref),
+          'linguist-generated',
+          '--',
+          ...chunk,
+        ]);
+
+        if (typeof output !== 'string') {
+          continue;
+        }
+
+        for (const path of this.parseGitattributesGeneratedOutput(output)) {
+          generatedPaths.add(path);
+        }
+      }
+
+      return generatedPaths;
+    } catch {
+      return new Set();
+    }
+  }
+
+  private async markGitattributesGeneratedFiles(
+    files: DiffFile[],
+    ref: string,
+  ): Promise<DiffFile[]> {
+    const candidates = files.filter((file) => !file.isGenerated).map((file) => file.path);
+    const generatedPaths = await this.getGitattributesGeneratedPaths(candidates, ref);
+
+    if (generatedPaths.size === 0) {
+      return files;
+    }
+
+    return files.map((file) =>
+      generatedPaths.has(file.path) ? { ...file, isGenerated: true } : file,
+    );
+  }
+
+  private decodeGitPath(
+    rawPath: string | undefined,
+    stripGitPrefix: boolean = true,
+  ): string | undefined {
+    if (typeof rawPath !== 'string') {
+      return undefined;
+    }
+
+    const tabIndex = rawPath.indexOf('\t');
+    const pathWithoutTimestamp = tabIndex === -1 ? rawPath : rawPath.slice(0, tabIndex);
+    const trimmed =
+      pathWithoutTimestamp.startsWith('"') && pathWithoutTimestamp.endsWith('"')
+        ? pathWithoutTimestamp.slice(1, -1)
+        : pathWithoutTimestamp;
+
+    const gitPrefixes = ['a/', 'b/', 'c/', 'i/', 'w/'];
+    let withoutPrefix = trimmed;
+    if (stripGitPrefix) {
+      for (const prefix of gitPrefixes) {
+        if (withoutPrefix.startsWith(prefix)) {
+          withoutPrefix = withoutPrefix.slice(prefix.length);
+          break;
+        }
+      }
+    }
+
+    if (withoutPrefix === '/dev/null') {
+      return undefined;
+    }
+
+    const bytes: number[] = [];
+    for (let i = 0; i < withoutPrefix.length; i++) {
+      const char = withoutPrefix[i];
+
+      if (char === '\\' && i + 1 < withoutPrefix.length) {
+        const next = withoutPrefix[i + 1];
+
+        if (/[0-7]/.test(next)) {
+          let octal = next;
+          let read = 1;
+
+          while (read < 3 && i + 1 + read < withoutPrefix.length) {
+            const candidate = withoutPrefix[i + 1 + read];
+            if (!/[0-7]/.test(candidate)) {
+              break;
+            }
+            octal += candidate;
+            read++;
+          }
+
+          bytes.push(parseInt(octal, 8));
+          i += read;
+          continue;
+        }
+
+        switch (next) {
+          case 't':
+            bytes.push(0x09);
+            break;
+          case 'n':
+            bytes.push(0x0a);
+            break;
+          case 'r':
+            bytes.push(0x0d);
+            break;
+          case 'b':
+            bytes.push(0x08);
+            break;
+          case 'f':
+            bytes.push(0x0c);
+            break;
+          case 'v':
+            bytes.push(0x0b);
+            break;
+          case 'a':
+            bytes.push(0x07);
+            break;
+          case '\\':
+            bytes.push(0x5c);
+            break;
+          case '"':
+            bytes.push(0x22);
+            break;
+          case ' ':
+            bytes.push(0x20);
+            break;
+          default:
+            bytes.push(...Buffer.from(next, 'utf8'));
+            break;
+        }
+        i++;
+        continue;
+      }
+
+      bytes.push(...Buffer.from(char, 'utf8'));
+    }
+
+    return Buffer.from(bytes).toString('utf8');
+  }
+
+  private extractPathFromLine(
+    line: string | undefined,
+    prefix: string,
+    stripGitPrefix: boolean = true,
+  ): string | undefined {
+    if (!line?.startsWith(prefix)) {
+      return undefined;
+    }
+
+    return this.decodeGitPath(line.slice(prefix.length), stripGitPrefix);
+  }
+
+  private parseDiffHeaderPaths(
+    headerLine: string,
+  ): { oldPath: string | undefined; newPath: string | undefined } | null {
+    if (!headerLine.startsWith('diff --git ')) {
+      return null;
+    }
+
+    const raw = headerLine.slice('diff --git '.length);
+    const segments: string[] = [];
+    let current = '';
+    let inQuotes = false;
+
+    for (let i = 0; i < raw.length; i++) {
+      const char = raw[i];
+      const prevChar = i > 0 ? raw[i - 1] : null;
+
+      if (char === '"' && prevChar !== '\\') {
+        inQuotes = !inQuotes;
+        current += char;
+        continue;
+      }
+
+      if (char === ' ' && !inQuotes && prevChar !== '\\') {
+        if (current) {
+          segments.push(current);
+          current = '';
+        }
+        continue;
+      }
+
+      current += char;
+    }
+
+    if (current) {
+      segments.push(current);
+    }
+
+    if (segments.length !== 2) {
+      return null;
+    }
+
+    const [rawOldPath, rawNewPath] = segments;
+    return {
+      oldPath: this.decodeGitPath(rawOldPath),
+      newPath: this.decodeGitPath(rawNewPath),
+    };
+  }
+
+  private parseFileBlock(block: string, format: 'git' | 'plain' | null = 'git'): DiffFile | null {
+    const lines = block.split('\n');
+    const headerLine = lines[0];
+    const headerPaths = this.parseDiffHeaderPaths(headerLine);
+
+    const minusLine = lines.find((line) => line.startsWith('--- '));
+    const plusLine = lines.find((line) => line.startsWith('+++ '));
+    const renameFromLine = lines.find((line) => line.startsWith('rename from '));
+    const renameToLine = lines.find((line) => line.startsWith('rename to '));
+
+    const stripGitPrefix = format !== 'plain';
+    const plusPath = this.extractPathFromLine(plusLine, '+++ ', stripGitPrefix);
+    const minusPath = this.extractPathFromLine(minusLine, '--- ', stripGitPrefix);
+    const renameFromPath = this.extractPathFromLine(renameFromLine, 'rename from ');
+    const renameToPath = this.extractPathFromLine(renameToLine, 'rename to ');
+    const parsedNewPath = renameToPath ?? plusPath ?? headerPaths?.newPath;
+    const parsedOldPath = renameFromPath ?? minusPath ?? headerPaths?.oldPath;
+    const newPath = parsedNewPath ?? parsedOldPath;
+    const oldPath = parsedOldPath ?? newPath;
+
+    if (!newPath) {
+      return null;
+    }
+
+    const path = newPath;
+
+    let status: DiffFile['status'] = 'modified';
+
+    const newFileMode = lines.find((line) => line.startsWith('new file mode'));
+    const deletedFileMode = lines.find((line) => line.startsWith('deleted file mode'));
+
+    if (newFileMode || minusLine?.includes('/dev/null')) {
+      status = 'added';
+    } else if (deletedFileMode || plusLine?.includes('/dev/null')) {
+      status = 'deleted';
+    } else if (format !== 'plain' && oldPath !== newPath) {
+      status = 'renamed';
+    }
+
+    const baseFile = {
+      path,
+      oldPath: status === 'renamed' && oldPath !== newPath ? oldPath : undefined,
+      status,
+    };
+
+    const chunks = this.parseChunks(lines);
+
+    const { additions, deletions } = this.countLinesFromChunks(chunks);
+    return {
+      ...baseFile,
+      additions,
+      deletions,
+      chunks,
+      isGenerated: isGeneratedFile(path),
+    };
+  }
+
+  private countLinesFromChunks(chunks: DiffChunk[]): {
+    additions: number;
+    deletions: number;
+  } {
+    let additions = 0;
+    let deletions = 0;
+    for (const chunk of chunks) {
+      for (const line of chunk.lines) {
+        if (line.type === 'add') additions++;
+        else if (line.type === 'delete') deletions++;
+      }
+    }
+    return { additions, deletions };
+  }
+
+  private parseChunks(lines: string[]): DiffChunk[] {
+    const chunks: DiffChunk[] = [];
+    let currentChunk: DiffChunk | null = null;
+    let oldLineNum = 0;
+    let newLineNum = 0;
+
+    for (const line of lines) {
+      if (line.startsWith('@@')) {
+        if (currentChunk) {
+          chunks.push(currentChunk);
+        }
+
+        const match = line.match(/@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@(.*)/);
+        if (match) {
+          const oldStart = parseInt(match[1]);
+          const oldLines = parseInt(match[2] || '1');
+          const newStart = parseInt(match[3]);
+          const newLines = parseInt(match[4] || '1');
+
+          oldLineNum = oldStart;
+          newLineNum = newStart;
+
+          currentChunk = {
+            header: line,
+            oldStart,
+            oldLines,
+            newStart,
+            newLines,
+            lines: [],
+          };
+        }
+      } else if (
+        currentChunk &&
+        (line.startsWith('+') || line.startsWith('-') || line.startsWith(' '))
+      ) {
+        const type = line.startsWith('+') ? 'add' : line.startsWith('-') ? 'delete' : 'normal';
+
+        const diffLine: DiffLine = {
+          type,
+          content: line.slice(1),
+          oldLineNumber: type !== 'add' ? oldLineNum : undefined,
+          newLineNumber: type !== 'delete' ? newLineNum : undefined,
+        };
+
+        currentChunk.lines.push(diffLine);
+
+        if (type !== 'add') oldLineNum++;
+        if (type !== 'delete') newLineNum++;
+      }
+    }
+
+    if (currentChunk) {
+      chunks.push(currentChunk);
+    }
+
+    return chunks;
+  }
+
+  async validateCommit(commitish: string): Promise<boolean> {
+    try {
+      if (commitish === '.' || commitish === 'working' || commitish === 'staged') {
+        await this.git.status();
+        return true;
+      }
+      await this.git.show([commitish, '--name-only']);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  parseStdinDiff(diffContent: string): DiffResponse {
+    const files = this.parseUnifiedDiff(diffContent);
+
+    return {
+      commit: 'stdin diff',
+      files,
+      isEmpty: files.length === 0,
+    };
+  }
+
+  async getBlobContent(filepath: string, ref: string): Promise<Buffer> {
+    try {
+      if (ref === 'working' || ref === '.') {
+        const fs = await import('fs');
+        if (filepath.length === 0) {
+          throw new Error('Invalid file path');
+        }
+
+        const repositoryPath = fs.realpathSync(resolve(this.repoPath));
+        const repositoryRoot = `${repositoryPath}${sep}`;
+        const absolutePath = fs.realpathSync(resolve(repositoryRoot, filepath.replace(/\\/g, '/')));
+
+        if (!absolutePath.startsWith(repositoryRoot)) {
+          throw new Error('File path outside repository');
+        }
+
+        return fs.readFileSync(absolutePath);
+      }
+
+      const checked = repositoryRelativePath(this.repoPath, filepath);
+      if (!checked.ok) throw new Error(checked.error);
+      const normalizedFilepath = checked.path;
+
+      const { execFileSync } = await import('child_process');
+
+      if (ref === 'staged') {
+        const buffer = execFileSync('git', ['show', `:${normalizedFilepath}`], {
+          cwd: this.repoPath,
+          maxBuffer: 10 * 1024 * 1024,
+          windowsHide: true,
+        });
+        return buffer;
+      }
+
+      const blobHash = execFileSync('git', ['rev-parse', `${ref}:${normalizedFilepath}`], {
+        cwd: this.repoPath,
+        encoding: 'utf8',
+        maxBuffer: 10 * 1024 * 1024,
+        windowsHide: true,
+      }).trim();
+
+      const buffer = execFileSync('git', ['cat-file', 'blob', blobHash], {
+        cwd: this.repoPath,
+        maxBuffer: 10 * 1024 * 1024,
+        windowsHide: true,
+      });
+
+      return buffer;
+    } catch (error) {
+      if (
+        error instanceof Error &&
+        (error.message.includes('ENOBUFS') || error.message.includes('maxBuffer'))
+      ) {
+        throw new Error(`Image file ${filepath} is too large to display (over 10MB limit)`);
+      }
+
+      if (
+        error instanceof Error &&
+        (error.message === 'Invalid file path' || error.message === 'File path outside repository')
+      ) {
+        throw error;
+      }
+
+      throw new Error(
+        `Failed to get blob content for ${filepath} at ${ref}: ${error instanceof Error ? error.message : 'Unknown error'}`,
+      );
+    }
+  }
+
+  async getLineCount(filepath: string, ref: string): Promise<number> {
+    const buffer = await this.getBlobContent(filepath, ref);
+    let count = 0;
+    for (let i = 0; i < buffer.length; i++) {
+      if (buffer[i] === 0x0a) count++;
+    }
+    if (buffer.length > 0 && buffer[buffer.length - 1] !== 0x0a) {
+      count++;
+    }
+    return count;
+  }
+
+  private extractHeaderLines(buffer: Buffer, maxLines = 20): string[] {
+    const headerSlice = buffer.subarray(0, GitDiffParser.GENERATED_HEADER_SCAN_BYTES);
+    return headerSlice.toString('utf8').split('\n').slice(0, maxLines);
+  }
+
+  async getGeneratedStatus(
+    filepath: string,
+    ref: string,
+  ): Promise<{ isGenerated: boolean; source: 'path' | 'content' }> {
+    if (isGeneratedFile(filepath)) {
+      return { isGenerated: true, source: 'path' };
+    }
+
+    const gitattributesResult = await this.getGitattributesGeneratedPaths([filepath], ref);
+    if (gitattributesResult.has(filepath)) {
+      return { isGenerated: true, source: 'path' };
+    }
+
+    try {
+      const buffer = await this.getBlobContent(filepath, ref);
+      const lines = this.extractHeaderLines(buffer);
+      return { isGenerated: isGeneratedFile(filepath, () => lines), source: 'content' };
+    } catch {
+      return { isGenerated: false, source: 'path' };
+    }
+  }
+}

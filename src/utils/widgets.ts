@@ -37,25 +37,18 @@ function normalizeWidget(value: unknown): ReviewWidget {
   return { type, source: lifted.source, ...(title ? { title } : {}) };
 }
 
-/** Reads the title of a LikeC4 model's `index` view, the view the widget opens on. If it has none, returns undefined. */
 function likeC4IndexTitle(source: string): string | undefined {
   return /\bview\s+index\s*\{\s*title\s+(['"])(.*?)\1/.exec(source)?.[2];
 }
 
-/** Reads the text of an HTML page's `<title>`. If it has none, returns undefined. */
 function htmlTitle(source: string): string | undefined {
   return /<title[^>]*>([\s\S]*?)<\/title>/i.exec(source)?.[1]?.trim() || undefined;
 }
 
-/** Reads the text of a markdown page's first level one heading. If it has none, returns undefined. */
 function markdownTitle(source: string): string | undefined {
   return /^#[ \t]+(.+?)[ \t#]*$/m.exec(source)?.[1]?.trim() || undefined;
 }
 
-/**
- * Moves a Mermaid front matter `title:` out of the diagram text, so the overview tab shows it once.
- * If there is no front matter title, returns the source unchanged.
- */
 function liftFrontMatterTitle(source: string): {
   title?: string;
   source: string;
@@ -90,7 +83,6 @@ function parseWidgetJson(value: string): ReviewWidget[] {
   return Array.isArray(parsed) ? parsed.map(normalizeWidget) : [normalizeWidget(parsed)];
 }
 
-/** Parses `--widget` JSON values, each a widget object or an array of them. If any value is invalid, throws. */
 export function parseWidgetOptions(values: string[]): ReviewWidget[] {
   return values.flatMap(parseWidgetJson);
 }
@@ -102,7 +94,6 @@ const RAW_WIDGET_TYPES: [RegExp, string, string][] = [
   [/\.(md|markdown)$/i, 'markdown', 'Markdown'],
 ];
 
-/** Parses a widget file's content: raw Mermaid for `.mmd` or `.mermaid`, raw LikeC4 for `.c4` or `.likec4`, a plan page for `.html` or `.htm`, a markdown page for `.md` or `.markdown`, otherwise widget JSON. If the content is invalid, throws. */
 export function parseWidgetFile(path: string, content: string): ReviewWidget[] {
   const raw = RAW_WIDGET_TYPES.find(([pattern]) => pattern.test(path));
   if (raw) {

@@ -6,25 +6,22 @@ on:
 permissions:
   contents: read
 
-# A new push replaces the run it makes out of date.
 concurrency:
   group: pr-${{ github.event.pull_request.number }}
   cancel-in-progress: true
 
 jobs:
-  # A runner each, all at once, so the run takes as long as its slowest check.
   check:
     name: ${{ matrix.script }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     strategy:
-      # One that fails doesn't stop the others, so one run reports everything.
       fail-fast: false
       matrix:
         script: [check, format, knip, test, build]
     steps:
-      # The runner's disk is the slow part of an install, so the checkout and packages live in memory.
-      - run: |
+      - name: put the workspace in memory, as the disk is slow
+        run: |
           sudo mount -t tmpfs -o "size=4G,mode=755,uid=$(id -u),gid=$(id -g)" tmpfs "$RUNNER_WORKSPACE"
           mkdir "$GITHUB_WORKSPACE"
       - uses: actions/checkout@v7.0.1
