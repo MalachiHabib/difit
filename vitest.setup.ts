@@ -1,14 +1,10 @@
 import '@testing-library/jest-dom';
-import { vi } from 'vitest';
-import { Agent, setGlobalDispatcher } from 'undici';
+import { cleanup } from '@testing-library/react';
+import { afterEach, vi } from 'vitest';
 
-setGlobalDispatcher(new Agent({ pipelining: 0 }));
+afterEach(cleanup);
 
-if (!process.env.VITEST_SERVER_TEST) {
-  global.fetch = vi.fn();
-}
-
-global.console.error = vi.fn();
+globalThis.fetch = vi.fn();
 
 Object.defineProperty(window, 'getComputedStyle', {
   value: () => ({

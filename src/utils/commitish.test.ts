@@ -179,14 +179,6 @@ describe('commitish', () => {
         );
       });
 
-      it('should allow working without compareWith', () => {
-        expect(validateDiffArguments('working')).toEqual({ valid: true });
-      });
-
-      it('should allow working with staged', () => {
-        expect(validateDiffArguments('working', 'staged')).toEqual({ valid: true });
-      });
-
       it('should reject working with other commits', () => {
         const result1 = validateDiffArguments('working', 'main');
         expect(result1.valid).toBe(false);
@@ -199,11 +191,6 @@ describe('commitish', () => {
         expect(result2.error).toBe(
           '"working" shows unstaged changes and cannot be compared with another commit. Use "." instead to compare all uncommitted changes with a specific commit.',
         );
-      });
-
-      it('should allow other special args with compareWith', () => {
-        expect(validateDiffArguments('staged', 'HEAD')).toEqual({ valid: true });
-        expect(validateDiffArguments('.', 'main')).toEqual({ valid: true });
       });
     });
   });

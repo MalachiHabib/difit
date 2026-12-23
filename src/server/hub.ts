@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
+import { realpathSync } from 'node:fs';
 import { type Server } from 'node:http';
 import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 
 import express, { type Response } from 'express';
 
@@ -17,7 +17,7 @@ import {
   updateUserClientSettings,
 } from '../utils/user-config.js';
 
-const CLIENT_DIR = join(dirname(fileURLToPath(import.meta.url)), '..', 'client');
+const CLIENT_DIR = join(dirname(realpathSync(process.execPath)), 'client');
 
 const REVIEW_HUES = [215, 28, 140, 275, 330, 180, 0, 50, 245, 90, 300, 195];
 
@@ -40,7 +40,11 @@ function reviewId({ stdinDiff, repoPath, selection }: ReviewOptions): string {
   return createHash('sha256').update(source).digest('hex').slice(0, 8);
 }
 
-export function startHub(port: number, host: string): Promise<Server> {
+export function startHub(
+  port: number,
+  host: string,
+  pageCloseGraceMs = PAGE_CLOSE_GRACE_MS,
+): Promise<Server> {
   const app = express();
   const reviews = new Map<string, OpenReview>();
   const pages = new Set<string>();
@@ -143,7 +147,7 @@ export function startHub(port: number, host: string): Promise<Server> {
 
   app.post('/api/pages/:page/leave', (req, res) => {
     pages.delete(req.params.page);
-    setTimeout(closeReviewsLeftBehind, PAGE_CLOSE_GRACE_MS).unref();
+    setTimeout(closeReviewsLeftBehind, pageCloseGraceMs).unref();
     res.end();
   });
 

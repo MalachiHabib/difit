@@ -11,24 +11,18 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  checks:
+  run:
+    name: ${{ matrix.script }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        script: [check, format, knip, test, build]
     steps:
       - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
       - uses: jdx/mise-action@v5.6.2
-      - id: install
-        run: pnpm install --frozen-lockfile
-
-      - run: pnpm run check
-        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-      - run: pnpm run format
-        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-      - run: pnpm run knip
-        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-      - run: pnpm test
-        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
-      - run: pnpm run build
-        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
+      - run: bun install --frozen-lockfile
+      - run: bun run ${{ matrix.script }}

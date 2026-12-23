@@ -2,13 +2,9 @@ import type { Server } from 'node:http';
 
 import { afterEach, beforeEach, expect, it } from 'vitest';
 
-process.env.VITEST_SERVER_TEST = 'true';
-
 import type { Comment } from '../review/model.js';
 
 import { serveReview } from './testReview.js';
-
-const { fetch } = await import('undici');
 
 let server: Server;
 let url: string;

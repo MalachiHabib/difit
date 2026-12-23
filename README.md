@@ -4,9 +4,11 @@ A local review tool to stay in control while creating software with a coding age
 
 ## Install
 
+reins runs on [Bun](https://bun.sh) 1.5 or later.
+
 ```sh
-pnpm install && pnpm build
-npm link
+bun install && bun run build
+bun link
 ```
 
 Then give your agent the skills that teach it to run a review:
@@ -14,7 +16,7 @@ Then give your agent the skills that teach it to run a review:
 > (or create your own...)
 
 ```sh
-npx skills add MalachiHabib/reins
+bunx skills add MalachiHabib/reins
 ```
 
 ## Build
@@ -22,13 +24,13 @@ npx skills add MalachiHabib/reins
 ```sh
 mise install
 git checkout main && git pull
-pnpm install && pnpm build
+bun install && bun run build
 ```
 
-This builds to `dist/cli/index.js`, which the global `reins` command links to, whatever folder you run
+This builds to `dist/reins`, which the global `reins` command links to, whatever folder you run
 it from.
 
-To run while developing, run `pnpm dev`.
+To run while developing, run `bun dev`.
 
 ## Settings
 

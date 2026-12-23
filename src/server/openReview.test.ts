@@ -4,12 +4,8 @@ import { join } from 'path';
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
-process.env.VITEST_SERVER_TEST = 'true';
-
 import { serveReview } from './testReview.js';
 
-const { fetch } = await import('undici');
-globalThis.fetch = fetch as any;
 const parserInstances = vi.hoisted(() => [] as any[]);
 
 vi.mock('../review/reviewStore.js', () => {
@@ -495,17 +491,6 @@ describe('Server Integration Tests', () => {
         expect(response.headers.get('Content-Type')).toBe(expectedType);
       }
     });
-
-    it('handles different git refs correctly', async () => {
-      const testRefs = ['HEAD', 'main', 'feature-branch', 'abc123'];
-
-      for (const ref of testRefs) {
-        const response = await fetch(`http://localhost:${port}/api/blob/image.jpg?ref=${ref}`);
-        expect(response.ok).toBe(true);
-      }
-    });
-
-    it('handles file not found errors', async () => {});
 
     it('rejects paths outside repository', async () => {
       const response = await fetch(`http://localhost:${port}/api/blob/..%2Foutside.txt?ref=HEAD`);

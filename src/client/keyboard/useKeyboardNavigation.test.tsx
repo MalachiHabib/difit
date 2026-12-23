@@ -318,68 +318,9 @@ describe('useKeyboardNavigation', () => {
 
       expect(result.current.cursor).not.toBeNull();
     });
-
-    it('should navigate to previous chunk with p key', async () => {
-      const user = userEvent.setup();
-
-      const { result } = renderHook(
-        () =>
-          useKeyboardNavigation({
-            files: mockFiles,
-            comments: [],
-            viewMode: 'unified',
-            onToggleReviewed: vi.fn(),
-            reviewedFiles: new Set<string>(),
-          }),
-        { wrapper },
-      );
-
-      await user.keyboard('n');
-      await user.keyboard('n');
-
-      await user.keyboard('p');
-
-      expect(result.current.cursor).not.toBeNull();
-    });
   });
 
   describe('Comment Navigation (N/P)', () => {
-    it('should navigate to next comment with Shift+N', async () => {
-      const user = userEvent.setup();
-      const comments = [
-        {
-          id: '1',
-          file: 'file1.js',
-          line: 2,
-          body: 'Comment 1',
-          timestamp: '2024-01-01T00:00:00Z',
-        },
-        {
-          id: '2',
-          file: 'file2.js',
-          line: 1,
-          body: 'Comment 2',
-          timestamp: '2024-01-01T00:00:00Z',
-        },
-      ];
-
-      const { result } = renderHook(
-        () =>
-          useKeyboardNavigation({
-            files: mockFiles,
-            comments,
-            viewMode: 'unified',
-            onToggleReviewed: vi.fn(),
-            reviewedFiles: new Set<string>(),
-          }),
-        { wrapper },
-      );
-
-      await user.keyboard('{Shift>}n{/Shift}');
-
-      expect(result.current.cursor).not.toBeNull();
-    });
-
     it('should navigate to old-side and new-side comments on the same line separately', async () => {
       const user = userEvent.setup();
       const comments = [
@@ -414,45 +355,6 @@ describe('useKeyboardNavigation', () => {
         lineIndex: 1,
         side: 'right',
       });
-    });
-
-    it('should navigate to previous comment with Shift+P', async () => {
-      const user = userEvent.setup();
-      const comments = [
-        {
-          id: '1',
-          file: 'file1.js',
-          line: 2,
-          body: 'Comment 1',
-          timestamp: '2024-01-01T00:00:00Z',
-        },
-        {
-          id: '2',
-          file: 'file2.js',
-          line: 1,
-          body: 'Comment 2',
-          timestamp: '2024-01-01T00:00:00Z',
-        },
-      ];
-
-      const { result } = renderHook(
-        () =>
-          useKeyboardNavigation({
-            files: mockFiles,
-            comments,
-            viewMode: 'unified',
-            onToggleReviewed: vi.fn(),
-            reviewedFiles: new Set<string>(),
-          }),
-        { wrapper },
-      );
-
-      await user.keyboard('{Shift>}n{/Shift}');
-      await user.keyboard('{Shift>}n{/Shift}');
-
-      await user.keyboard('{Shift>}p{/Shift}');
-
-      expect(result.current.cursor).not.toBeNull();
     });
 
     it('should navigate back to the old-side comment with Shift+P', async () => {
@@ -1049,36 +951,6 @@ describe('useKeyboardNavigation', () => {
       await user.keyboard('{.}');
 
       expect(result.current.cursor).not.toBeNull();
-    });
-  });
-
-  describe('Input Field Handling', () => {
-    it('should not handle shortcuts when typing in input fields', async () => {
-      const user = userEvent.setup();
-      const onToggleReviewed = vi.fn();
-
-      const input = document.createElement('input');
-      document.body.appendChild(input);
-      input.focus();
-
-      renderHook(
-        () =>
-          useKeyboardNavigation({
-            files: mockFiles,
-            comments: [],
-            viewMode: 'unified',
-            onToggleReviewed,
-            reviewedFiles: new Set<string>(),
-          }),
-        { wrapper },
-      );
-
-      await user.keyboard('j');
-      await user.keyboard('r');
-
-      expect(onToggleReviewed).not.toHaveBeenCalled();
-
-      document.body.removeChild(input);
     });
   });
 

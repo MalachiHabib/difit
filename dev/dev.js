@@ -1,4 +1,4 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 import { spawn } from 'child_process';
 
 import { getCompileCloseExitCode } from './dev-lifecycle.js';
@@ -24,8 +24,8 @@ const cliStdoutProxy = createCliStdoutProxy({
 
     console.log('🚀 Starting Vite dev server...');
     viteProcess = spawn(
-      'pnpm',
-      ['exec', 'vite', '--open', new URL(reviewUrl).pathname, '--clearScreen=false'],
+      process.execPath,
+      ['run', 'vite', '--open', new URL(reviewUrl).pathname, '--clearScreen=false'],
       {
         stdio: 'inherit',
         env: {
@@ -41,7 +41,7 @@ const cliStdoutProxy = createCliStdoutProxy({
 });
 
 function startCliProcess() {
-  cliProcess = spawn(process.execPath, ['dist/cli/index.js', ...cliArgs], {
+  cliProcess = spawn('dist/reins', cliArgs, {
     stdio: ['inherit', 'pipe', 'inherit'],
     env,
   });
@@ -67,7 +67,7 @@ function startCliProcess() {
 }
 
 async function startServerProcess() {
-  serverProcess = spawn(process.execPath, ['dist/cli/index.js', 'hub', '--no-open'], {
+  serverProcess = spawn('dist/reins', ['hub', '--no-open'], {
     stdio: ['ignore', 'ignore', 'inherit'],
     env,
   });
@@ -83,7 +83,7 @@ async function startServerProcess() {
 }
 
 function startCompileProcess() {
-  compileProcess = spawn('pnpm', ['exec', 'tsc', '--project', 'tsconfig.cli.json'], {
+  compileProcess = spawn(process.execPath, ['run', 'build:cli'], {
     stdio: 'inherit',
   });
 

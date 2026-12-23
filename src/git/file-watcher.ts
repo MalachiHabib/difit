@@ -80,7 +80,7 @@ export class FileWatcherService {
   }
 
   private async setupWatchers(modeConfig: ModeWatchConfig, basePath: string): Promise<void> {
-    const { subscribe } = await import('@parcel/watcher');
+    const { subscribe } = await import('./nativeWatcher.js');
 
     for (const watchPath of modeConfig.watchPaths) {
       let fullPath = join(basePath, watchPath);

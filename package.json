@@ -10,16 +10,15 @@
     "url": "https://github.com/MalachiHabib/reins.git"
   },
   "bin": {
-    "reins": "./dist/cli/index.js"
+    "reins": "./dist/reins"
   },
   "type": "module",
-  "main": "./dist/cli/index.js",
   "scripts": {
-    "dev": "node dev/dev.js",
-    "dev:cli": "tsc --project tsconfig.cli.json && NODE_ENV=development node dist/cli/index.js",
-    "build": "pnpm run build:cli && vite build",
-    "build:cli": "tsc --project tsconfig.cli.json",
-    "start": "pnpm run build && node dist/cli/index.js",
+    "dev": "bun dev/dev.js",
+    "dev:cli": "bun run build:cli && NODE_ENV=development dist/reins",
+    "build": "bun run build:cli && vite build",
+    "build:cli": "bun build --compile --no-compile-autoload-dotenv --no-compile-autoload-bunfig src/cli/index.ts --outfile dist/reins",
+    "start": "bun run build && dist/reins",
     "check": "oxlint . --type-aware --type-check --deny-warnings --report-unused-disable-directives",
     "check:fix": "oxlint . --type-aware --type-check --deny-warnings --report-unused-disable-directives --fix",
     "format": "oxfmt --check .",
@@ -77,12 +76,15 @@
     "postcss": "^8.5.6",
     "tailwindcss": "^4.1.11",
     "typescript": "^6.0.0",
-    "undici": "^8.0.0",
     "vite": "^8.0.0",
-    "vitest": "^4.0.6"
+    "vitest": "^5.1.2"
   },
   "engines": {
-    "node": ">=21.0.0"
+    "bun": ">=1.5.0"
   },
-  "packageManager": "pnpm@12.30.1"
+  "packageManager": "bun@1.5.0",
+  "trustedDependencies": [
+    "@parcel/watcher",
+    "esbuild"
+  ]
 }
