@@ -12,7 +12,7 @@ import { useViewedFiles } from './hooks/useViewedFiles';
 
 // Mock the useViewport hook
 vi.mock('./hooks/useViewport', () => ({
-  useViewport: vi.fn(() => ({ isMobile: false, isDesktop: true })),
+  useViewport: vi.fn(() => ({ isMobile: false })),
 }));
 
 // Mock the useDiffComments hook
@@ -41,8 +41,6 @@ vi.mock('./hooks/useViewedFiles', () => ({
     changedSinceViewedFiles: new Set<string>(),
     hasLoadedInitialViewedFiles: mockHasLoadedInitialViewedFiles,
     toggleFileViewed: mockToggleFileViewed,
-    isFileContentChanged: vi.fn(),
-    getViewedFileRecord: vi.fn(),
     clearViewedFiles: mockClearViewedFiles,
   })),
 }));

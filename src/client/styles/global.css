@@ -17,7 +17,6 @@
   --color-diff-addition-border: #1b7c3d;
   --color-diff-deletion-bg: #67060c;
   --color-diff-deletion-border: #da3633;
-  --color-diff-neutral-bg: #21262d;
   --color-diff-selected-bg: #ae7c1426;
   --color-diff-selected-border: #ae7c1466;
 
@@ -168,44 +167,6 @@ button {
   width: 100%;
   height: 100%;
   max-width: none !important;
-}
-
-/* Sparkle animation */
-@keyframes sparkle-rise {
-  0% {
-    transform: translateY(20px) scale(0.5);
-    opacity: 0;
-  }
-  20% {
-    transform: translateY(10px) scale(1);
-    opacity: 1;
-  }
-  80% {
-    transform: translateY(-30px) scale(1);
-    opacity: 1;
-  }
-  100% {
-    transform: translateY(-40px) scale(0.8);
-    opacity: 0;
-  }
-}
-
-.animate-sparkle-rise {
-  animation: sparkle-rise 0.8s ease-out both;
-}
-
-/* A bar that sweeps along the review banner while the agent works */
-@keyframes agent-working-sweep {
-  from {
-    transform: translateX(-100%);
-  }
-  to {
-    transform: translateX(400%);
-  }
-}
-
-.animate-agent-working {
-  animation: agent-working-sweep 1.6s ease-in-out infinite;
 }
 
 /* Add smooth transitions for theme changes only to elements that change colors */

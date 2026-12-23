@@ -23,8 +23,6 @@ interface UseViewedFilesReturn {
   hasLoadedInitialViewedFiles: boolean;
   toggleFileViewed: (filePath: string, diffFile: DiffFile) => Promise<void>;
   setFilesViewed: (diffFiles: DiffFile[], viewed: boolean) => Promise<void>;
-  isFileContentChanged: (filePath: string, diffFile: DiffFile) => Promise<boolean>;
-  getViewedFileRecord: (filePath: string) => ViewedFileRecord | undefined;
   clearViewedFiles: () => void;
 }
 
@@ -229,18 +227,6 @@ export function useViewedFiles(
     [fileHashes],
   );
 
-  // Check if file content has changed
-  const isFileContentChanged = useCallback(
-    async (filePath: string, diffFile: DiffFile): Promise<boolean> => {
-      const record = getViewedFileRecord(filePath);
-      if (!record) return false;
-
-      const currentHash = await getFileHash(diffFile);
-      return record.diffContentHash !== currentHash;
-    },
-    [getViewedFileRecord, getFileHash],
-  );
-
   // Toggle viewed state for a file
   const toggleFileViewed = useCallback(
     async (filePath: string, diffFile: DiffFile): Promise<void> => {
@@ -340,8 +326,6 @@ export function useViewedFiles(
     hasLoadedInitialViewedFiles,
     toggleFileViewed,
     setFilesViewed,
-    isFileContentChanged,
-    getViewedFileRecord,
     clearViewedFiles,
   };
 }

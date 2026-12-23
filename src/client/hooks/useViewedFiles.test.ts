@@ -308,8 +308,8 @@ describe('useViewedFiles', () => {
       expect(entries).toHaveLength(1);
       expect(entries[0]!.filePath).toBe('src/dir/b.ts');
       // The already viewed file keeps its original record
-      expect(result.current.getViewedFileRecord('src/dir/a.ts')?.diffContentHash).toBe(
-        'existing-hash',
+      expect(mockSaveViewedFiles.mock.lastCall?.[2]).toContainEqual(
+        expect.objectContaining({ filePath: 'src/dir/a.ts', diffContentHash: 'existing-hash' }),
       );
     });
 
@@ -362,91 +362,6 @@ describe('useViewedFiles', () => {
 
       expect(mockSaveViewedFiles).not.toHaveBeenCalled();
       expect(mockRemoveViewedHashes).not.toHaveBeenCalled();
-    });
-  });
-
-  describe('getViewedFileRecord', () => {
-    it('should return record for viewed file', async () => {
-      const storedRecords: ViewedFileRecord[] = [
-        { filePath: 'src/app.ts', viewedAt: '2024-01-01T00:00:00Z', diffContentHash: 'hash1' },
-      ];
-      mockGetViewedFiles.mockReturnValue(storedRecords);
-
-      const { result } = renderHook(() => useViewedFiles('main', 'feature-branch'));
-
-      await waitFor(() => {
-        expect(result.current.viewedFiles.has('src/app.ts')).toBe(true);
-      });
-
-      const record = result.current.getViewedFileRecord('src/app.ts');
-      expect(record).toBeDefined();
-      expect(record?.filePath).toBe('src/app.ts');
-      expect(record?.diffContentHash).toBe('hash1');
-    });
-
-    it('should return undefined for non-viewed file', () => {
-      const { result } = renderHook(() => useViewedFiles('main', 'feature-branch'));
-
-      const record = result.current.getViewedFileRecord('src/not-viewed.ts');
-      expect(record).toBeUndefined();
-    });
-  });
-
-  describe('isFileContentChanged', () => {
-    it('should return false for non-viewed file', async () => {
-      const { result } = renderHook(() => useViewedFiles('main', 'feature-branch'));
-
-      const diffFile = createMockDiffFile('src/app.ts', 'modified');
-      const isChanged = await result.current.isFileContentChanged('src/app.ts', diffFile);
-
-      expect(isChanged).toBe(false);
-    });
-
-    it('should return false when hash matches', async () => {
-      // Mock generates hash as: hash- + first 10 chars of content
-      // getDiffContentForHashing returns: src/app.ts-modified
-      // So hash = hash-src/app.ts (first 10 chars)
-      const storedRecords: ViewedFileRecord[] = [
-        {
-          filePath: 'src/app.ts',
-          viewedAt: '2024-01-01T00:00:00Z',
-          diffContentHash: 'hash-src/app.ts',
-        },
-      ];
-      mockGetViewedFiles.mockReturnValue(storedRecords);
-
-      const { result } = renderHook(() => useViewedFiles('main', 'feature-branch'));
-
-      await waitFor(() => {
-        expect(result.current.viewedFiles.has('src/app.ts')).toBe(true);
-      });
-
-      const diffFile = createMockDiffFile('src/app.ts', 'modified');
-      const isChanged = await result.current.isFileContentChanged('src/app.ts', diffFile);
-
-      expect(isChanged).toBe(false);
-    });
-
-    it('should return true when hash differs', async () => {
-      const storedRecords: ViewedFileRecord[] = [
-        {
-          filePath: 'src/app.ts',
-          viewedAt: '2024-01-01T00:00:00Z',
-          diffContentHash: 'old-hash',
-        },
-      ];
-      mockGetViewedFiles.mockReturnValue(storedRecords);
-
-      const { result } = renderHook(() => useViewedFiles('main', 'feature-branch'));
-
-      await waitFor(() => {
-        expect(result.current.viewedFiles.has('src/app.ts')).toBe(true);
-      });
-
-      const diffFile = createMockDiffFile('src/app.ts', 'modified');
-      const isChanged = await result.current.isFileContentChanged('src/app.ts', diffFile);
-
-      expect(isChanged).toBe(true);
     });
   });
 

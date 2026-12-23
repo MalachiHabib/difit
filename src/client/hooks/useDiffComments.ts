@@ -12,7 +12,6 @@ interface AddThreadParams {
   side: DiffSide;
   line: number | { start: number; end: number };
   codeSnapshot?: DiffCommentThread['codeSnapshot'];
-  tags?: string[];
 }
 
 interface ReplyToThreadParams {
@@ -134,7 +133,6 @@ export function useDiffComments(
             updatedAt: now,
           },
         ],
-        ...(params.tags?.length ? { tags: params.tags } : {}),
       };
 
       const newThreads = [...threads, newThread];

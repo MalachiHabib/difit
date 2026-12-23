@@ -1,48 +1,19 @@
 import { useEffect, useState } from 'react';
 
-import { MEDIA_QUERIES } from '../constants/breakpoints';
+const MOBILE_QUERY = '(max-width: 767px)';
 
-type ViewportState = {
-  isMobile: boolean;
-  isDesktop: boolean;
-};
-
-const getViewportState = (): ViewportState => {
-  if (typeof window === 'undefined') {
-    return { isMobile: false, isDesktop: true };
-  }
-
-  return {
-    isMobile: window.matchMedia(MEDIA_QUERIES.mobile).matches,
-    isDesktop: window.matchMedia(MEDIA_QUERIES.desktop).matches,
-  };
-};
-
-export function useViewport(): ViewportState {
-  const [state, setState] = useState<ViewportState>(() => getViewportState());
+/** Says whether the window is phone sized, and keeps up as it changes. */
+export function useViewport(): { isMobile: boolean } {
+  const [isMobile, setIsMobile] = useState(() => window.matchMedia(MOBILE_QUERY).matches);
 
   useEffect(() => {
-    if (typeof window === 'undefined') return;
-
-    const mobileQuery = window.matchMedia(MEDIA_QUERIES.mobile);
-    const desktopQuery = window.matchMedia(MEDIA_QUERIES.desktop);
-
-    const update = () => {
-      setState({
-        isMobile: mobileQuery.matches,
-        isDesktop: desktopQuery.matches,
-      });
-    };
+    const query = window.matchMedia(MOBILE_QUERY);
+    const update = () => setIsMobile(query.matches);
 
     update();
-    mobileQuery.addEventListener('change', update);
-    desktopQuery.addEventListener('change', update);
-
-    return () => {
-      mobileQuery.removeEventListener('change', update);
-      desktopQuery.removeEventListener('change', update);
-    };
+    query.addEventListener('change', update);
+    return () => query.removeEventListener('change', update);
   }, []);
 
-  return state;
+  return { isMobile };
 }

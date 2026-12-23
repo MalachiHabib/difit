@@ -55,7 +55,7 @@ describe('Page', () => {
     mounted.mockClear();
     resetClientSettingsForTests();
     vi.mocked(fetch).mockResolvedValue(new Response('{"client":{}}'));
-    vi.mocked(useViewport).mockReturnValue({ isMobile: false, isDesktop: true });
+    vi.mocked(useViewport).mockReturnValue({ isMobile: false });
     vi.stubGlobal('EventSource', FakeEventSource);
     window.matchMedia = vi.fn(
       () =>
@@ -123,7 +123,7 @@ describe('Page', () => {
   });
 
   it('shows the list or a review on a phone, never both', async () => {
-    vi.mocked(useViewport).mockReturnValue({ isMobile: true, isDesktop: false });
+    vi.mocked(useViewport).mockReturnValue({ isMobile: true });
     render(<Page />);
     showReviews(review('a'));
     expect(shown()).toBeUndefined();
