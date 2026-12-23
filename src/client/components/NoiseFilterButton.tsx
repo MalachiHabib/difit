@@ -58,13 +58,13 @@ export function NoiseFilterButton({
   }, [savedPatterns]);
 
   return (
-    <div ref={ref} className="relative">
+    <div ref={ref} className="relative mb-1">
       <button
         type="button"
         onClick={() => (isOpen ? close() : open())}
         aria-expanded={isOpen}
         title="Hide noise from the review"
-        className="flex cursor-pointer items-center gap-1.5 rounded-md border border-github-border bg-github-bg-tertiary px-2.5 py-2.5 text-xs font-medium text-github-text-secondary transition-all duration-200 hover:text-github-text-primary"
+        className="flex cursor-pointer items-center gap-1 rounded-md border border-github-border px-2.5 py-1.5 text-xs font-medium text-github-text-secondary transition-colors hover:text-github-text-primary aria-expanded:bg-github-bg-tertiary aria-expanded:text-github-text-primary"
       >
         <Filter size={14} />
         Noise
@@ -75,7 +75,7 @@ export function NoiseFilterButton({
         )}
       </button>
       {isOpen && (
-        <div className="absolute left-0 top-full z-50 mt-1 w-80 space-y-3 rounded-md border border-github-border bg-github-bg-secondary p-3 shadow-lg">
+        <div className="absolute right-0 top-full z-50 mt-1 w-80 space-y-3 rounded-md border border-github-border bg-github-bg-secondary p-3 shadow-lg">
           <Checkbox
             checked={ignoreWhitespace}
             onChange={onIgnoreWhitespaceChange}
