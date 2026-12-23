@@ -28,9 +28,9 @@ async function request<T>(url: string, method = 'GET', body?: unknown): Promise<
 /**
  * The review's comments. The server keeps them and the page only shows them: each action is one
  * call, and what it answers with is what shows. If a call fails, the action throws and nothing
- * on the page changes. Loads nothing until `isReady`.
+ * on the page changes. Loads nothing until `isReady`, and again each time `version` changes.
  */
-export function useComments(apiUrl: (path: string) => string, isReady: boolean) {
+export function useComments(apiUrl: (path: string) => string, isReady: boolean, version: unknown) {
   const [threads, setThreads] = useState<DiffCommentThread[]>([]);
   // Answers can come back out of order, so an older one never replaces a newer one.
   const shown = useRef({ apiUrl, version: -1 });
@@ -45,17 +45,12 @@ export function useComments(apiUrl: (path: string) => string, isReady: boolean) 
     [apiUrl],
   );
 
-  const reload = useCallback(async () => {
-    try {
-      show(await request<SavedComments>(apiUrl('/api/comments-json')));
-    } catch (error) {
-      console.error('Failed to load the comments:', error);
-    }
-  }, [apiUrl, show]);
-
   useEffect(() => {
-    if (isReady) void reload();
-  }, [isReady, reload]);
+    if (!isReady) return;
+    request<SavedComments>(apiUrl('/api/comments-json')).then(show, (error: unknown) =>
+      console.error('Failed to load the comments:', error),
+    );
+  }, [isReady, apiUrl, show, version]);
 
   const actions = useMemo(() => {
     const threadPath = (threadId: string) => `/api/comments/${encodeURIComponent(threadId)}`;
@@ -86,5 +81,5 @@ export function useComments(apiUrl: (path: string) => string, isReady: boolean) 
     };
   }, [apiUrl, show]);
 
-  return { threads, reload, ...actions };
+  return { threads, ...actions };
 }

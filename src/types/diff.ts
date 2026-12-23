@@ -58,6 +58,8 @@ export interface DiffSelection {
 }
 
 export interface DiffResponse {
+  /** How many times the code had changed when this was read. */
+  codeVersion?: number;
   commit: string;
   files: DiffFile[];
   ignoreWhitespace?: boolean;

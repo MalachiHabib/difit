@@ -6,8 +6,8 @@ import type { ReviewSummary } from '../../types/reviews';
 import App from '../App';
 import { Logo } from '../components/Logo';
 import { ReviewUrlContext } from '../contexts/ReviewUrlContext';
-import { useAppearanceSettings } from '../hooks/useAppearanceSettings';
-import { LiveEventsProvider, useLiveConnection, useLiveEvents } from '../hooks/useLiveEvents';
+import { PageStateProvider, usePolledPageState } from '../hooks/usePageState';
+import { useSharedAppearance } from '../hooks/useSharedAppearance';
 import { useViewport } from '../hooks/useViewport';
 
 import { ReviewCard } from './ReviewCard';
@@ -40,16 +40,19 @@ const hasUnfinishedComment = () => document.querySelector('form[data-empty="fals
 
 /** The page: every open review in a list, and the one you're on beside it. */
 export function Page() {
-  const [reviews, setReviews] = useState<ReviewSummary[] | null>(null);
   const { isMobile } = useViewport();
   const { id: idInPath, open } = useReviewInPath();
+  // The review on screen with no id in the address, once the list has said which that is.
+  const [first, setFirst] = useState<string>();
+  const pageState = usePolledPageState(idInPath ?? first);
+  const reviews = pageState.state?.reviews;
   // A phone has room for the list alone: a tap opens a review, and Back returns here.
   const current = idInPath
     ? reviews?.find((review) => review.id === idInPath)
     : isMobile
       ? undefined
       : reviews?.[0];
-  const subscribe = useLiveConnection(idInPath ?? current?.id);
+  useEffect(() => setFirst(current?.id), [current?.id]);
 
   const openReview = (event: MouseEvent, id: string) => {
     // Leave "open in a new tab" to the browser.
@@ -61,8 +64,7 @@ export function Page() {
   };
 
   return (
-    <LiveEventsProvider value={subscribe}>
-      <ReviewListUpdates onChange={setReviews} />
+    <PageStateProvider value={pageState}>
       <div className="flex h-screen">
         {reviews && !(isMobile && idInPath) && (
           <ReviewList
@@ -86,23 +88,13 @@ export function Page() {
           )
         )}
       </div>
-    </LiveEventsProvider>
+    </PageStateProvider>
   );
-}
-
-function ReviewListUpdates({ onChange }: { onChange: (reviews: ReviewSummary[]) => void }) {
-  useLiveEvents((event) => {
-    if (event.type === 'reviewsChanged') onChange(event.reviews);
-  });
-  return null;
 }
 
 /** Shows the saved theme and font. An open review does this itself. */
 function SavedAppearance() {
-  const { applyRemoteSettings } = useAppearanceSettings();
-  useLiveEvents((event) => {
-    if (event.type === 'appearanceChanged') applyRemoteSettings(event.appearance);
-  });
+  useSharedAppearance();
   return null;
 }
 

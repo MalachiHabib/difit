@@ -5,6 +5,8 @@ import type { ReviewedDiff } from '../reviewedDiff.js';
 
 type Options = {
   diff: ReviewedDiff;
+  /** How many times the code has changed. */
+  codeVersion: () => number;
   /** Called with each diff the page loads, before it is sent. */
   onLoad: (diff: DiffResponse) => void;
   /** What the page shows about the review besides its diff. */
@@ -12,11 +14,13 @@ type Options = {
 };
 
 /** The diff under review. */
-export function diffRoutes({ diff, onLoad, describe }: Options): Router {
+export function diffRoutes({ diff, codeVersion, onLoad, describe }: Options): Router {
   const router = Router();
 
   router.get('/api/diff', async (req, res) => {
     const ignoreWhitespace = req.query.ignoreWhitespace === 'true';
+    // Read before the diff, so a change while it loads makes the page load it again.
+    const version = codeVersion();
     let loaded: DiffResponse;
     try {
       loaded = await diff.load(ignoreWhitespace);
@@ -33,6 +37,7 @@ export function diffRoutes({ diff, onLoad, describe }: Options): Router {
     const stdin = diff.isStdin ? 'stdin' : undefined;
     res.json({
       ...loaded,
+      codeVersion: version,
       ignoreWhitespace,
       baseCommitish: loaded.baseCommitish ?? stdin,
       targetCommitish: loaded.targetCommitish ?? stdin,

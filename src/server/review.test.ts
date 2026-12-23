@@ -588,12 +588,11 @@ describe('Server Integration Tests', () => {
       expect((await read()).agentName).toBe('pi');
     });
 
-    it('marks the agent working on a call that names it, and remembers when it was last seen', async () => {
+    it('marks the agent working on a call that names it', async () => {
       const url = `http://localhost:${port}/api/review-submissions`;
       type State = {
         working: boolean;
         agentName: string | null;
-        agentLastSeen: string | null;
       };
       const read = async () => (await (await fetch(url)).json()) as State;
 
@@ -611,7 +610,6 @@ describe('Server Integration Tests', () => {
       const state = await read();
       expect(state.working).toBe(true);
       expect(state.agentName).toBe('pi');
-      expect(state.agentLastSeen).toEqual(expect.any(String));
     });
 
     it('does not mark the agent working on its own call while its wait is listening', async () => {

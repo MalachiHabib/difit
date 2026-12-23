@@ -4,7 +4,7 @@ import type { DiffResponse } from '../../types/diff';
 import { useReviewUrl } from '../contexts/ReviewUrlContext';
 
 /** Loads the review's diff. The version goes up on every load, so what's worked out from an older diff can be told apart. */
-export function useDiffData() {
+export function useDiffData(codeVersion: number | undefined) {
   const reviewUrl = useReviewUrl();
   const [rawDiffData, setDiffData] = useState<DiffResponse | null>(null);
   const [diffDataVersion, setDiffDataVersion] = useState(0);
@@ -33,11 +33,10 @@ export function useDiffData() {
         return;
       }
       setDiffData(data);
+      setError(null);
       setDiffDataVersion((prev) => prev + 1);
       if (data.title) document.title = data.title;
       else if (data.branch) document.title = `${data.branch} · reins`;
-
-      // Lock files are now automatically marked as viewed by useViewedFiles hook
     } catch (err) {
       if ((err as { name?: string } | null)?.name === 'AbortError') {
         return;
@@ -59,6 +58,22 @@ export function useDiffData() {
   useEffect(() => {
     void fetchDiffData();
   }, [fetchDiffData]);
+
+  // The page always shows the code as it is now. Only a comment being written holds it back.
+  const isOutOfDate =
+    rawDiffData !== null &&
+    codeVersion !== undefined &&
+    codeVersion > (rawDiffData.codeVersion ?? 0);
+  useEffect(() => {
+    if (!isOutOfDate) return;
+    const load = () => {
+      const isLoading = activeDiffAbortControllerRef.current !== null;
+      if (!isLoading && !document.querySelector('form[data-empty="false"]')) void fetchDiffData();
+    };
+    load();
+    const timer = setInterval(load, 1000);
+    return () => clearInterval(timer);
+  }, [isOutOfDate, fetchDiffData]);
 
   useEffect(() => {
     return () => {

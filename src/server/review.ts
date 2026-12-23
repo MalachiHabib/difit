@@ -4,13 +4,13 @@ import { basename, resolve } from 'node:path';
 import express, { type Router } from 'express';
 
 import type { ReviewWidget } from '../types/diff.js';
-import type { ReviewOptions, ReviewSummary } from '../types/reviews.js';
+import type { ReviewOptions, ReviewState, ReviewSummary } from '../types/reviews.js';
 import { AGENT_HEADER, getAgentState, type ReviewSubmissions } from '../utils/agentStatus.js';
 
 import { AgentPresence } from './agentPresence.js';
 import { CommentSessions, commentsText } from './commentSessions.js';
 import { CommitFlow } from './commitFlow.js';
-import { type EventClient, FileWatcherService } from './file-watcher.js';
+import { FileWatcherService } from './file-watcher.js';
 import { mainWorktreePath, tryGit } from './git.js';
 import { isWorkingTreeTarget, ReviewedDiff } from './reviewedDiff.js';
 import { ReviewStore } from './reviewStore.js';
@@ -30,9 +30,7 @@ export type Review = {
   router: Router;
   isEmpty: boolean;
   summary: () => Omit<ReviewSummary, 'id' | 'startedAt'>;
-  /** Sends a page this review's live events until it disconnects. */
-  connect: (page: EventClient) => void;
-  disconnect: (page: EventClient) => void;
+  state: () => ReviewState;
   /** The comments as text, for the terminal the review was started from. */
   commentsText: () => string;
   /** Stops watching files. */
@@ -58,6 +56,13 @@ export async function createReview(options: ReviewOptions, hue: number): Promise
   const readBranch = () => (isStdin ? undefined : branchLabel(repoPath, selection.targetCommitish));
 
   const fileWatcher = new FileWatcherService();
+  const changes = { code: 0, talk: 0 };
+  const onCodeChange = () => {
+    changes.code += 1;
+  };
+  const onTalk = () => {
+    changes.talk += 1;
+  };
   const widgetFiles = new WidgetFiles(options.widgetFiles ?? []);
   const readWidgets = (): ReviewWidget[] => [...(options.widgets ?? []), ...widgetFiles.read()];
 
@@ -67,7 +72,7 @@ export async function createReview(options: ReviewOptions, hue: number): Promise
     store,
     current: diff.resolvedSelection(diff.initial),
     sends: () => agent.sends,
-    broadcast: (event) => fileWatcher.broadcast(event),
+    onChange: onTalk,
   });
   const restored = sessions.restore(options.commentImports ?? [], options.clearComments ?? false);
   agent.sends = restored.sends;
@@ -81,8 +86,7 @@ export async function createReview(options: ReviewOptions, hue: number): Promise
       sessions.save();
       return agent.sends;
     },
-    onChange: () =>
-      fileWatcher.broadcast({ type: 'commitChanged', timestamp: new Date().toISOString() }),
+    onChange: onTalk,
   });
 
   const readSubmissions = (): ReviewSubmissions => agent.state(sessions.untakenLooks().length);
@@ -115,6 +119,7 @@ export async function createReview(options: ReviewOptions, hue: number): Promise
   router.use(
     diffRoutes({
       diff,
+      codeVersion: () => changes.code,
       onLoad: (loaded) => sessions.moveTo(diff.resolvedSelection(loaded), commit.isCommitting()),
       describe: () => {
         const widgets = readWidgets();
@@ -142,18 +147,18 @@ export async function createReview(options: ReviewOptions, hue: number): Promise
     settingsRoutes({
       widgetFiles,
       sharedRepositoryId,
-      onNoiseChanged: () =>
-        fileWatcher.broadcast({ type: 'noiseChanged', timestamp: new Date().toISOString() }),
+      onNoiseChanged: onTalk,
     }),
   );
 
-  const stopWatchingWidgets = widgetFiles.watch(() =>
-    fileWatcher.broadcast({ type: 'reload', timestamp: new Date().toISOString() }),
-  );
+  const stopWatchingWidgets = widgetFiles.watch(onCodeChange);
 
   if (options.diffMode) {
     try {
-      await fileWatcher.start(options.diffMode, repoPath, 300, () => diff.invalidate());
+      await fileWatcher.start(options.diffMode, repoPath, () => {
+        diff.invalidate();
+        onCodeChange();
+      });
     } catch (error) {
       console.warn('⚠️  File watcher failed to start:', error);
       console.warn('   Continuing without file watching...');
@@ -178,8 +183,7 @@ export async function createReview(options: ReviewOptions, hue: number): Promise
         workingSince: submissions.workingSince ?? undefined,
       };
     },
-    connect: (page) => fileWatcher.addClient(page),
-    disconnect: (page) => fileWatcher.removeClient(page),
+    state: () => ({ ...changes, agent: readSubmissions() }),
     commentsText: () => commentsText(sessions.get()),
     close: async () => {
       stopWatchingWidgets();

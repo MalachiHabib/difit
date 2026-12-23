@@ -10,7 +10,7 @@ import { useLooks } from './useLooks';
 
 interface UseLookPaneOptions {
   getCommentApiUrl: (path: string) => string;
-  lookChanges: number;
+  version: unknown;
   threads: DiffCommentThread[];
   addThread: ReturnType<typeof useComments>['addThread'];
   /** Says so on the page if saving fails. */
@@ -20,13 +20,13 @@ interface UseLookPaneOptions {
 /** The spot the reviewer is looking closer at, and its conversation once there is one. */
 export function useLookPane({
   getCommentApiUrl,
-  lookChanges,
+  version,
   threads,
   addThread,
   report,
 }: UseLookPaneOptions) {
   const [lookAt, setLookAt] = useState<(LookSpot & { id?: string }) | null>(null);
-  const { looks, ask: askLook, settle, drop } = useLooks(getCommentApiUrl, lookChanges);
+  const { looks, ask: askLook, settle, drop } = useLooks(getCommentApiUrl, version);
   const openLooks = useMemo(() => {
     const threadIds = new Set(threads.map((thread) => thread.id));
     return looks.filter((look) => isOpenLook(look, threadIds));

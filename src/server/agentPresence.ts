@@ -17,8 +17,6 @@ export class AgentPresence {
   private isIdle = true;
   private lastActivityAt = 0;
   private workingSince: string | null = null;
-  // When the agent last called reins at all, so the review can say how long ago it was seen.
-  private lastSeenAt = 0;
   // `comment wait` polls with ?agent=1, so a recent poll means an agent is listening.
   private lastPollAt = 0;
   // The name the agent gave on its last call, so the page and hub can say which agent it is.
@@ -44,7 +42,7 @@ export class AgentPresence {
   /** Notes a poll from `comment wait`. */
   notePoll(name: string): void {
     this.lastPollAt = Date.now();
-    this.noteSeen(name);
+    this.noteName(name);
   }
 
   /**
@@ -52,7 +50,7 @@ export class AgentPresence {
    * `comment wait` is listening doesn't count, since the agent is waiting on the reviewer.
    */
   noteCall(name: string): void {
-    this.noteSeen(name);
+    this.noteName(name);
     if (!this.isListening()) this.markWorking();
   }
 
@@ -66,7 +64,6 @@ export class AgentPresence {
       lastSubmittedAt: this.lastSubmittedAt,
       agentListening: this.isListening(),
       agentName: this.name,
-      agentLastSeen: this.lastSeenAt ? new Date(this.lastSeenAt).toISOString() : null,
       questions,
     };
   }
@@ -79,8 +76,7 @@ export class AgentPresence {
     return Date.now() - this.lastPollAt < LISTENING_GRACE_MS;
   }
 
-  private noteSeen(name: string): void {
-    this.lastSeenAt = Date.now();
+  private noteName(name: string): void {
     this.name = name.trim().slice(0, 32) || this.name;
   }
 }

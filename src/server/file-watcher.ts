@@ -1,15 +1,14 @@
 import { join, resolve } from 'path';
 
-import { type Response } from 'express';
 import { simpleGit, type SimpleGit } from 'simple-git';
 
-import { DiffMode, type WatchEvent } from '../types/watch.js';
+import { DiffMode } from '../types/watch.js';
 
 interface FileWatcherConfig {
   watchPath: string;
   diffMode: DiffMode;
   debounceMs: number;
-  onCacheInvalidate?: () => void;
+  onChange: () => void;
 }
 
 interface ModeWatchConfig {
@@ -47,25 +46,19 @@ const MODE_WATCH_CONFIGS: Record<DiffMode, ModeWatchConfig> = {
   },
 };
 
-/** A page that listens for live events. */
-export type EventClient = Pick<Response, 'write'>;
-
 export class FileWatcherService {
   private subscriptions: Array<{ unsubscribe: () => Promise<void> }> = [];
-  private clients: EventClient[] = [];
   private debounceTimer: NodeJS.Timeout | null = null;
   private config: FileWatcherConfig | null = null;
   private git: SimpleGit | null = null;
 
-  constructor() {}
-
   async start(
     diffMode: DiffMode,
     watchPath: string,
+    onChange: () => void,
     debounceMs = 300,
-    onCacheInvalidate?: () => void,
   ): Promise<void> {
-    this.config = { watchPath, diffMode, debounceMs, onCacheInvalidate };
+    this.config = { watchPath, diffMode, debounceMs, onChange };
 
     // Stop existing watchers
     await this.stop();
@@ -146,7 +139,7 @@ export class FileWatcherService {
             }
 
             if (relevantEvents.length > 0) {
-              this.debouncedBroadcast();
+              this.debouncedChange();
             }
           },
           {
@@ -202,19 +195,13 @@ export class FileWatcherService {
     }
   }
 
-  private debouncedBroadcast(): void {
+  private debouncedChange(): void {
     if (this.debounceTimer) {
       clearTimeout(this.debounceTimer);
     }
 
     const debounceMs = this.config?.debounceMs || 300;
-    this.debounceTimer = setTimeout(() => {
-      // Invalidate cache before broadcasting change
-      if (this.config?.onCacheInvalidate) {
-        this.config.onCacheInvalidate();
-      }
-      this.broadcastChange();
-    }, debounceMs);
+    this.debounceTimer = setTimeout(() => this.config?.onChange(), debounceMs);
   }
 
   async stop(): Promise<void> {
@@ -235,49 +222,6 @@ export class FileWatcherService {
       }),
     );
     this.subscriptions = [];
-
-    // Clear clients
-    this.clients = [];
-  }
-
-  addClient(res: EventClient): void {
-    this.clients.push(res);
-
-    // Send initial connection event
-    this.sendToClient(res, {
-      type: 'connected',
-      timestamp: new Date().toISOString(),
-    });
-  }
-
-  removeClient(res: EventClient): void {
-    const index = this.clients.indexOf(res);
-    if (index > -1) {
-      this.clients.splice(index, 1);
-    }
-  }
-
-  broadcast(event: WatchEvent): void {
-    if (this.clients.length === 0) {
-      return;
-    }
-    this.clients.forEach((client) => {
-      this.sendToClient(client, event);
-    });
-  }
-
-  private broadcastChange(): void {
-    if (!this.config) return;
-    this.broadcast({ type: 'reload', timestamp: new Date().toISOString() });
-  }
-
-  private sendToClient(client: EventClient, event: WatchEvent): void {
-    try {
-      client.write(`data: ${JSON.stringify(event)}\n\n`);
-    } catch (error) {
-      console.error('Failed to send event to client:', error);
-      this.removeClient(client);
-    }
   }
 
   private async isGitignored(filePath: string, basePath: string): Promise<boolean> {

@@ -51,14 +51,13 @@ async function getJson<T>(url: string, fallback: T): Promise<T> {
 }
 
 /**
- * Keeps the review's sends and what changed after the latest one. Reloads the sends when the
- * send count or the comments change, and the changes whenever the diff reloads.
+ * Keeps the review's sends and what changed after the latest one. Reloads the sends when `version`
+ * changes, and the changes whenever the diff reloads.
  */
 export function useRounds(
   getApiUrl: (path: string) => string,
-  sendCount: number | undefined,
+  version: unknown,
   diffVersion: unknown,
-  commentsKey: unknown,
 ) {
   const [rounds, setRounds] = useState<Round[]>([]);
   const [latestChanges, setLatestChanges] = useState<RoundChanges | null>(null);
@@ -71,7 +70,7 @@ export function useRounds(
     return () => {
       cancelled = true;
     };
-  }, [getApiUrl, sendCount, commentsKey]);
+  }, [getApiUrl, version]);
 
   const latest = rounds.at(-1);
   useEffect(() => {

@@ -5,8 +5,7 @@ import { fileURLToPath } from 'node:url';
 
 import express, { type Response } from 'express';
 
-import type { OpenedReview, ReviewOptions, ReviewSummary } from '../types/reviews.js';
-import type { ServerEvent } from '../types/watch.js';
+import type { OpenedReview, PageState, ReviewOptions, ReviewSummary } from '../types/reviews.js';
 import { createId } from '../utils/createId.js';
 import { getDiffSelectionKey } from '../utils/diffSelection.js';
 
@@ -19,8 +18,6 @@ const CLIENT_DIR = join(dirname(fileURLToPath(import.meta.url)), '..', 'client')
 /** Hues for reviews, ordered so that the first few are far apart. */
 const REVIEW_HUES = [215, 28, 140, 275, 330, 180, 0, 50, 245, 90, 300, 195];
 
-// Whether an agent is there comes from when it last called, so it can change with no request.
-const SUMMARY_CHECK_MS = 1000;
 // A reload closes the page and opens it again, which isn't leaving.
 const PAGE_CLOSE_GRACE_MS = 2000;
 
@@ -47,9 +44,9 @@ function reviewId({ stdinDiff, repoPath, selection }: ReviewOptions): string {
 export function startHub(port: number, host: string): Promise<Server> {
   const app = express();
   const reviews = new Map<string, OpenReview>();
-  const pages = new Map<Response, string | undefined>();
-  let sentSummaries = '';
-  let summaryTimer: NodeJS.Timeout | undefined;
+  // The pages open now, each by an id it made up.
+  const pages = new Set<string>();
+  let appearance: unknown;
 
   const summaries = (): ReviewSummary[] =>
     [...reviews.values()].map(({ id, startedAt, review }) => ({
@@ -57,17 +54,6 @@ export function startHub(port: number, host: string): Promise<Server> {
       startedAt,
       ...review.summary(),
     }));
-
-  const send = (page: Response, event: ServerEvent) =>
-    page.write(`data: ${JSON.stringify(event)}\n\n`);
-
-  const sendSummaries = () => {
-    const current = summaries();
-    const serialized = JSON.stringify(current);
-    if (serialized === sentSummaries) return;
-    sentSummaries = serialized;
-    for (const page of pages.keys()) send(page, { type: 'reviewsChanged', reviews: current });
-  };
 
   /** Picks a hue no open review uses. If all are taken, returns the one the fewest reviews use. */
   const pickHue = (): number => {
@@ -78,7 +64,6 @@ export function startHub(port: number, host: string): Promise<Server> {
   const closeReview = async (open: OpenReview) => {
     if (reviews.get(open.id) !== open) return;
     reviews.delete(open.id);
-    sendSummaries();
     const comments = open.review.commentsText();
     for (const terminal of open.terminals) terminal.end(comments);
     await open.review.close();
@@ -117,7 +102,6 @@ export function startHub(port: number, host: string): Promise<Server> {
         hasBeenViewed: false,
         terminals: new Set(),
       });
-      sendSummaries();
       res.json({ id, isEmpty: review.isEmpty } satisfies OpenedReview);
     } catch (error) {
       res.status(400).json({ error: error instanceof Error ? error.message : 'Unknown error' });
@@ -151,26 +135,23 @@ export function startHub(port: number, host: string): Promise<Server> {
     });
   });
 
-  app.get('/api/events', (req, res) => {
-    const id = typeof req.query.review === 'string' ? req.query.review : undefined;
-    const open = id ? reviews.get(id) : undefined;
-    res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache' });
-    res.flushHeaders();
-    pages.set(res, id);
-    summaryTimer ??= setInterval(sendSummaries, SUMMARY_CHECK_MS);
-    send(res, { type: 'reviewsChanged', reviews: summaries() });
-    if (open) {
-      open.hasBeenViewed = true;
-      open.review.connect(res);
-    }
-    res.on('close', () => {
-      pages.delete(res);
-      open?.review.disconnect(res);
-      if (pages.size > 0) return;
-      clearInterval(summaryTimer);
-      summaryTimer = undefined;
-      setTimeout(closeReviewsLeftBehind, PAGE_CLOSE_GRACE_MS).unref();
-    });
+  // A page asks this every few seconds. It's all it needs to know what to load again.
+  app.get('/api/state', (req, res) => {
+    const { page, review } = req.query;
+    if (typeof page === 'string') pages.add(page);
+    const open = typeof review === 'string' ? reviews.get(review) : undefined;
+    if (open) open.hasBeenViewed = true;
+    res.json({
+      reviews: summaries(),
+      appearance,
+      review: open?.review.state(),
+    } satisfies PageState);
+  });
+
+  app.post('/api/pages/:page/leave', (req, res) => {
+    pages.delete(req.params.page);
+    setTimeout(closeReviewsLeftBehind, PAGE_CLOSE_GRACE_MS).unref();
+    res.end();
   });
 
   app.get('/api/user-settings', async (_req, res) => {
@@ -185,11 +166,7 @@ export function startHub(port: number, host: string): Promise<Server> {
     }
     try {
       const config = await updateUserClientSettings(patch);
-      if ('appearance' in patch) {
-        for (const page of pages.keys()) {
-          send(page, { type: 'appearanceChanged', appearance: patch.appearance });
-        }
-      }
+      if ('appearance' in patch) appearance = patch.appearance;
       res.json(config);
     } catch (error) {
       console.error('Error saving user settings:', error);
@@ -224,7 +201,6 @@ export function startHub(port: number, host: string): Promise<Server> {
       setTimeout(() => server.closeAllConnections(), 100).unref();
     });
     server.on('close', () => {
-      clearInterval(summaryTimer);
       for (const open of reviews.values()) void open.review.close();
     });
   });

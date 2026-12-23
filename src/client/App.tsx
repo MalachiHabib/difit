@@ -9,7 +9,6 @@ import {
   type FileChange,
 } from '../types/diff';
 import { GENERAL_THREAD_PATH } from '../utils/commentFormatting';
-import { type ReviewSubmissions } from '../utils/agentStatus';
 import { createDiffSelection, getDiffSelectionKey } from '../utils/diffSelection';
 
 import { ChangedLines } from './components/rounds/ChangedLines';
@@ -34,24 +33,22 @@ import { SendBar } from './components/rounds/SendBar';
 import { SaveFailed } from './components/SaveFailed';
 import { SettingsModal } from './components/SettingsModal';
 import { WordHighlightProvider } from './contexts/WordHighlightContext';
-import { useAppearanceSettings } from './hooks/useAppearanceSettings';
+import { usePageState } from './hooks/usePageState';
+import { useSharedAppearance } from './hooks/useSharedAppearance';
 import { useNoiseFilter } from './hooks/useNoiseFilter';
 import { useCollapsedFiles } from './hooks/useCollapsedFiles';
 import { useDiffData } from './hooks/useDiffData';
 import { useFileChunks, useRevealedThreads } from './hooks/useFileChunks';
 import { useLayoutSettings } from './hooks/useLayoutSettings';
 import { useLookPane } from './hooks/useLookPane';
-import { useReviewSubmissions } from './hooks/useReviewSubmissions';
 import { useReviewThreads } from './hooks/useReviewThreads';
 import { useComments } from './hooks/useComments';
-import { useFileWatch } from './hooks/useFileWatch';
 import { useKeyboardNavigation } from './hooks/useKeyboardNavigation';
 import { useLazyDiffRendering } from './hooks/useLazyDiffRendering';
 import { useViewedFiles } from './hooks/useViewedFiles';
 import { useViewport } from './hooks/useViewport';
 import { findCommentPosition } from './utils/commentPosition';
 import { useReviewUrl } from './contexts/ReviewUrlContext';
-import { useLiveEvents } from './hooks/useLiveEvents';
 import { closeEmptyCommentForms, flashThread } from './utils/commentDom';
 import { wholeFileUnavailableReason } from './utils/fileView';
 import { isPlanWidget, PlanModal, planThreadPath, type PlanFocus } from './widgets/PlanModal';
@@ -66,6 +63,9 @@ const NO_CHANGES: FileChange[] = [];
 const NO_DIAGRAMS: ReadonlySet<string> = new Set();
 
 function App() {
+  const { state, refresh } = usePageState();
+  // The server counts what changes. A new number here makes the parts below load again.
+  const { code: codeVersion, talk, agent: submissions } = state?.review ?? {};
   const {
     rawDiffData,
     setDiffData,
@@ -75,10 +75,10 @@ function App() {
     setIgnoreWhitespace,
     loading,
     error,
-  } = useDiffData();
+  } = useDiffData(codeVersion);
   const { diffMode, changeDiffMode, sidebarWidth, isResizingSidebar, startSidebarResize } =
     useLayoutSettings();
-  const noise = useNoiseFilter(rawDiffData);
+  const noise = useNoiseFilter(rawDiffData, talk);
   const diffData = noise.diff;
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [planFocus, setPlanFocus] = useState<PlanFocus | null>(null);
@@ -87,8 +87,6 @@ function App() {
   // The ask a round should open on, when you come from the list of what's going out.
   const [askFocus, setAskFocus] = useState<string | null>(null);
   const clearAskFocus = useCallback(() => setAskFocus(null), []);
-  const [commitChanges, setCommitChanges] = useState(0);
-  const [lookChanges, setLookChanges] = useState(0);
   const diffScrollContainerRef = useRef<HTMLElement | null>(null);
 
   const resolvedSelection = useMemo<DiffSelection | null>(() => {
@@ -111,11 +109,7 @@ function App() {
   }, [resolvedSelection]);
 
   const reviewUrl = useReviewUrl();
-  const { submissions, setSubmissions } = useReviewSubmissions();
-  const { settings, updateSettings, applyRemoteSettings } = useAppearanceSettings();
-  useLiveEvents((event) => {
-    if (event.type === 'appearanceChanged') applyRemoteSettings(event.appearance);
-  });
+  const { settings, updateSettings } = useSharedAppearance();
   const { isMobile } = useViewport();
 
   const commentsContextKey = useMemo(() => {
@@ -147,15 +141,8 @@ function App() {
     },
     [commentSessionQueryString, reviewUrl],
   );
-  const {
-    threads,
-    reload: reloadComments,
-    addThread,
-    replyToThread,
-    updateMessage,
-    removeThread,
-    removeMessage,
-  } = useComments(getCommentApiUrl, commentsContextKey !== null);
+  const { threads, addThread, replyToThread, updateMessage, removeThread, removeMessage } =
+    useComments(getCommentApiUrl, commentsContextKey !== null, talk);
   // For what has no form to say it in. A form keeps what you typed and says so itself.
   const [hasFailedToSave, setHasFailedToSave] = useState(false);
   const report = useCallback((action: Promise<unknown>) => {
@@ -174,15 +161,10 @@ function App() {
     [removeMessage, report],
   );
   // Each send is a round; what the agent changed after the latest one is marked in the diff.
-  const { rounds, latestChanges } = useRounds(
-    getCommentApiUrl,
-    submissions?.count,
-    diffDataVersion,
-    threads,
-  );
+  const { rounds, latestChanges } = useRounds(getCommentApiUrl, talk, diffDataVersion);
   const { lookAt, setLookAt, openLooks, openLook, lookPaneProps } = useLookPane({
     getCommentApiUrl,
-    lookChanges,
+    version: talk,
     threads,
     addThread,
     report,
@@ -308,28 +290,6 @@ function App() {
     chunkIndex: number;
     lineIndex: number;
   } | null>(null);
-  // File watch for reload functionality - initialize with callback
-  const { shouldReload, reload } = useFileWatch({
-    onReload: fetchDiffData,
-    onCommentsChanged: reloadComments,
-    onNoiseChanged: noise.reload,
-    onCommitChanged: () => setCommitChanges((count) => count + 1),
-    onLooksChanged: () => setLookChanges((count) => count + 1),
-  });
-
-  // The page always shows the branch as it is now. Only a comment being written holds it back.
-  const reloadRef = useRef(reload);
-  reloadRef.current = reload;
-  useEffect(() => {
-    if (!shouldReload) return;
-    const tryReload = () => {
-      if (!document.querySelector('form[data-empty="false"]')) void reloadRef.current();
-    };
-    const timer = setInterval(tryReload, 1000);
-    tryReload();
-    return () => clearInterval(timer);
-  }, [shouldReload]);
-
   // Track which file the mouse is over so `v` works without a cursor
   const hoveredFileIndexRef = useRef<number | null>(null);
   const getHoveredFileIndex = useCallback(() => hoveredFileIndexRef.current, []);
@@ -356,9 +316,7 @@ function App() {
           });
         }
       },
-      onRefresh: () => {
-        void reload();
-      },
+      onRefresh: () => void fetchDiffData(),
     });
 
   // Viewed button in the diff header: silently remember the toggled file as
@@ -427,7 +385,7 @@ function App() {
   const sendToAgent = async () => {
     const response = await fetch(reviewUrl('/api/review-submissions'), { method: 'POST' });
     if (!response.ok) throw new Error(`${response.status} ${response.statusText}`);
-    setSubmissions((await response.json()) as ReviewSubmissions);
+    await refresh();
   };
   const handleSendToAgent = async () => {
     const sending = sendToAgent();
@@ -564,7 +522,7 @@ function App() {
   };
 
   const lookProps = lookPaneProps({
-    submissions,
+    submissions: submissions ?? null,
     filesByPath,
     version: diffDataVersion,
     syntaxTheme: settings.syntaxTheme,
@@ -632,7 +590,7 @@ function App() {
                 looks={openLooks}
                 onOpenLook={setLookAt}
                 look={lookProps}
-                commitVersion={`${diffDataVersion}:${commitChanges}`}
+                commitVersion={`${diffDataVersion}:${talk}`}
               />
             ) : (
               <div className="h-screen flex flex-col" onClickCapture={handleGlobalClick}>
@@ -728,7 +686,7 @@ function App() {
                         onFocused={clearAskFocus}
                         onStep={setViewRound}
                         onOpenAsk={openInRound}
-                        commitVersion={`${diffDataVersion}:${commitChanges}`}
+                        commitVersion={`${diffDataVersion}:${talk}`}
                       />
                     )}
                     {viewRound === null && (
@@ -847,7 +805,7 @@ function App() {
                   onSend={handleSendToAgent}
                   looks={openLooks}
                   onLook={setLookAt}
-                  commitVersion={rounds.length === 0 ? `${diffDataVersion}:${commitChanges}` : null}
+                  commitVersion={rounds.length === 0 ? `${diffDataVersion}:${talk}` : null}
                 />
 
                 {isSettingsOpen && (

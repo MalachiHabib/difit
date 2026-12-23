@@ -22,11 +22,12 @@ const fetchMock = vi.fn<typeof fetch>();
 const calls = () =>
   fetchMock.mock.calls.slice(1).map(([url, init]) => [init?.method, url, init?.body ?? null]);
 
+let version = 0;
 async function open() {
   fetchMock.mockResolvedValueOnce(answer(1, 'saved'));
-  const { result } = renderHook(() => useComments(apiUrl, true));
-  await waitFor(() => expect(result.current.threads).toHaveLength(1));
-  return result;
+  const view = renderHook(() => useComments(apiUrl, true, version));
+  await waitFor(() => expect(view.result.current.threads).toHaveLength(1));
+  return view;
 }
 const ids = ({ threads }: { threads: DiffCommentThread[] }) => threads.map(({ id }) => id);
 
@@ -38,7 +39,7 @@ describe('useComments', () => {
   });
 
   it('adds a comment with one call, shows what the server answers and keeps none itself', async () => {
-    const result = await open();
+    const { result } = await open();
     fetchMock.mockResolvedValueOnce(answer(2, 'saved', 'new'));
 
     let id = '';
@@ -59,7 +60,7 @@ describe('useComments', () => {
   });
 
   it('sends each other action to the comment it is about', async () => {
-    const result = await open();
+    const { result } = await open();
     fetchMock.mockImplementation(() => Promise.resolve(answer(2)));
 
     await act(async () => {
@@ -78,7 +79,7 @@ describe('useComments', () => {
   });
 
   it('throws when a comment did not save, and leaves the page as it was', async () => {
-    const result = await open();
+    const { result } = await open();
     fetchMock.mockResolvedValueOnce(new Response(null, { status: 500 }));
 
     await expect(result.current.removeThread('saved')).rejects.toThrow('500');
@@ -86,18 +87,16 @@ describe('useComments', () => {
     expect(ids(result.current)).toEqual(['saved']);
   });
 
-  it('ignores an answer older than what is on the page', async () => {
-    const result = await open();
+  it('loads again when the version changes, but ignores an answer older than what shows', async () => {
+    const { result, rerender } = await open();
     let answerLate = (_: Response) => {};
     fetchMock.mockReturnValueOnce(new Promise((resolve) => (answerLate = resolve)));
-    const reload = result.current.reload();
+    version += 1;
+    rerender();
     fetchMock.mockResolvedValueOnce(answer(3, 'saved', 'new'));
     await act(() => result.current.replyToThread('saved', 'yes'));
 
-    await act(async () => {
-      answerLate(answer(2, 'saved'));
-      await reload;
-    });
+    await act(async () => answerLate(answer(2, 'saved')));
 
     expect(ids(result.current)).toEqual(['saved', 'new']);
   });

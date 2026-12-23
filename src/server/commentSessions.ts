@@ -5,7 +5,6 @@ import type {
   DiffSelection,
 } from '../types/diff.js';
 import type { Look } from '../types/look.js';
-import type { WatchEvent } from '../types/watch.js';
 import { formatCommentsOutput } from '../utils/commentFormatting.js';
 import { mergeCommentImports } from '../utils/commentImports.js';
 import {
@@ -35,7 +34,7 @@ type CommentSessionsOptions = {
   current: DiffSelection;
   /** How many sends there have been, which is saved with the review. */
   sends: () => number;
-  broadcast: (event: WatchEvent) => void;
+  onChange: () => void;
 };
 
 /** Keeps a review's comments, rounds and design questions, one session for each diff they were made on. */
@@ -155,7 +154,7 @@ export class CommentSessions {
     this.noteThreadSnapshots(getDiffSelectionKey(selection), session);
     session.version += 1;
     this.save(selection, session);
-    this.tellCommentsChanged(session, new Date().toISOString());
+    this.options.onChange();
     return true;
   }
 
@@ -168,7 +167,7 @@ export class CommentSessions {
     // A look that became a comment goes out with it, so there's nothing left to come back to.
     session.looks = this.openLooks(session);
     this.save();
-    this.tellCommentsChanged(session, sentAt);
+    this.options.onChange();
   }
 
   /** Marks the round a send started as done by the agent, so the page can open it. */
@@ -178,7 +177,7 @@ export class CommentSessions {
     if (!round || round.doneAt) return;
     round.doneAt = new Date().toISOString();
     this.save();
-    this.tellCommentsChanged(session, round.doneAt);
+    this.options.onChange();
   }
 
   openLooks(session: CommentSession): Look[] {
@@ -211,7 +210,7 @@ export class CommentSessions {
   saveLooks(session: CommentSession, looks: Look[]): void {
     session.looks = looks;
     if (session === this.get()) this.save();
-    this.options.broadcast({ type: 'looksChanged', timestamp: new Date().toISOString() });
+    this.options.onChange();
   }
 
   private readStored(key: string): StoredReview {
@@ -227,10 +226,6 @@ export class CommentSessions {
     const commit = store.snapshot(key, `t-${Date.now()}`);
     if (!commit) return;
     for (const thread of fresh) session.threadSnapshots[thread.id] = commit;
-  }
-
-  private tellCommentsChanged({ version }: CommentSession, timestamp: string): void {
-    this.options.broadcast({ type: 'commentsChanged', version, timestamp });
   }
 }
 

@@ -15,7 +15,7 @@ export class ReviewedDiff {
   readonly selection: DiffSelection;
   readonly isStdin: boolean;
   // The parsed diff, with and without whitespace changes.
-  private readonly diffs = new Map<boolean, DiffResponse>();
+  private diffs = new Map<boolean, DiffResponse>();
   private readonly generated = new Map<
     string,
     { value: GeneratedStatusResponse; expiresAt: number }
@@ -50,21 +50,23 @@ export class ReviewedDiff {
 
   async load(ignoreWhitespace: boolean): Promise<DiffResponse> {
     if (this.isStdin) return this.initial;
-    const cached = this.diffs.get(ignoreWhitespace);
+    // A diff read before a file changed goes in the map from before it, which nobody reads again.
+    const { diffs } = this;
+    const cached = diffs.get(ignoreWhitespace);
     if (cached) return cached;
     const diff = await this.parser.parseDiff(
       this.selection,
       ignoreWhitespace,
       this.options.contextLines,
     );
-    this.diffs.set(ignoreWhitespace, diff);
+    diffs.set(ignoreWhitespace, diff);
     this.generated.clear();
     return diff;
   }
 
   /** Forgets what was read, once a file has changed. */
   invalidate(): void {
-    this.diffs.clear();
+    this.diffs = new Map();
     this.generated.clear();
   }
 

@@ -12,8 +12,6 @@ export type ReviewSubmissions = {
   agentListening?: boolean;
   /** The name the agent gave for itself, like "pi" or "claude". */
   agentName?: string | null;
-  /** When the agent last called reins, as an ISO time. */
-  agentLastSeen?: string | null;
   /** Design questions no agent has picked up yet. */
   questions?: number;
 };

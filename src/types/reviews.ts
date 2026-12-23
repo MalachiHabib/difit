@@ -1,4 +1,4 @@
-import type { AgentState } from '../utils/agentStatus.js';
+import type { AgentState, ReviewSubmissions } from '../utils/agentStatus.js';
 
 import type { CodeView, CommentImport, DiffSelection, ReviewWidget } from './diff.js';
 import type { DiffMode } from './watch.js';
@@ -42,3 +42,21 @@ export type ReviewSummary = {
 
 /** What the server answers when it opens a review. */
 export type OpenedReview = { id: string; isEmpty: boolean };
+
+/** What an open review's page needs to notice a change. It loads again what a number says is new. */
+export type ReviewState = {
+  /** Goes up when the code or a widget file changes. */
+  code: number;
+  /** Goes up when anything else does: comments, rounds, design questions, the commit, noise. */
+  talk: number;
+  agent: ReviewSubmissions;
+};
+
+/** The one thing a page asks for every few seconds. */
+export type PageState = {
+  reviews: ReviewSummary[];
+  /** The last theme, font or other appearance setting saved, in any tab, since the server started. */
+  appearance?: unknown;
+  /** The review the page is on, if it's open. */
+  review?: ReviewState;
+};

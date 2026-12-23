@@ -17,7 +17,6 @@ vi.mock('./hooks/useViewport', () => ({
 vi.mock('./hooks/useComments', () => ({
   useComments: vi.fn(() => ({
     threads: mockComments,
-    reload: vi.fn(),
     addThread: vi.fn(),
     replyToThread: vi.fn(),
     updateMessage: vi.fn(),
@@ -41,16 +40,12 @@ vi.mock('./hooks/useViewedFiles', () => ({
   })),
 }));
 
-const mockWatchState = { shouldReload: false };
-
-vi.mock('./hooks/useFileWatch', () => ({
-  useFileWatch: vi.fn(({ onReload }: { onReload: () => Promise<void> }) => ({
-    shouldReload: mockWatchState.shouldReload,
-    reload: vi.fn(async () => {
-      await onReload();
-      mockWatchState.shouldReload = false;
-    }),
-  })),
+let codeVersion = 0;
+vi.mock('./hooks/usePageState', () => ({
+  usePageState: () => ({
+    state: { reviews: [], review: { code: codeVersion, talk: 0, agent: { count: 0 } } },
+    refresh: vi.fn(),
+  }),
 }));
 
 // Mock window.confirm
@@ -295,10 +290,9 @@ describe('App Component - Diff Mode Persistence', () => {
     mockGlobalFetch.mockClear();
     mockComments = [];
     mockConfirm.mockReturnValue(false);
-    mockWatchState.shouldReload = true;
     mockFetch(mockDiffResponse);
 
-    renderApp();
+    const { rerender } = renderApp();
     await openDiffLayoutSettings();
 
     const unifiedButton = await screen.findByRole('button', { name: 'One column' });
@@ -308,6 +302,12 @@ describe('App Component - Diff Mode Persistence', () => {
       expect(unifiedButton).toHaveClass('bg-github-accent');
     });
 
+    codeVersion = 1;
+    rerender(
+      <HotkeysProvider initiallyActiveScopes={['navigation']}>
+        <App />
+      </HotkeysProvider>,
+    );
     await waitFor(() => {
       const loads = mockGlobalFetch.mock.calls.filter(([url]) =>
         String(url).startsWith('/api/diff'),
@@ -318,7 +318,7 @@ describe('App Component - Diff Mode Persistence', () => {
     await waitFor(() => {
       expect(unifiedButton).toHaveClass('bg-github-accent');
     });
-    mockWatchState.shouldReload = false;
+    codeVersion = 0;
   });
 });
 

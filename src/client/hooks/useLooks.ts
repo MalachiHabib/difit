@@ -13,7 +13,7 @@ const json = (body: unknown): RequestInit => ({
 });
 
 /** Keeps the review's design conversations. Reads them again when `version` changes. */
-export function useLooks(urlFor: (path: string) => string, version: number) {
+export function useLooks(urlFor: (path: string) => string, version: unknown) {
   const [looks, setLooks] = useState<Look[]>([]);
 
   const load = useCallback(async () => {

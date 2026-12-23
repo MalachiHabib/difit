@@ -12,7 +12,8 @@ every review. Goal: work on several changes at once, understand the code, and st
   everything stays local.
 - **Agents talk to reins only through the CLI** (`comment`, `commit propose`, `noise hide`, `hub
 --ensure`). Shared protocol strings live in `src/utils/reviewProtocol.ts`.
-- **Fast.** Watch files and push changes to the page; don't poll or fan out requests.
+- **Simple and fast.** The server owns the state. An action is one call; the page polls
+  `/api/state` and loads again only what it says changed. No other polling, no live connection.
 
 ## Code
 
