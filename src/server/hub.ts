@@ -1,4 +1,6 @@
 import { type Server } from 'node:http';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 import express from 'express';
 
@@ -49,6 +51,9 @@ export async function getSessionStatus(session: ReviewSession): Promise<SessionS
   }
 }
 
+/** Holds the logo and favicon. The same path works from `src/server` and `dist/server`. */
+const PUBLIC_DIR = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'public');
+
 /** Starts the hub page, which shows every running review in one window. */
 export function startHub(port: number, host: string): Promise<Server> {
   const app = express();
@@ -63,6 +68,8 @@ export function startHub(port: number, host: string): Promise<Server> {
       : 'auto';
     res.type('html').send(hubPage(theme));
   });
+
+  app.use(express.static(PUBLIC_DIR));
 
   return new Promise((resolve, reject) => {
     const server = app.listen(port, host, (error?: Error) =>
@@ -91,6 +98,7 @@ const HUB_PAGE = `<!doctype html>
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="/favicon.svg">
 <title>reins hub</title>
 <style>
   :root, [data-theme="light"] {
@@ -119,6 +127,8 @@ const HUB_PAGE = `<!doctype html>
 
   aside { width: 300px; flex-shrink: 0; display: flex; flex-direction: column; border-right: 1px solid var(--border); background: var(--panel); transition: width 0.3s ease-in-out; overflow: hidden; }
   aside header { height: 45px; flex-shrink: 0; display: flex; align-items: center; gap: 8px; padding: 0 8px 0 16px; border-bottom: 1px solid var(--border); }
+  /* A mask, so the logo takes the page's theme and not the system's. */
+  .logo { flex-shrink: 0; height: 20px; aspect-ratio: 235.1 / 76; background: currentColor; -webkit-mask: url(/logo.svg) center / contain no-repeat; mask: url(/logo.svg) center / contain no-repeat; }
   .heading { font-size: 14px; font-weight: 600; white-space: nowrap; }
   #count { font-size: 12px; color: var(--muted); background: var(--raised); border-radius: 999px; padding: 0 8px; line-height: 20px; }
   #count:empty { display: none; }
@@ -154,7 +164,7 @@ const HUB_PAGE = `<!doctype html>
   .mini { display: none; }
   body.collapsed aside { width: 52px; }
   body.collapsed aside header { padding: 0; justify-content: center; }
-  body.collapsed .heading, body.collapsed #count, body.collapsed .full { display: none; }
+  body.collapsed .logo, body.collapsed .heading, body.collapsed #count, body.collapsed .full { display: none; }
   body.collapsed #toggle { margin: 0; }
   body.collapsed .card { padding: 8px 0; display: flex; justify-content: center; }
   body.collapsed .card::before { width: 3px; }
@@ -185,7 +195,7 @@ const HUB_PAGE = `<!doctype html>
 </head>
 <body>
 <aside>
-  <header><span class="heading">Reviews</span><span id="count"></span><button id="toggle" type="button"></button></header>
+  <header><span class="logo" role="img" aria-label="reins"></span><span class="heading">Reviews</span><span id="count"></span><button id="toggle" type="button"></button></header>
   <div id="list"></div>
 </aside>
 <main id="frames"><div class="empty" id="empty"><strong>No reviews running</strong><span>Each review you start with <code>reins</code> shows up here.</span></div></main>
