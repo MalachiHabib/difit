@@ -4,7 +4,7 @@ import type { CodeView } from '../../types/diff';
 import { isCodeView } from '../../utils/codeView';
 import { fetchClientSettings, saveClientSettings } from '../services/userSettings';
 
-const CODE_VIEW_STORAGE_KEY = 'difit.codeView';
+const CODE_VIEW_STORAGE_KEY = 'reins.codeView';
 
 const getStoredCodeView = (): CodeView | null => {
   try {

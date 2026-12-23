@@ -3,13 +3,13 @@ import { Command } from 'commander';
 import { fetchFromAgent } from './utils.js';
 
 export function createNoiseCommand(): Command {
-  const noise = new Command('noise').description('Change what a running difit review hides');
+  const noise = new Command('noise').description('Change what a running reins review hides');
 
   noise
     .command('hide')
     .description("Hide files matching globs in the review's repo")
     .argument('<globs...>', 'file globs, like "**/*.generated.ts"')
-    .requiredOption('--port <port>', 'port of the running difit server', parseInt)
+    .requiredOption('--port <port>', 'port of the running reins server', parseInt)
     .action(async (globs: string[], opts: { port: number }) => {
       try {
         const response = await fetchFromAgent(
@@ -30,7 +30,7 @@ export function createNoiseCommand(): Command {
         const message = error instanceof Error ? error.message : 'Unknown error';
         console.error(
           message.includes('fetch failed')
-            ? `Error: Cannot connect to difit server on port ${opts.port}. Is the server running?`
+            ? `Error: Cannot connect to reins server on port ${opts.port}. Is the server running?`
             : `Error: ${message}`,
         );
         process.exit(1);

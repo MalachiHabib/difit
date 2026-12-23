@@ -10,10 +10,10 @@ export function createLookCommand(): Command {
 
   look
     .command('answer')
-    .description('Answer a design question from `difit comment wait`, in markdown')
+    .description('Answer a design question from `reins comment wait`, in markdown')
     .argument('<id>', 'the question id')
     .argument('[body]', 'the answer (default: stdin)')
-    .requiredOption('--port <port>', 'port of the running difit server', parseInt)
+    .requiredOption('--port <port>', 'port of the running reins server', parseInt)
     .action(async (id: string, body: string | undefined, opts: { port: number }) => {
       try {
         const text = body ?? (detectStdinSource() === 'tty' ? '' : await readStdin());
@@ -29,11 +29,11 @@ export function createLookCommand(): Command {
           const { error } = (await response.json().catch(() => ({}))) as { error?: string };
           throw new Error(error ?? `${response.status} ${response.statusText}`);
         }
-        console.log('Answered. Wait for the reviewer with `difit comment wait`.');
+        console.log('Answered. Wait for the reviewer with `reins comment wait`.');
       } catch (error) {
         const reason =
           error instanceof TypeError && error.message.includes('fetch failed')
-            ? `Cannot connect to difit server on port ${opts.port}. Is the server running?`
+            ? `Cannot connect to reins server on port ${opts.port}. Is the server running?`
             : error instanceof Error
               ? error.message
               : 'Unknown error';

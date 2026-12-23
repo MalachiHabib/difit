@@ -36,7 +36,7 @@ export const git = (repoPath: string, args: string[], env?: NodeJS.ProcessEnv): 
  * isn't a git repository, returns undefined.
  */
 export function snapshotWorkingTree(repoPath: string): string | undefined {
-  const dir = mkdtempSync(join(tmpdir(), 'difit-snapshot-'));
+  const dir = mkdtempSync(join(tmpdir(), 'reins-snapshot-'));
   try {
     const realIndex = resolve(repoPath, git(repoPath, ['rev-parse', '--git-path', 'index']));
     const index = join(dir, 'index');
@@ -50,7 +50,7 @@ export function snapshotWorkingTree(repoPath: string): string | undefined {
       tree,
       ...(head ? ['-p', head] : []),
       '-m',
-      'difit snapshot',
+      'reins snapshot',
     ]);
   } catch {
     return undefined;
@@ -59,9 +59,9 @@ export function snapshotWorkingTree(repoPath: string): string | undefined {
   }
 }
 
-/** Keeps a snapshot from being garbage collected, under refs/difit/. */
+/** Keeps a snapshot from being garbage collected, under refs/reins/. */
 export function keepSnapshot(repoPath: string, name: string, commit: string): void {
-  tryGit(repoPath, ['update-ref', `refs/difit/${name}`, commit]);
+  tryGit(repoPath, ['update-ref', `refs/reins/${name}`, commit]);
 }
 
 function tryGit(repoPath: string, args: string[]): string | undefined {

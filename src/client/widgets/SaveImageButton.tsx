@@ -9,7 +9,7 @@ import {
   type DiagramCapture,
 } from './diagramImage';
 
-const STORAGE_KEY = 'difit.diagramImage';
+const STORAGE_KEY = 'reins.diagramImage';
 
 /** Reads the id of the last backdrop chosen. If none was saved, returns lavender. */
 function loadBackdrop(): string {

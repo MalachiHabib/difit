@@ -226,7 +226,7 @@ describe('Server Integration Tests', () => {
         const afterFirst = await getSession(result.port);
         expect(afterFirst.version).toBe(1);
 
-        // An agent adds a second thread out of band (e.g. `difit comment add`).
+        // An agent adds a second thread out of band (e.g. `reins comment add`).
         const agentImport: CommentImport[] = [
           {
             type: 'thread',
@@ -491,7 +491,7 @@ describe('Server Integration Tests', () => {
     });
 
     it('GET /api/diff reads widget files again on each load', async () => {
-      const dir = await fs.mkdtemp(join(tmpdir(), 'difit-widgets-'));
+      const dir = await fs.mkdtemp(join(tmpdir(), 'reins-widgets-'));
       const path = join(dir, 'flow.mmd');
       await fs.writeFile(path, 'graph LR; A-->B');
       const result = await startServer({
@@ -514,7 +514,7 @@ describe('Server Integration Tests', () => {
     });
 
     it('attaches widget files to a running review, and adds none if one is invalid', async () => {
-      const dir = await fs.mkdtemp(join(tmpdir(), 'difit-widgets-'));
+      const dir = await fs.mkdtemp(join(tmpdir(), 'reins-widgets-'));
       const path = join(dir, 'summary.md');
       await fs.writeFile(path, '# Summary');
       const url = `http://localhost:${port}`;
@@ -981,7 +981,7 @@ describe('Server Integration Tests', () => {
       vi.useFakeTimers({ toFake: ['Date'] });
       try {
         vi.setSystemTime(Date.now() + 10_000);
-        await fetch(url, { headers: { 'x-difit-agent': 'pi' } });
+        await fetch(url, { headers: { 'x-reins-agent': 'pi' } });
       } finally {
         vi.useRealTimers();
       }
@@ -1000,7 +1000,7 @@ describe('Server Integration Tests', () => {
       await read('?agent=1');
       await fetch(`${url}/idle`, { method: 'POST' });
       await fetch(`http://localhost:${port}/api/comments-json`, {
-        headers: { 'x-difit-agent': 'pi' },
+        headers: { 'x-reins-agent': 'pi' },
       });
 
       expect((await read()).working).toBe(false);
@@ -1296,19 +1296,19 @@ describe('Server Integration Tests', () => {
     });
 
     describe('user settings API', () => {
-      const originalConfigDir = process.env.DIFIT_CONFIG_DIR;
+      const originalConfigDir = process.env.REINS_CONFIG_DIR;
       let configDir: string;
 
       beforeEach(async () => {
-        configDir = await fs.mkdtemp(join(tmpdir(), 'difit-user-settings-'));
-        process.env.DIFIT_CONFIG_DIR = configDir;
+        configDir = await fs.mkdtemp(join(tmpdir(), 'reins-user-settings-'));
+        process.env.REINS_CONFIG_DIR = configDir;
       });
 
       afterEach(async () => {
         if (originalConfigDir === undefined) {
-          delete process.env.DIFIT_CONFIG_DIR;
+          delete process.env.REINS_CONFIG_DIR;
         } else {
-          process.env.DIFIT_CONFIG_DIR = originalConfigDir;
+          process.env.REINS_CONFIG_DIR = originalConfigDir;
         }
         await fs.rm(configDir, { recursive: true, force: true });
       });
@@ -1553,8 +1553,8 @@ describe('Server Integration Tests', () => {
       const html = await response.text();
 
       expect(response.ok).toBe(true);
-      expect(html).toContain('difit - Dev Mode');
-      expect(html).toContain('difit development mode');
+      expect(html).toContain('reins - Dev Mode');
+      expect(html).toContain('reins development mode');
     });
 
     it('serves static files in production mode', async () => {

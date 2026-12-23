@@ -49,7 +49,7 @@ describe('snapshotWorkingTree', () => {
     execFileSync('git', args, { cwd: repo, encoding: 'utf8', env }).trim();
 
   beforeEach(() => {
-    repo = mkdtempSync(join(tmpdir(), 'difit-snapshot-test-'));
+    repo = mkdtempSync(join(tmpdir(), 'reins-snapshot-test-'));
     git('init', '-q');
     git('config', 'user.email', 'test@example.com');
     git('config', 'user.name', 'Test');

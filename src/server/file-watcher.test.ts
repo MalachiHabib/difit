@@ -245,7 +245,7 @@ describe('FileWatcherService', () => {
         .mock.calls.filter((call) => !String(call[0]).endsWith('.git'))
         .at(-1)?.[1];
 
-      await working?.(null, [{ path: `${TEST_REPO_PATH}/.git/difit.lock`, type: 'create' }]);
+      await working?.(null, [{ path: `${TEST_REPO_PATH}/.git/reins.lock`, type: 'create' }]);
       await new Promise((resolve) => setTimeout(resolve, 350));
       expect(mockResponse.write).not.toHaveBeenCalledWith(
         expect.stringContaining('"type":"reload"'),

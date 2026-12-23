@@ -1,6 +1,6 @@
 import type { Look, LookMessage, LookSpot } from '../types/look.js';
 
-/** Formats a spot as difit writes places everywhere, like "src/app.ts:L4-L9". */
+/** Formats a spot as reins writes places everywhere, like "src/app.ts:L4-L9". */
 const formatSpot = ({ file, start, end }: LookSpot): string =>
   start === end ? `${file}:L${start}` : `${file}:L${start}-L${end}`;
 

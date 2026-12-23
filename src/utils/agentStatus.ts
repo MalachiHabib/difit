@@ -12,14 +12,14 @@ export type ReviewSubmissions = {
   agentListening?: boolean;
   /** The name the agent gave for itself, like "pi" or "claude". */
   agentName?: string | null;
-  /** When the agent last called difit, as an ISO time. */
+  /** When the agent last called reins, as an ISO time. */
   agentLastSeen?: string | null;
   /** Design questions no agent has picked up yet. */
   questions?: number;
 };
 
 /** Header CLI calls carry when they come from an agent, named with the agent, like "pi". */
-export const AGENT_HEADER = 'x-difit-agent';
+export const AGENT_HEADER = 'x-reins-agent';
 
 /**
  * Name of the agent running this process, from `AI_AGENT` (pi sets "pi", Claude Code sets its own

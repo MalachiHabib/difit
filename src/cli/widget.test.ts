@@ -8,7 +8,7 @@ import { loadWidgetFiles } from '../server/widgetFiles';
 
 import { checkWidgetFiles } from './widget';
 
-const dir = mkdtempSync(join(tmpdir(), 'difit-widget-'));
+const dir = mkdtempSync(join(tmpdir(), 'reins-widget-'));
 const file = (name: string, content: string) => {
   const path = join(dir, name);
   writeFileSync(path, content);

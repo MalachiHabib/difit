@@ -2,7 +2,7 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { resolve } from 'path';
 
-const apiTarget = process.env.VITE_DIFIT_API_URL || 'http://localhost:4966';
+const apiTarget = process.env.VITE_REINS_API_URL || 'http://localhost:4966';
 
 export default defineConfig({
   plugins: [react()],

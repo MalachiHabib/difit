@@ -146,7 +146,7 @@ export function AskPeek(props: Props) {
         <div className="mx-auto max-w-[1180px] px-8 py-4">
           {failed && (
             <p className="text-sm text-github-text-muted">
-              difit couldn't read this file at that point.
+              reins couldn't read this file at that point.
             </p>
           )}
           {!data && !failed && <p className="text-sm text-github-text-muted">Loading…</p>}

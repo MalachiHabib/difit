@@ -68,7 +68,7 @@ describe('lookAround', () => {
     });
 
   beforeEach(() => {
-    repo = mkdtempSync(join(tmpdir(), 'difit-look-'));
+    repo = mkdtempSync(join(tmpdir(), 'reins-look-'));
     execFileSync('git', ['init', '-q', repo], { env });
     write('src/db.ts', 'export function query(sql: string) {\n  return sql;\n}\n');
     write(

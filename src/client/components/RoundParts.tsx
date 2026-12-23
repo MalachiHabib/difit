@@ -11,14 +11,14 @@ export const plural = (count: number, word: string) => `${count} ${word}${count 
 const segmentLabel = (round: number) => (round === 0 ? 'Before you sent it' : `Round ${round}`);
 
 /**
- * Marks what difit worked out from the code itself, as against what the agent says. Facts are
+ * Marks what reins worked out from the code itself, as against what the agent says. Facts are
  * plain and grey; the agent's words are quoted and labelled.
  */
 function Fact({ children }: { children: ReactNode }) {
   return (
     <span
       className="font-mono text-[11px] text-github-text-secondary"
-      title="Worked out by difit from the code"
+      title="Worked out by reins from the code"
     >
       {children}
     </span>

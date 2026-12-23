@@ -16,7 +16,7 @@ export type SessionStatus = ReviewSession & {
   agentName?: string;
   /** When the agent started on the current send, as an ISO time. */
   workingSince?: string;
-  /** When the agent last called difit, as an ISO time. */
+  /** When the agent last called reins, as an ISO time. */
   agentLastSeen?: string;
   /** False when the review didn't answer. */
   reachable: boolean;
@@ -78,7 +78,7 @@ const PANEL_OPEN_ICON =
 const EXTERNAL_ICON =
   '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg>';
 
-/** Builds the hub page in the reviewer's difit theme. If the theme is auto, follows the system. */
+/** Builds the hub page in the reviewer's reins theme. If the theme is auto, follows the system. */
 function hubPage(theme: string): string {
   return HUB_PAGE.replace('data-theme="auto"', `data-theme="${theme}"`)
     .replace('%PANEL_CLOSE%', PANEL_CLOSE_ICON)
@@ -188,7 +188,7 @@ const HUB_PAGE = `<!doctype html>
   <header><span class="heading">Reviews</span><span id="count"></span><button id="toggle" type="button"></button></header>
   <div id="list"></div>
 </aside>
-<main id="frames"><div class="empty" id="empty"><strong>No reviews running</strong><span>Each review you start with <code>difit</code> shows up here.</span></div></main>
+<main id="frames"><div class="empty" id="empty"><strong>No reviews running</strong><span>Each review you start with <code>reins</code> shows up here.</span></div></main>
 <script>
   const list = document.getElementById('list');
   const frames = document.getElementById('frames');
@@ -204,10 +204,10 @@ const HUB_PAGE = `<!doctype html>
     document.body.classList.toggle('collapsed', collapsed);
     toggle.innerHTML = collapsed ? '%PANEL_OPEN%' : '%PANEL_CLOSE%';
     toggle.title = collapsed ? 'Expand the list' : 'Collapse the list';
-    localStorage.setItem('difit-hub-collapsed', collapsed ? '1' : '');
+    localStorage.setItem('reins-hub-collapsed', collapsed ? '1' : '');
   }
   if (isPhone) toggle.remove();
-  else setCollapsed(localStorage.getItem('difit-hub-collapsed') === '1');
+  else setCollapsed(localStorage.getItem('reins-hub-collapsed') === '1');
   toggle.addEventListener('click', () => setCollapsed(!document.body.classList.contains('collapsed')));
 
   // The same colour as the review's own banner.

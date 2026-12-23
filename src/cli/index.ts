@@ -115,7 +115,7 @@ interface CliOptions {
 const program = new Command();
 
 program
-  .name('difit')
+  .name('reins')
   .description(pkg.description)
   .version(pkg.version, '-v, --version', 'output the version number')
   .enablePositionalOptions()
@@ -290,7 +290,7 @@ program
           return;
         }
 
-        console.log(`\n🚀 difit server started on ${url}`);
+        console.log(`\n🚀 reins server started on ${url}`);
         console.log(`📋 Reviewing: ${stdinReviewLabel}`);
         if (options.keepAlive) {
           console.log('🔒 Keep-alive mode: server will stay running after browser disconnects');
@@ -369,7 +369,7 @@ program
         return;
       }
 
-      console.log(`\n🚀 difit server started on ${url}`);
+      console.log(`\n🚀 reins server started on ${url}`);
       console.log(`📋 Reviewing: ${selection.targetCommitish}`);
 
       if (options.keepAlive) {
@@ -392,7 +392,7 @@ program
       }
 
       process.on('SIGINT', async () => {
-        console.log('\n👋 Shutting down difit server...');
+        console.log('\n👋 Shutting down reins server...');
 
         // Try to fetch comments before shutting down
         try {

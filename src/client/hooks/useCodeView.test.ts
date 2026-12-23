@@ -33,7 +33,7 @@ describe('useCodeView', () => {
     const { result } = renderHook(() => useCodeView(undefined));
     act(() => result.current.setView('file'));
     expect(result.current.viewOf('a.ts')).toBe('file');
-    expect(localStorage.getItem('difit.codeView')).toBe('file');
+    expect(localStorage.getItem('reins.codeView')).toBe('file');
   });
 
   it('takes the saved choice from the server settings', async () => {
@@ -44,7 +44,7 @@ describe('useCodeView', () => {
 
   it('opens in the launch view over the saved choice, without saving it', async () => {
     serveClientSettings({ codeView: 'diff' });
-    localStorage.setItem('difit.codeView', 'diff');
+    localStorage.setItem('reins.codeView', 'diff');
     const { result, rerender } = renderHook(({ launch }) => useCodeView(launch), {
       initialProps: { launch: undefined as CodeView | undefined },
     });
@@ -54,7 +54,7 @@ describe('useCodeView', () => {
       await Promise.resolve();
     });
     expect(result.current.view).toBe('file');
-    expect(localStorage.getItem('difit.codeView')).toBe('diff');
+    expect(localStorage.getItem('reins.codeView')).toBe('diff');
   });
 
   it('switches one file alone, and a choice for every file clears that', () => {

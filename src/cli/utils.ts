@@ -257,7 +257,7 @@ export async function readStdin(): Promise<string> {
 }
 
 /**
- * Calls a difit server as an agent. When this process runs inside an agent, the call carries its
+ * Calls a reins server as an agent. When this process runs inside an agent, the call carries its
  * name so the review can tell the agent is at work.
  */
 export function fetchFromAgent(url: string, init: RequestInit = {}): Promise<Response> {

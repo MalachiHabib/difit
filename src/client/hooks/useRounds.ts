@@ -101,7 +101,7 @@ export function useRounds(
 
 /**
  * Keeps each comment's history: where its lines are now and what changed near them, round by
- * round. difit works it out from saved copies of the code; the agent has no say in it.
+ * round. reins works it out from saved copies of the code; the agent has no say in it.
  */
 export function useThreadHistories(
   getApiUrl: (path: string) => string,

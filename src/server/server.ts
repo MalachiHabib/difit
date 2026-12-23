@@ -125,7 +125,7 @@ function mainWorktreePath(repoPath: string): string {
 
 // `comment wait` polls every 1.5s by default, so 5s without a poll means no agent is listening.
 const AGENT_LISTENING_GRACE_MS = 5000;
-// An agent is working after a send while it keeps calling difit, and goes quiet when it stops.
+// An agent is working after a send while it keeps calling reins, and goes quiet when it stops.
 // Any agent works this way, with or without a `comment wait` running.
 const AGENT_WORKING_GRACE_MS = 3 * 60_000;
 
@@ -251,7 +251,7 @@ export async function startServer(
   let agentIdle = true;
   let lastAgentActivityAt = 0;
   let workingSince: string | null = null;
-  // When the agent last called difit at all, so the review can say how long ago it was seen.
+  // When the agent last called reins at all, so the review can say how long ago it was seen.
   let lastAgentSeenAt = 0;
   // `comment wait` polls with ?agent=1, so a recent poll means an agent is listening.
   let lastAgentPollAt = 0;
@@ -286,7 +286,7 @@ export async function startServer(
   // The reviewer's request to commit, then push. Each step they take wakes the agent waiting on
   // the review, but it isn't feedback, so it doesn't start a round.
   let commitRequest: CommitRequest | null = null;
-  // The commit the branch was on at approval, so difit can tell whether the agent committed.
+  // The commit the branch was on at approval, so reins can tell whether the agent committed.
   let headAtApproval: string | undefined;
 
   const setCommitRequest = (next: CommitRequest | null) => {
@@ -1468,7 +1468,7 @@ export async function startServer(
 
     const editorRequest = parseEditorRequest(editor);
     const editorId =
-      editorRequest.id ?? process.env.DIFIT_EDITOR ?? process.env.EDITOR ?? undefined;
+      editorRequest.id ?? process.env.REINS_EDITOR ?? process.env.EDITOR ?? undefined;
 
     if (editorId?.toLowerCase() === NONE_EDITOR_ID) {
       res.status(400).json({ error: 'Open in editor is disabled' });
@@ -1477,7 +1477,7 @@ export async function startServer(
 
     // The browser always sends command + argsTemplate in the body, so we use
     // those directly. We only fall back to the preset table when neither is
-    // provided (for example, when DIFIT_EDITOR is set and there's no body).
+    // provided (for example, when REINS_EDITOR is set and there's no body).
     let command: string;
     let argsTemplate: string;
     if (editorRequest.command !== undefined || editorRequest.argsTemplate !== undefined) {
@@ -1626,12 +1626,12 @@ export async function startServer(
         <!DOCTYPE html>
         <html>
           <head>
-            <title>difit - Dev Mode</title>
+            <title>reins - Dev Mode</title>
           </head>
           <body>
             <div id="root"></div>
             <script>
-              console.log('difit development mode');
+              console.log('reins development mode');
               console.log('Diff data available at /api/diff');
             </script>
           </body>

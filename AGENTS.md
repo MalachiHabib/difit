@@ -1,4 +1,4 @@
-# difit
+# reins
 
 - `src/cli` parses commands, `src/server` serves the diff and the hub, `src/client` is the React
   UI, `src/utils` and `src/types` are shared. Tests sit next to the code as `*.test.ts(x)`.

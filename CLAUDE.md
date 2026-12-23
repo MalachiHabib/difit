@@ -1,4 +1,4 @@
-# difit
+# reins
 
 @AGENTS.md
 
@@ -9,9 +9,9 @@ every review. Goal: work on several changes at once, understand the code, and st
 
 - **A toolbox, not a workflow.** No project, person, agent CLI or OS baked in. How someone works
   (base branch, branch names, tickets, diagrams, verdicts, pushing) lives in their repo's agent
-  instructions, written with the `difit` skill. Never in difit's code or skills.
-- **One hub, many reviews.** `DIFIT_HUB_PORT` (default 4960). Hub and reviews stay local.
-- **Agents talk to difit only through the CLI** (`comment`, `commit propose`, `noise hide`, `hub
+  instructions, written with the `reins` skill. Never in reins' code or skills.
+- **One hub, many reviews.** `REINS_HUB_PORT` (default 4960). Hub and reviews stay local.
+- **Agents talk to reins only through the CLI** (`comment`, `commit propose`, `noise hide`, `hub
 --ensure`). Shared protocol strings live in `src/utils/reviewProtocol.ts`.
 - **Fast.** Watch files and push changes to the page; don't poll or fan out requests.
 - **Pushing.** In this repo only, Claude may push to `main` and feature branches without asking

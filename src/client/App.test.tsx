@@ -426,7 +426,7 @@ describe('App Component - Heartbeat Connection', () => {
   });
 
   it('uses the direct API url for heartbeat when configured in development', async () => {
-    vi.stubEnv('VITE_DIFIT_API_URL', 'http://localhost:4969');
+    vi.stubEnv('VITE_REINS_API_URL', 'http://localhost:4969');
 
     renderApp();
 
@@ -565,7 +565,7 @@ describe('App Component - Diff Mode Persistence', () => {
 
   it('initializes the selected view mode from localStorage', async () => {
     mockFetch(mockDiffResponse);
-    window.localStorage.setItem('difit.diffViewMode', 'unified');
+    window.localStorage.setItem('reins.diffViewMode', 'unified');
 
     renderApp();
     await openDiffLayoutSettings();
@@ -586,7 +586,7 @@ describe('App Component - Diff Mode Persistence', () => {
     const unifiedButton = await screen.findByRole('button', { name: 'One column' });
     fireEvent.click(unifiedButton);
 
-    expect(window.localStorage.getItem('difit.diffViewMode')).toBe('unified');
+    expect(window.localStorage.getItem('reins.diffViewMode')).toBe('unified');
   });
 
   it('loads changed code by itself and keeps the selected view mode', async () => {

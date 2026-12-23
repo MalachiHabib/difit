@@ -2,8 +2,8 @@ import { useCallback, useState } from 'react';
 
 import type { AskMark } from '../utils/askReview';
 
-const MARKS_KEY = 'difit.askMarks';
-const COMMENTS_KEY = 'difit.askComments';
+const MARKS_KEY = 'reins.askMarks';
+const COMMENTS_KEY = 'reins.askComments';
 
 function readAll<T extends string>(key: string): Record<string, Record<string, T>> {
   try {

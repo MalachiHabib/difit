@@ -32,7 +32,7 @@ describe('detectAgentName', () => {
 
 describe('agentHeaders', () => {
   it('names the agent when one is running this process', () => {
-    expect(agentHeaders('pi')).toEqual({ 'x-difit-agent': 'pi' });
+    expect(agentHeaders('pi')).toEqual({ 'x-reins-agent': 'pi' });
   });
 
   it('is empty when nothing identifies the agent', () => {

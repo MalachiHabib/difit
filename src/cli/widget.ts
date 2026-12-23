@@ -100,7 +100,7 @@ export function createWidgetCommand(): Command {
       'Attach widget files to a running review, like --widget-file at launch. Edits to an attached file show by themselves.',
     )
     .argument('<files...>', 'widget files to attach')
-    .requiredOption('--port <port>', 'port of the running difit server', parseInt)
+    .requiredOption('--port <port>', 'port of the running reins server', parseInt)
     .action(async (files: string[], opts: { port: number }) => {
       try {
         const response = await fetchFromAgent(`http://localhost:${opts.port}/api/widget-files`, {
@@ -118,7 +118,7 @@ export function createWidgetCommand(): Command {
         const message = error instanceof Error ? error.message : 'Unknown error';
         console.error(
           message.includes('fetch failed')
-            ? `Error: Cannot connect to difit server on port ${opts.port}. Is the server running?`
+            ? `Error: Cannot connect to reins server on port ${opts.port}. Is the server running?`
             : `Error: ${message}`,
         );
         process.exit(1);

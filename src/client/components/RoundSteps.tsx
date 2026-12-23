@@ -5,7 +5,7 @@ import type { Round } from '../hooks/useRounds';
 
 import { FloatingWindow } from './FloatingWindow';
 
-const SEEN_KEY = 'difit.roundsSeen';
+const SEEN_KEY = 'reins.roundsSeen';
 
 const timeOf = (iso: string) =>
   new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });

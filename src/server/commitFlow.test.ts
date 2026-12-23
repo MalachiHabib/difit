@@ -67,7 +67,7 @@ describe('finishing a review', () => {
   };
 
   beforeEach(async () => {
-    dir = mkdtempSync(join(tmpdir(), 'difit-commit-'));
+    dir = mkdtempSync(join(tmpdir(), 'reins-commit-'));
     repo = join(dir, 'repo');
     execFileSync('git', ['init', '-q', '--bare', join(dir, 'remote.git')], { env });
     execFileSync('git', ['init', '-q', '-b', 'feature', repo], { env });

@@ -81,7 +81,7 @@ const THEME_VALUES: Record<ResolvedTheme, Record<string, string>> = {
   light: LIGHT_THEME_VALUES,
 };
 
-export const APPEARANCE_STORAGE_KEY = 'reviewit-appearance-settings';
+export const APPEARANCE_STORAGE_KEY = 'reins-appearance-settings';
 
 const isThemePreference = (value: unknown): value is ThemePreference =>
   value === 'light' || value === 'dark' || value === 'auto';

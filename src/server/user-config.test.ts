@@ -17,7 +17,7 @@ describe('user-config', () => {
   let configPath: string;
 
   beforeEach(async () => {
-    configDir = await fs.mkdtemp(join(tmpdir(), 'difit-user-config-'));
+    configDir = await fs.mkdtemp(join(tmpdir(), 'reins-user-config-'));
     configPath = join(configDir, 'config.json');
   });
 
@@ -26,23 +26,23 @@ describe('user-config', () => {
   });
 
   describe('getUserConfigPath', () => {
-    const originalConfigDir = process.env.DIFIT_CONFIG_DIR;
+    const originalConfigDir = process.env.REINS_CONFIG_DIR;
 
     afterEach(() => {
       if (originalConfigDir === undefined) {
-        delete process.env.DIFIT_CONFIG_DIR;
+        delete process.env.REINS_CONFIG_DIR;
       } else {
-        process.env.DIFIT_CONFIG_DIR = originalConfigDir;
+        process.env.REINS_CONFIG_DIR = originalConfigDir;
       }
     });
 
-    it('defaults to ~/.difit/config.json', () => {
-      delete process.env.DIFIT_CONFIG_DIR;
-      expect(getUserConfigPath()).toMatch(/\.difit[/\\]config\.json$/);
+    it('defaults to ~/.reins/config.json', () => {
+      delete process.env.REINS_CONFIG_DIR;
+      expect(getUserConfigPath()).toMatch(/\.reins[/\\]config\.json$/);
     });
 
-    it('respects DIFIT_CONFIG_DIR', () => {
-      process.env.DIFIT_CONFIG_DIR = configDir;
+    it('respects REINS_CONFIG_DIR', () => {
+      process.env.REINS_CONFIG_DIR = configDir;
       expect(getUserConfigPath()).toBe(join(configDir, 'config.json'));
     });
   });

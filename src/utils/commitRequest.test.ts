@@ -11,7 +11,7 @@ describe('formatCommitRequest', () => {
       send: 1,
     });
 
-    expect(output).toContain('difit commit propose');
+    expect(output).toContain('reins commit propose');
     expect(output).toContain('mention the dead modules');
     expect(output).not.toContain('Your last proposal');
   });

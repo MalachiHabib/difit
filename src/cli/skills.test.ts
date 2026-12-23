@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { defaultSkillsDir, installSkills } from './skills';
 
 function setup() {
-  const root = mkdtempSync(join(tmpdir(), 'difit-skills-'));
+  const root = mkdtempSync(join(tmpdir(), 'reins-skills-'));
   const source = join(root, 'source');
   mkdirSync(join(source, 'steer-review'), { recursive: true });
   writeFileSync(join(source, 'steer-review', 'SKILL.md'), '# x');

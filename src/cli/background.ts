@@ -8,7 +8,7 @@ export interface BackgroundServerInfo {
   pid: number;
 }
 
-export const BACKGROUND_CHILD_ENV = 'DIFIT_BACKGROUND_CHILD';
+export const BACKGROUND_CHILD_ENV = 'REINS_BACKGROUND_CHILD';
 
 export function parseBackgroundHandshakeMessage(message: unknown): BackgroundServerInfo | null {
   if (!message || typeof message !== 'object') {
@@ -48,7 +48,7 @@ export function ignoreStdioErrorsForBackgroundDaemon(): void {
 export async function startBackgroundProcess(spawnProcess: typeof spawn = spawn): Promise<void> {
   const scriptPath = process.argv[1];
   if (!scriptPath) {
-    throw new Error('Unable to determine difit entrypoint for background process');
+    throw new Error('Unable to determine reins entrypoint for background process');
   }
 
   const childArgs = process.argv.slice(2).filter((arg) => arg !== '--background');
@@ -122,7 +122,7 @@ export async function startBackgroundProcess(spawnProcess: typeof spawn = spawn)
         const startupError = stderr.trim();
         reject(
           new Error(
-            startupError || `Background difit server exited early (code ${code ?? 'unknown'})`,
+            startupError || `Background reins server exited early (code ${code ?? 'unknown'})`,
           ),
         );
       });
@@ -132,7 +132,7 @@ export async function startBackgroundProcess(spawnProcess: typeof spawn = spawn)
       finish(() => {
         child.kill();
         child.stderr?.destroy();
-        reject(new Error('Timed out while starting background difit server'));
+        reject(new Error('Timed out while starting background reins server'));
       });
     }, 10_000);
 

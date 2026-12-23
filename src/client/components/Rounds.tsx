@@ -262,7 +262,7 @@ function ChangeWindow({
       >
         {isLoading && <p className="text-sm text-github-text-muted">Loading…</p>}
         {!isLoading && changes.length === 0 && (
-          <p className="text-sm text-github-text-muted">difit couldn't read what changed here.</p>
+          <p className="text-sm text-github-text-muted">reins couldn't read what changed here.</p>
         )}
         {changes.map((change, index) => (
           <section

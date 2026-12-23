@@ -111,7 +111,7 @@ export const DEFAULT_EDITOR_OPTION: EditorOption =
   EDITOR_OPTIONS.find((option) => option.id === DEFAULT_EDITOR_ID) ?? EDITOR_OPTIONS[0];
 
 /**
- * Case-insensitive lookup by id. Used mostly for the `DIFIT_EDITOR` / `EDITOR`
+ * Case-insensitive lookup by id. Used mostly for the `REINS_EDITOR` / `EDITOR`
  * environment-variable fallback on the server; the browser UI passes the full
  * `{id, command, argsTemplate}` shape so it does not rely on this helper.
  */
