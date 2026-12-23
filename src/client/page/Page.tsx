@@ -144,48 +144,60 @@ function ReviewList({ reviews, currentId, isMobile, onOpen }: ReviewListProps) {
   };
 
   return (
+    // The width moves on an element of its own: anything with a theme colour only fades its colours.
     <aside
       aria-label="Reviews"
-      className={`flex shrink-0 flex-col overflow-hidden border-r border-github-border bg-github-bg-secondary transition-[width] duration-300 max-md:border-0 ${isMobile ? 'w-full' : isCollapsed ? 'w-13' : 'w-[300px]'}`}
+      className={`h-full shrink-0 overflow-hidden transition-[width] duration-300 ease-in-out motion-reduce:transition-none ${isMobile ? 'w-full' : isCollapsed ? 'w-13' : 'w-[300px]'}`}
     >
-      <header
-        className={`flex h-11 shrink-0 items-center gap-2 border-b border-github-border ${isCollapsed ? 'justify-center' : 'pr-2 pl-4'}`}
-      >
-        {!isCollapsed && (
-          <>
-            <Logo />
-            <span className="text-sm font-semibold">Reviews</span>
-            {reviews.length > 0 && (
-              <span className="rounded-full bg-github-bg-tertiary px-2 text-xs text-github-text-secondary">
-                {reviews.length}
-              </span>
-            )}
-          </>
-        )}
-        {!isMobile && (
-          <button
-            type="button"
-            aria-label={toggleLabel}
-            title={toggleLabel}
-            onClick={toggle}
-            className={`rounded-md p-1.5 text-github-text-secondary hover:bg-github-bg-tertiary hover:text-github-text-primary ${isCollapsed ? '' : 'ml-auto'}`}
+      <div className="h-full border-r border-github-border bg-github-bg-secondary max-md:border-0">
+        {/* Keeps its full width while the list moves, so the text doesn't wrap on the way. */}
+        <div
+          className={`flex h-full flex-col ${isMobile ? 'w-full' : isCollapsed ? 'w-[calc(var(--spacing)*13-1px)]' : 'w-[299px]'}`}
+        >
+          <header
+            className={`flex h-11 shrink-0 items-center gap-2 border-b border-github-border ${isCollapsed ? 'justify-center' : 'pr-2 pl-4'}`}
           >
-            <ToggleIcon size={16} />
-          </button>
-        )}
-      </header>
-      <nav className="flex-1 overflow-y-auto">
-        {reviews.map((review) => (
-          <ReviewCard
-            key={review.id}
-            review={review}
-            href={reviewPath(review.id)}
-            isCurrent={review.id === currentId}
-            isCollapsed={isCollapsed}
-            onOpen={(event) => onOpen(event, review.id)}
-          />
-        ))}
-      </nav>
+            {!isCollapsed && (
+              <>
+                <Logo />
+                <span className="text-sm font-semibold">Reviews</span>
+                {reviews.length > 0 && (
+                  <span className="rounded-full bg-github-bg-tertiary px-2 text-xs text-github-text-secondary">
+                    {reviews.length}
+                  </span>
+                )}
+              </>
+            )}
+            {!isMobile && (
+              <button
+                type="button"
+                aria-label={toggleLabel}
+                title={toggleLabel}
+                onClick={toggle}
+                className={`rounded-md p-1.5 text-github-text-secondary hover:bg-github-bg-tertiary hover:text-github-text-primary ${isCollapsed ? '' : 'ml-auto'}`}
+              >
+                <ToggleIcon size={16} />
+              </button>
+            )}
+          </header>
+          <nav
+            // A new element each time, so its cards fade in as the list opens or closes.
+            key={isCollapsed ? 'collapsed' : 'expanded'}
+            className="flex-1 overflow-y-auto transition-opacity duration-300 motion-reduce:transition-none starting:opacity-0"
+          >
+            {reviews.map((review) => (
+              <ReviewCard
+                key={review.id}
+                review={review}
+                href={reviewPath(review.id)}
+                isCurrent={review.id === currentId}
+                isCollapsed={isCollapsed}
+                onOpen={(event) => onOpen(event, review.id)}
+              />
+            ))}
+          </nav>
+        </div>
+      </div>
     </aside>
   );
 }
