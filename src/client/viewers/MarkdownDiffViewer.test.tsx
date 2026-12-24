@@ -4,6 +4,7 @@ import mermaid from 'mermaid';
 
 import type { DiffFile } from '../../types/diff';
 import { WordHighlightProvider } from '../syntax/WordHighlightContext';
+import { buildWholeFileChunk, splitFileLines } from '../diff/fileView';
 import type { MergedChunk } from '../diff/useExpandedLines';
 
 import { render } from '../api/testing';
@@ -67,6 +68,9 @@ const renderViewer = (overrides: Partial<DiffViewerBodyProps> = {}) =>
       <MarkdownDiffViewer {...createProps(overrides)} />
     </WordHighlightProvider>,
   );
+
+const renderWholeFile = (text: string) =>
+  renderViewer({ isWholeFile: true, mergedChunks: [buildWholeFileChunk(splitFileLines(text))] });
 
 const mermaidChunks: MergedChunk[] = [
   {
@@ -247,64 +251,11 @@ describe('MarkdownDiffViewer', () => {
     setMatchMedia(true);
   });
 
-  it('shows Full Preview tab only after prefetch succeeds', async () => {
-    (global.fetch as any).mockResolvedValue({
-      ok: true,
-      text: async () => '# Prefetched title',
-    });
-
-    renderViewer();
-
-    expect(screen.queryByRole('button', { name: 'Full Preview' })).not.toBeInTheDocument();
-
-    await waitFor(() => {
-      expect(screen.getByRole('button', { name: 'Full Preview' })).toBeInTheDocument();
-    });
-
-    expect(global.fetch).toHaveBeenCalledWith(
-      '/api/blob/docs%2Fguide.md?ref=HEAD',
-      expect.anything(),
-    );
-  });
-
-  it('does not show Full Preview tab when prefetch fails', async () => {
-    (global.fetch as any).mockResolvedValue({
-      ok: false,
-      statusText: 'Not Found',
-      text: async () => '',
-    });
-
-    renderViewer();
-
-    await waitFor(() => {
-      expect(global.fetch).toHaveBeenCalledTimes(2);
-    });
-
-    expect(screen.queryByRole('button', { name: 'Full Preview' })).not.toBeInTheDocument();
-  });
-
-  it('uses prefetched content without refetch when switching to Full Preview', async () => {
-    (global.fetch as any).mockResolvedValue({
-      ok: true,
-      text: async () => '# Prefetched title',
-    });
-
-    renderViewer();
-
-    const fullPreviewButton = await screen.findByRole('button', {
-      name: 'Full Preview',
-    });
-    fireEvent.click(fullPreviewButton);
-
-    expect(await screen.findByText('Prefetched title')).toBeInTheDocument();
-    expect(global.fetch).toHaveBeenCalledTimes(2);
-  });
-
   it('renders Mermaid diagrams in Diff Preview', async () => {
     document.documentElement.setAttribute('data-theme', 'dark');
     const { container } = renderViewer({ mergedChunks: mermaidChunks });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Diff Preview' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Preview' }));
 
     await waitFor(() => {
       expect(mermaid.initialize).toHaveBeenCalledWith({
@@ -324,7 +275,7 @@ describe('MarkdownDiffViewer', () => {
   it('renders comment-only markdown lines as plain text in Diff Preview', () => {
     renderViewer({ mergedChunks: htmlCommentChunks });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Diff Preview' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Preview' }));
 
     expect(
       screen.getByText(
@@ -337,7 +288,7 @@ describe('MarkdownDiffViewer', () => {
   it('renders changed fenced code blocks without dropping surrounding markdown in Diff Preview', () => {
     renderViewer({ mergedChunks: codeFenceDiffChunks });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Diff Preview' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Preview' }));
 
     const oldLine = screen.getByText('npx skills add example/tool # add the skill');
     const newLine = screen.getByText('npx skills add example/tool # add all the skills');
@@ -348,19 +299,11 @@ describe('MarkdownDiffViewer', () => {
     expect(screen.queryByText('```')).not.toBeInTheDocument();
   });
 
-  it('renders Mermaid diagrams in Full Preview', async () => {
+  it('renders Mermaid diagrams in a whole file', async () => {
     document.documentElement.setAttribute('data-theme', 'dark');
-    (global.fetch as any).mockResolvedValue({
-      ok: true,
-      text: async () => '```mermaid\ngraph TD\n  A --> B\n```',
-    });
+    const { container } = renderWholeFile('```mermaid\ngraph TD\n  A --> B\n```');
 
-    const { container } = renderViewer();
-
-    const fullPreviewButton = await screen.findByRole('button', {
-      name: 'Full Preview',
-    });
-    fireEvent.click(fullPreviewButton);
+    fireEvent.click(screen.getByRole('button', { name: 'Preview' }));
 
     await waitFor(() => {
       expect(mermaid.render).toHaveBeenCalledWith(
@@ -375,17 +318,9 @@ describe('MarkdownDiffViewer', () => {
   it('falls back to code when Mermaid rendering fails', async () => {
     document.documentElement.setAttribute('data-theme', 'dark');
     vi.mocked(mermaid.render).mockRejectedValueOnce(new Error('Parse error'));
-    (global.fetch as any).mockResolvedValue({
-      ok: true,
-      text: async () => '```mermaid\ngraph TD\n  A --> B\n```',
-    });
+    renderWholeFile('```mermaid\ngraph TD\n  A --> B\n```');
 
-    renderViewer();
-
-    const fullPreviewButton = await screen.findByRole('button', {
-      name: 'Full Preview',
-    });
-    fireEvent.click(fullPreviewButton);
+    fireEvent.click(screen.getByRole('button', { name: 'Preview' }));
 
     expect(await screen.findByText('Unable to render Mermaid diagram.')).toBeInTheDocument();
     expect(
@@ -400,7 +335,7 @@ describe('MarkdownDiffViewer', () => {
 
     renderViewer({ mergedChunks: mermaidChunks });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Diff Preview' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Preview' }));
 
     await waitFor(() => {
       expect(vi.mocked(mermaid.initialize)).toHaveBeenCalledWith({
@@ -481,23 +416,6 @@ describe('MarkdownDiffViewer two-side fetch', () => {
     expect(global.fetch).toHaveBeenCalledWith('/api/blob/old.md?ref=HEAD~1', expect.anything());
   });
 
-  it('shows the Full Preview tab and renders base content for a deleted file', async () => {
-    (global.fetch as any).mockResolvedValue({
-      ok: true,
-      text: async () => '# Deleted doc\n\nBase body content.\n',
-    });
-
-    renderViewer({
-      file: createFile({ status: 'deleted', additions: 0, deletions: 5, oldPath: 'old.md' }),
-    });
-
-    const fullPreviewButton = await screen.findByRole('button', { name: 'Full Preview' });
-    fireEvent.click(fullPreviewButton);
-
-    expect(await screen.findByText('Deleted doc')).toBeInTheDocument();
-    expect(screen.getByText('Base body content.')).toBeInTheDocument();
-  });
-
   it('shows a partial preview label in Diff Preview when only one side fails to fetch', async () => {
     (global.fetch as any)
       .mockResolvedValueOnce({ ok: false, statusText: 'Not Found', text: async () => '' })
@@ -509,7 +427,7 @@ describe('MarkdownDiffViewer two-side fetch', () => {
       expect(global.fetch).toHaveBeenCalledTimes(2);
     });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Diff Preview' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Preview' }));
 
     expect(
       await screen.findByText('Base content unavailable — showing partial preview.'),
@@ -519,15 +437,14 @@ describe('MarkdownDiffViewer two-side fetch', () => {
   it('does not fetch when both refs are stdin', async () => {
     renderViewer({ baseCommitish: 'stdin', targetCommitish: 'stdin' });
 
-    await waitFor(() => {
-      expect(screen.queryByRole('button', { name: 'Full Preview' })).not.toBeInTheDocument();
-    });
+    fireEvent.click(screen.getByRole('button', { name: 'Preview' }));
 
-    expect(global.fetch).toHaveBeenCalledTimes(0);
+    expect(await screen.findByText('Title')).toBeInTheDocument();
+    expect(global.fetch).not.toHaveBeenCalled();
   });
 });
 
-describe('MarkdownFullPreview integration', () => {
+describe('MarkdownDiffViewer showing a whole file', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     localStorage.clear();
@@ -535,16 +452,38 @@ describe('MarkdownFullPreview integration', () => {
     setMatchMedia(true);
   });
 
+  it('starts raw, and renders the loaded text without reading the file again', () => {
+    renderWholeFile('# Hello\n');
+
+    expect(screen.queryByRole('heading', { name: 'Hello' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Preview' }));
+
+    expect(screen.getByRole('heading', { name: 'Hello' })).toBeInTheDocument();
+    expect(global.fetch).not.toHaveBeenCalled();
+  });
+
+  it('stays on Preview when switching between the diff and the file', () => {
+    const { rerender } = renderViewer();
+    fireEvent.click(screen.getByRole('button', { name: 'Preview' }));
+
+    rerender(
+      <WordHighlightProvider>
+        <MarkdownDiffViewer
+          {...createProps({
+            isWholeFile: true,
+            mergedChunks: [buildWholeFileChunk(['# Whole file'])],
+          })}
+        />
+      </WordHighlightProvider>,
+    );
+
+    expect(screen.getByRole('heading', { name: 'Whole file' })).toBeInTheDocument();
+  });
+
   it('renders content without a frontmatter table when there is no frontmatter', async () => {
-    (global.fetch as any).mockResolvedValue({
-      ok: true,
-      text: async () => '# Hello\n\nBody paragraph.\n',
-    });
+    renderWholeFile('# Hello\n\nBody paragraph.\n');
 
-    renderViewer();
-
-    const fullPreviewButton = await screen.findByRole('button', { name: 'Full Preview' });
-    fireEvent.click(fullPreviewButton);
+    fireEvent.click(screen.getByRole('button', { name: 'Preview' }));
 
     expect(await screen.findByText('Hello')).toBeInTheDocument();
     expect(screen.getByText('Body paragraph.')).toBeInTheDocument();
@@ -552,15 +491,9 @@ describe('MarkdownFullPreview integration', () => {
   });
 
   it('renders a frontmatter table above the body when frontmatter is present', async () => {
-    (global.fetch as any).mockResolvedValue({
-      ok: true,
-      text: async () => '---\ntitle: Hello\npublished: true\n---\n\n# Body\n\nText.\n',
-    });
+    renderWholeFile('---\ntitle: Hello\npublished: true\n---\n\n# Body\n\nText.\n');
 
-    renderViewer();
-
-    const fullPreviewButton = await screen.findByRole('button', { name: 'Full Preview' });
-    fireEvent.click(fullPreviewButton);
+    fireEvent.click(screen.getByRole('button', { name: 'Preview' }));
 
     expect(await screen.findByText('title')).toBeInTheDocument();
     expect(screen.getByText('Hello')).toBeInTheDocument();
@@ -571,15 +504,9 @@ describe('MarkdownFullPreview integration', () => {
   });
 
   it('falls back to rendering the raw body when frontmatter YAML is invalid', async () => {
-    (global.fetch as any).mockResolvedValue({
-      ok: true,
-      text: async () => '---\n[unclosed\n---\n\n# Body\n\nText.\n',
-    });
+    renderWholeFile('---\n[unclosed\n---\n\n# Body\n\nText.\n');
 
-    renderViewer();
-
-    const fullPreviewButton = await screen.findByRole('button', { name: 'Full Preview' });
-    fireEvent.click(fullPreviewButton);
+    fireEvent.click(screen.getByRole('button', { name: 'Preview' }));
 
     expect(await screen.findByText('Body')).toBeInTheDocument();
     expect(screen.queryByText('Key')).not.toBeInTheDocument();
@@ -595,7 +522,7 @@ describe('MarkdownDiffPreview frontmatter diff', () => {
   });
 
   const goToDiffPreview = () => {
-    fireEvent.click(screen.getByRole('button', { name: 'Diff Preview' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Preview' }));
   };
 
   it('renders a frontmatter diff table for a modified file when both sides have frontmatter', async () => {

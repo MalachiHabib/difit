@@ -32,7 +32,6 @@ export function useMarkdownSources(
   const baseText = isPreviewLoading ? null : base.text;
   const targetText = isPreviewLoading ? null : target.text;
   const contents = useMemo(() => ({ base: baseText, target: targetText }), [baseText, targetText]);
-  const fullPreviewContent = file.status === 'deleted' ? baseText : targetText;
 
   const sides = [base, target].filter(({ canRead }) => canRead);
   const failures = isPreviewLoading ? [] : sides.flatMap(({ error }) => error ?? []);
@@ -41,15 +40,9 @@ export function useMarkdownSources(
 
   return {
     contents,
-    isPreviewLoading,
-    previewError: haveAllFailed
-      ? failures.map(({ message }) => `Failed to fetch preview: ${message}`).join('; ')
-      : null,
     partialFailureLabel:
       failures.length > 0 && !haveAllFailed
         ? `${failedSide} content unavailable — showing partial preview.`
         : null,
-    fullPreviewContent,
-    hasFullPreview: fullPreviewContent !== null,
   };
 }

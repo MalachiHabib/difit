@@ -9,7 +9,6 @@ import { useFileLevelTokens } from '../syntax/useFileLevelTokens';
 import type { WholeFile } from './fileView';
 import { isWholeFileHighlightExtension } from '../syntax/languageDetection';
 import { getViewerForFile } from '../viewers/registry';
-import { TextDiffViewer } from '../viewers/TextDiffViewer';
 import type { DiffViewerBodyProps } from '../viewers/types';
 
 import { DiffViewerHeader } from './DiffViewerHeader';
@@ -400,11 +399,7 @@ export const DiffViewer = memo(function DiffViewer({
             </div>
           )}
           <div className="overflow-y-auto">
-            {isShowingWholeFile ? (
-              <TextDiffViewer {...viewerProps} />
-            ) : (
-              <ViewerComponent {...viewerProps} />
-            )}
+            <ViewerComponent {...viewerProps} />
           </div>
         </FileLevelTokensProvider>
       )}

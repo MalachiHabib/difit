@@ -1,8 +1,9 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 
 import type { DiffFile } from '../../types/diff';
+import type { MergedChunk } from '../diff/useExpandedLines';
 import { FrontmatterTable } from '../markdown/FrontmatterTable';
 import {
   MarkdownCodeBlock,
@@ -270,7 +271,7 @@ const MarkdownDiffPreview = ({
   );
 };
 
-const MarkdownFullPreview = ({
+const MarkdownFilePreview = ({
   content,
   syntaxTheme,
 }: {
@@ -297,67 +298,49 @@ const MarkdownFullPreview = ({
   );
 };
 
-export function MarkdownDiffViewer(props: DiffViewerBodyProps) {
-  const { file, baseCommitish, targetCommitish, mergedChunks, syntaxTheme } = props;
-  const [mode, setMode] = useState<PreviewMode>('diff');
-  const {
-    contents,
-    isPreviewLoading,
-    previewError,
-    partialFailureLabel,
-    fullPreviewContent,
-    hasFullPreview,
-  } = useMarkdownSources(file, baseCommitish, targetCommitish);
-  const previewBlocks = useMemo(() => buildPreviewBlocks(mergedChunks), [mergedChunks]);
-  const diffStartsAtFileTop = useMemo(() => {
-    const firstChunk = mergedChunks[0];
-    return firstChunk !== undefined && (firstChunk.oldStart <= 1 || firstChunk.newStart <= 1);
-  }, [mergedChunks]);
+const textOf = (chunks: MergedChunk[]) =>
+  chunks.flatMap(({ lines }) => lines.map(({ content }) => content)).join('\n');
 
-  useEffect(() => {
-    if (mode === 'full-preview' && !hasFullPreview) {
-      setMode('diff-preview');
-    }
-  }, [hasFullPreview, mode]);
+const startsAtFileTop = ([first]: MergedChunk[]) =>
+  first !== undefined && (first.oldStart <= 1 || first.newStart <= 1);
+
+export function MarkdownDiffViewer(props: DiffViewerBodyProps) {
+  const { file, baseCommitish, targetCommitish, mergedChunks, isWholeFile, syntaxTheme } = props;
+  const [mode, setMode] = useState<PreviewMode>('raw');
+  const { contents, partialFailureLabel } = useMarkdownSources(
+    file,
+    isWholeFile ? undefined : baseCommitish,
+    isWholeFile ? undefined : targetCommitish,
+  );
+
+  const previewBlocks = useMemo(() => buildPreviewBlocks(mergedChunks), [mergedChunks]);
 
   return (
     <div className="bg-github-bg-primary">
       <div className="flex items-center justify-between border-b border-github-border px-4 py-2">
-        <PreviewModeTabs mode={mode} hasFullPreview={hasFullPreview} onModeChange={setMode} />
+        <PreviewModeTabs mode={mode} onModeChange={setMode} />
       </div>
 
-      {mode === 'diff' && <TextDiffViewer {...props} />}
+      {mode === 'raw' && <TextDiffViewer {...props} />}
 
-      {mode === 'diff-preview' && (
+      {mode === 'preview' && (
         <div className="p-4">
-          {partialFailureLabel && (
-            <div className="text-sm text-github-text-muted mb-3">{partialFailureLabel}</div>
-          )}
-          <MarkdownDiffPreview
-            blocks={previewBlocks}
-            syntaxTheme={syntaxTheme}
-            baseContent={contents.base}
-            targetContent={contents.target}
-            fileStatus={file.status}
-            diffStartsAtFileTop={diffStartsAtFileTop}
-          />
-        </div>
-      )}
-
-      {mode === 'full-preview' && (
-        <div className="p-4">
-          {isPreviewLoading && (
-            <div className="text-sm text-github-text-muted mb-3">Loading preview...</div>
-          )}
-          {previewError && <div className="text-sm text-github-danger mb-3">{previewError}</div>}
-          {partialFailureLabel && (
-            <div className="text-sm text-github-text-muted mb-3">{partialFailureLabel}</div>
-          )}
-          {!isPreviewLoading && !previewError && fullPreviewContent !== null && (
-            <MarkdownFullPreview content={fullPreviewContent} syntaxTheme={syntaxTheme} />
-          )}
-          {!isPreviewLoading && !previewError && fullPreviewContent === null && (
-            <div className="text-sm text-github-text-muted">Preview unavailable.</div>
+          {isWholeFile ? (
+            <MarkdownFilePreview content={textOf(mergedChunks)} syntaxTheme={syntaxTheme} />
+          ) : (
+            <>
+              {partialFailureLabel && (
+                <div className="text-sm text-github-text-muted mb-3">{partialFailureLabel}</div>
+              )}
+              <MarkdownDiffPreview
+                blocks={previewBlocks}
+                syntaxTheme={syntaxTheme}
+                baseContent={contents.base}
+                targetContent={contents.target}
+                fileStatus={file.status}
+                diffStartsAtFileTop={startsAtFileTop(mergedChunks)}
+              />
+            </>
           )}
         </div>
       )}
