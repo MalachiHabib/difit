@@ -166,7 +166,7 @@ export function CommentForm({
             title="Chat with the agent about this code now. Anything you've typed is sent as your question."
             className="mr-auto flex items-center gap-1.5 text-xs px-2 py-1.5 rounded text-[#a371f7] hover:bg-[#a371f7]/15"
           >
-            <ScanSearch size={14} /> Look closer
+            <ScanSearch size={14} /> Ask the agent
           </button>
         )}
         <button
