@@ -2,13 +2,14 @@ import { createId } from '../utils/createId.js';
 import { REVIEWER_AUTHOR } from '../utils/reviewProtocol.js';
 
 import { AgentPresence } from './agentPresence.js';
-import type { ReviewSubmissions } from './agentStatus.js';
+import type { Handoff, ReviewSubmissions, TakenQuestions } from './agentStatus.js';
 import type { NewComment } from './commentInput.js';
 import { addComments, editMessage, isNamed, removeComment } from './comments.js';
 import { formatCommentsOutput } from './commentText.js';
 import { CommitFlow } from './commitFlow.js';
 import { buildComment, formatHeldSpots, formatQuestion, isOpenLook, isWaiting } from './looks.js';
 import { type Look, type LookSpot, type ReviewContents, ReviewError, type Round } from './model.js';
+import { findPlaceWarnings, type ReviewedFiles } from './placeWarnings.js';
 import type { ReviewStore } from './reviewStore.js';
 
 type ReviewParts = {
@@ -17,6 +18,7 @@ type ReviewParts = {
   repoPath: string;
   isWorkingTree: boolean;
   readDiagrams: () => Round['diagrams'];
+  files: ReviewedFiles;
 };
 
 type Question = LookSpot & { id?: string; body: string; viewing?: string; name?: string };
@@ -63,6 +65,12 @@ export class Review {
     return { ids, warnings };
   }
 
+  async addAndCheck(added: NewComment[]): Promise<{ ids: string[]; warnings: string[] }> {
+    const { ids, warnings } = this.add(added);
+    const misplaced = await findPlaceWarnings(added, this.parts.files).catch(() => []);
+    return { ids, warnings: [...misplaced, ...warnings] };
+  }
+
   edit(id: string, messageId: string, body: string): void {
     if (!body) throw new ReviewError('invalid', 'A message needs text');
     this.changeComments(editMessage(this.saved.comments, id, messageId, body));
@@ -91,6 +99,14 @@ export class Review {
     ]
       .filter(Boolean)
       .join('\n\n');
+  }
+
+  handoff(): Handoff {
+    return {
+      threads: this.saved.comments,
+      held: this.openLooks().map(({ id, file, start, end }) => ({ id, file, start, end })),
+      commit: this.commit.askFor(this.agent.sends),
+    };
   }
 
   commentsText(): string {
@@ -159,19 +175,19 @@ export class Review {
     return look;
   }
 
-  takeQuestions(): string {
-    const looks = this.untakenLooks();
-    const text = looks
+  takeQuestions(): TakenQuestions {
+    const questions = this.untakenLooks();
+    const text = questions
       .map((look) => {
         const isFirst = !look.messages.some((message) => this.takenQuestions.has(message.id));
         return formatQuestion(look, isFirst);
       })
       .join('\n\n');
-    for (const look of looks) {
+    for (const look of questions) {
       for (const message of look.messages) this.takenQuestions.add(message.id);
     }
     if (text) this.agent.markWorking();
-    return text;
+    return { text, questions };
   }
 
   answer(id: string, body: string): void {

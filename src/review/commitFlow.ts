@@ -1,6 +1,12 @@
 import { headCommit, readRepoState } from '../git/repoState.js';
 
-import { type CommitRequest, type CommitState, formatCommitRequest } from './commitRequest.js';
+import {
+  type CommitAsk,
+  commitAsk,
+  type CommitRequest,
+  type CommitState,
+  formatCommitRequest,
+} from './commitRequest.js';
 import { ReviewError } from './model.js';
 
 type CommitFlowOptions = {
@@ -27,6 +33,10 @@ export class CommitFlow {
 
   textFor(send: number): string {
     return this.request?.send === send ? formatCommitRequest(this.request) : '';
+  }
+
+  askFor(send: number): CommitAsk | null {
+    return this.request?.send === send ? commitAsk(this.request) : null;
   }
 
   askForMessage(notes: string): void {

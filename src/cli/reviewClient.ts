@@ -13,12 +13,28 @@ export const reviewOption = () =>
 export const reviewUrl = (id: string, path = ''): string =>
   `${hubUrl()}/r/${encodeURIComponent(id)}${path}`;
 
-export function failCommand(error: unknown): never {
-  const isUnreachable = error instanceof TypeError && error.message.includes('fetch failed');
-  const reason = error instanceof Error ? error.message : 'Unknown error';
-  console.error(
-    `Error: ${isUnreachable ? `Cannot connect to reins on ${hubUrl()}. Is it running?` : reason}`,
-  );
+const isUnreachable = (error: Error): boolean =>
+  error.message.includes('fetch failed') ||
+  ('code' in error && ['ConnectionRefused', 'ECONNREFUSED'].includes(String(error.code)));
+
+function reasonFor(error: unknown): string {
+  if (!(error instanceof Error)) return 'Unknown error';
+  return isUnreachable(error)
+    ? `Cannot connect to reins on ${hubUrl()}. Is it running?`
+    : error.message;
+}
+
+export type JsonOption = { json?: boolean };
+
+export const jsonOption = () => new Option('--json', 'print the result, or the error, as JSON');
+
+export function printResult({ json }: JsonOption, text: string, result: object = {}): void {
+  console.log(json ? JSON.stringify({ success: true, ...result }) : text);
+}
+
+export function failCommand(error: unknown, { json }: JsonOption = {}): never {
+  const reason = reasonFor(error);
+  console.error(json ? JSON.stringify({ success: false, error: reason }) : `Error: ${reason}`);
   process.exit(1);
 }
 

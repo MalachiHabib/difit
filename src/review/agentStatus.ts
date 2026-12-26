@@ -1,3 +1,6 @@
+import type { CommitAsk } from './commitRequest.js';
+import type { Comment, Look, LookSpot } from './model.js';
+
 export type AgentState = 'working' | 'listening' | 'away';
 
 export type ReviewSubmissions = {
@@ -8,6 +11,14 @@ export type ReviewSubmissions = {
   agentName?: string | null;
   questions?: number;
 };
+
+export type Handoff = {
+  threads: Comment[];
+  held: (LookSpot & { id: string })[];
+  commit: CommitAsk | null;
+};
+
+export type TakenQuestions = { text: string; questions: Look[] };
 
 export const AGENT_HEADER = 'x-reins-agent';
 

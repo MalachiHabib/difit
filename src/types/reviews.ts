@@ -32,7 +32,7 @@ export type ReviewSummary = {
   workingSince?: string;
 };
 
-export type OpenedReview = { id: string; isEmpty: boolean };
+export type OpenedReview = { id: string; isEmpty: boolean; warnings: string[] };
 
 export type ReviewState = {
   code: number;

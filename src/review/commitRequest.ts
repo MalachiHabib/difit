@@ -14,6 +14,20 @@ export interface CommitState {
   repo: RepoState | null;
 }
 
+const ASKED_ACTIONS = { requested: 'propose', approved: 'commit', pushing: 'push' } as const;
+
+export type CommitAsk = {
+  action: (typeof ASKED_ACTIONS)[keyof typeof ASKED_ACTIONS];
+  message: string;
+  notes: string;
+};
+
+export function commitAsk(request: CommitRequest | null): CommitAsk | null {
+  if (!request || request.status === 'proposed' || request.status === 'committed') return null;
+  const { status, message, notes } = request;
+  return { action: ASKED_ACTIONS[status], message, notes };
+}
+
 const section = (title: string, lines: string[]) =>
   [title, '==================================================', ...lines].join('\n');
 

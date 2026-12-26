@@ -12,6 +12,28 @@ export type NewComment = {
   code?: string;
 };
 
+export const EXAMPLE_COMMENTS = [
+  {
+    type: 'thread',
+    filePath: 'src/app.ts',
+    position: { side: 'new', line: 42 },
+    body: 'Why retry here?',
+  },
+  {
+    type: 'thread',
+    filePath: 'src/app.ts',
+    position: { side: 'old', line: { start: 10, end: 14 } },
+    body: 'Was this dead code?',
+  },
+  {
+    type: 'thread',
+    filePath: WHOLE_REVIEW,
+    position: { side: 'new', line: 1 },
+    body: 'Ready to look at.',
+  },
+  { type: 'reply', threadId: '<thread id>', body: 'Done.' },
+];
+
 type Fields = Record<string, unknown>;
 
 const isRecord = (value: unknown): value is Fields => typeof value === 'object' && value !== null;

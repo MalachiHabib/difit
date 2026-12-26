@@ -71,9 +71,14 @@ describe('reins comment', () => {
     await expect(run('add', '{}')).rejects.toThrow('exit 1');
     delete answers['POST /comments'];
     await expect(run('add', '{}')).rejects.toThrow('exit 1');
+    answers['POST /comments'] = Object.assign(new Error('Unable to connect'), {
+      code: 'ConnectionRefused',
+    });
+    await expect(run('add', '{}')).rejects.toThrow('exit 1');
     expect(failed).toEqual([
       'Error: Invalid comment JSON',
       'Error: Invalid comment import field: body',
+      'Error: Cannot connect to reins on http://127.0.0.1:4960. Is it running?',
       'Error: Cannot connect to reins on http://127.0.0.1:4960. Is it running?',
     ]);
   });
@@ -141,6 +146,49 @@ describe('reins comment', () => {
       await wait();
       expect(printed[0]).toContain('Design question q\n\nAnswer with: reins look answer');
       expect(printed[1]).toBe('Nothing was sent. Wait again with --after 1.');
+    });
+
+    it('prints a send, its questions and its commit request as one JSON object', async () => {
+      const handoff = { threads: [{ id: 't' }], held: [], commit: { action: 'propose' } };
+      answers['GET /sends?agent=pi'] = [{ count: 1 }, { count: 2, questions: 1 }];
+      answers['GET /handoff'] = handoff;
+      answers['POST /looks/take'] = { text: 'q', questions: [{ id: 'q' }] };
+      await wait('--json');
+      expect(printed.map((text) => JSON.parse(text) as unknown)).toEqual([
+        { event: 'sent', after: 2, questions: [{ id: 'q' }], ...handoff },
+      ]);
+    });
+
+    it('prints only the question as JSON when nothing was sent', async () => {
+      answers['GET /sends?agent=pi'] = [{ count: 1 }, { count: 1, questions: 1 }];
+      answers['POST /looks/take'] = { text: 'q', questions: [{ id: 'q' }] };
+      await wait('--json');
+      expect(JSON.parse(printed[0] ?? '')).toEqual({
+        event: 'question',
+        after: 1,
+        questions: [{ id: 'q' }],
+        threads: [],
+        held: [],
+        commit: null,
+      });
+    });
+
+    it('says closed as JSON, still with code 2', async () => {
+      answers['GET /sends?agent=pi'] = [{ count: 1 }, new TypeError('fetch failed')];
+      await wait('--json');
+      expect(JSON.parse(printed[0] ?? '')).toMatchObject({ event: 'closed', after: 1 });
+      expect(process.exitCode).toBe(2);
+    });
+
+    it('fails for a review that was never open, rather than calling it closed', async () => {
+      answers['GET /sends?agent=pi'] = { error: 'No open review "a1b2". None are open.' };
+      await expect(wait()).rejects.toThrow('exit 1');
+      await expect(wait('--json')).rejects.toThrow('exit 1');
+      expect(printed).toEqual([]);
+      expect(failed).toEqual([
+        'Error: No open review "a1b2". None are open.',
+        '{"success":false,"error":"No open review \\"a1b2\\". None are open."}',
+      ]);
     });
 
     it('exits with code 2 when the review closes', async () => {

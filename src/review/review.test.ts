@@ -24,6 +24,11 @@ describe('Review', () => {
       repoPath,
       isWorkingTree: true,
       readDiagrams: () => [],
+      files: {
+        isAttached: () => false,
+        find: () => Promise.resolve(undefined),
+        countLines: () => Promise.resolve(undefined),
+      },
     });
 
   const say = (author: string, body: string, more: object = {}) =>
@@ -85,6 +90,19 @@ describe('Review', () => {
     const { comments, rounds: sent } = review.contents;
     expect(comments[0]?.snapshot).toMatch(/^[0-9a-f]{40}$/);
     expect(sent[0]?.snapshot).toMatch(/^[0-9a-f]{40}$/);
+  });
+
+  it('keeps a comment on a file outside the review, and says so', async () => {
+    const comments = parseComments([
+      { type: 'thread', filePath: 'no.ts', position: { side: 'new', line: 9 }, body: 'Hm' },
+      { type: 'reply', threadId: 'gone', body: 'Yes' },
+    ]);
+    const { ids, warnings } = await review.addAndCheck(comments);
+    expect(ids).toHaveLength(1);
+    expect(warnings).toEqual([
+      'no.ts:L9 is not in a file of this review. The comment is saved, but shows on no line.',
+      'Skipped a reply to gone because there is no comment there.',
+    ]);
   });
 
   it('is done with a round once the agent waits for the send after it', () => {
@@ -185,15 +203,23 @@ describe('Review', () => {
     it('go to the agent once each, without a round', () => {
       const { id } = ask();
       expect(review.submissions().questions).toBe(1);
-      expect(review.takeQuestions()).toContain('why two?');
-      expect(review.takeQuestions()).toBe('');
+      expect(review.takeQuestions().text).toContain('why two?');
+      expect(review.takeQuestions().text).toBe('');
       expect(review.contents.rounds).toEqual([]);
 
       review.answer(id, 'Because.');
       ask({ id, body: 'and three?' });
-      const next = review.takeQuestions();
+      const next = review.takeQuestions().text;
       expect(next).toContain('and three?');
       expect(next).not.toContain('why two?');
+    });
+
+    it('reach the agent as data too, and hold their code in what a send hands over', () => {
+      const { id } = ask();
+      expect(review.takeQuestions().questions).toMatchObject([
+        { ...spot, id, messages: [{ from: 'reviewer', body: 'why two?' }] },
+      ]);
+      expect(review.handoff()).toEqual({ threads: [], held: [{ ...spot, id }], commit: null });
     });
 
     it('hold their code back from a round until dropped', () => {
@@ -227,7 +253,7 @@ describe('Review', () => {
       ask();
       review.takeQuestions();
       review = open();
-      expect(review.takeQuestions()).toContain('why two?');
+      expect(review.takeQuestions().text).toContain('why two?');
     });
 
     it('need text and a place', () => {

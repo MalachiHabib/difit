@@ -33,13 +33,16 @@ export function reviewRoutes({ review, changes, diff }: Options): Router {
     res.json(contents());
   });
 
-  router.post('/api/comments', (req, res) => {
-    const { ids, warnings } = review.add(parseComments(req.body));
+  router.post('/api/comments', async (req, res) => {
+    const { ids, warnings } = await review.addAndCheck(parseComments(req.body));
     res.json({ ...contents(), ids, warnings });
   });
   router.post('/api/comments/ack', (req, res) => {
     const { names } = req.body as { names: string[] };
     res.json({ ids: review.acknowledge(names, text(req, 'author') || undefined) });
+  });
+  router.get('/api/handoff', (_req, res) => {
+    res.json(review.handoff());
   });
   router.get('/api/comments/text', (_req, res) => {
     res.type('text/plain').send(review.text());
@@ -89,7 +92,7 @@ export function reviewRoutes({ review, changes, diff }: Options): Router {
     res.json({ ...contents(), look });
   });
   router.post('/api/looks/take', (_req, res) => {
-    res.json({ text: review.takeQuestions() });
+    res.json(review.takeQuestions());
   });
   router.post('/api/looks/:id/answer', (req, res) => {
     review.answer(req.params.id, text(req, 'body'));

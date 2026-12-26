@@ -12,7 +12,6 @@ import { Review } from '../review/review.js';
 import { ReviewStore } from '../review/reviewStore.js';
 import { RoundChanges } from '../review/roundChanges.js';
 import { WidgetFiles } from '../review/widgetFiles.js';
-import type { ReviewWidget } from '../types/diff.js';
 import type { ReviewOptions, ReviewState, ReviewSummary } from '../types/reviews.js';
 import { getDiffSelectionKey } from '../utils/diffSelection.js';
 
@@ -24,6 +23,8 @@ import { widgetRoutes } from './routes/widgets.js';
 export type ServedReview = {
   router: Router;
   isEmpty: boolean;
+  warnings: string[];
+  widgetFiles: WidgetFiles;
   summary: () => Omit<ReviewSummary, 'id' | 'startedAt'>;
   state: () => ReviewState;
   commentsText: () => string;
@@ -37,7 +38,11 @@ function branchLabel(repoPath: string, target: string): string {
   return tryGit(repoPath, ['rev-parse', '--abbrev-ref', 'HEAD']) ?? target;
 }
 
-export async function openReview(options: ReviewOptions, hue: number): Promise<ServedReview> {
+export async function openReview(
+  options: ReviewOptions,
+  hue: number,
+  previousWidgets?: WidgetFiles,
+): Promise<ServedReview> {
   const repoPath = resolve(options.repoPath ?? process.cwd());
   const diff = await ReviewedDiff.open(options, repoPath);
   const { isStdin, selection } = diff;
@@ -50,8 +55,7 @@ export async function openReview(options: ReviewOptions, hue: number): Promise<S
   const onCodeChange = () => {
     codeVersion += 1;
   };
-  const widgetFiles = new WidgetFiles(options.widgetFiles ?? []);
-  const readWidgets = (): ReviewWidget[] => [...(options.widgets ?? []), ...widgetFiles.read()];
+  const widgetFiles = WidgetFiles.forLaunch(options, previousWidgets);
 
   const comments = parseComments(options.comments ?? []);
   const store = isStdin ? undefined : new ReviewStore(repoPath);
@@ -63,11 +67,17 @@ export async function openReview(options: ReviewOptions, hue: number): Promise<S
     repoPath,
     isWorkingTree: !isStdin && isWorkingTreeTarget(selection.targetCommitish),
     readDiagrams: () =>
-      readWidgets()
+      widgetFiles
+        .read()
         .filter((widget) => widget.type === 'likec4' && widget.file)
         .map((widget) => ({ path: widget.file?.path ?? '', source: widget.source })),
+    files: {
+      isAttached: (path) => widgetFiles.isAttached(path),
+      find: (path) => diff.findFile(path),
+      countLines: (file, side) => diff.countLines(file, side),
+    },
   });
-  review.add(comments);
+  const { warnings } = await review.addAndCheck(comments);
   const changes = new RoundChanges({
     read: () => review.contents,
     store,
@@ -90,7 +100,7 @@ export async function openReview(options: ReviewOptions, hue: number): Promise<S
       codeVersion: () => codeVersion,
       onLoad: (loaded) => review.moveTo(getDiffSelectionKey(diff.resolvedSelection(loaded))),
       describe: () => {
-        const widgets = readWidgets();
+        const widgets = widgetFiles.read();
         return {
           clearComments: options.clearComments,
           repositoryId,
@@ -128,6 +138,8 @@ export async function openReview(options: ReviewOptions, hue: number): Promise<S
   return {
     router,
     isEmpty: diff.initial.isEmpty ?? false,
+    warnings,
+    widgetFiles,
     summary: () => {
       const submissions = review.submissions();
       return {

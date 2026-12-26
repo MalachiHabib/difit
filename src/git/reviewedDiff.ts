@@ -1,4 +1,10 @@
-import type { DiffResponse, DiffSelection, GeneratedStatusResponse } from '../types/diff.js';
+import type {
+  DiffFile,
+  DiffResponse,
+  DiffSelection,
+  DiffSide,
+  GeneratedStatusResponse,
+} from '../types/diff.js';
 import type { ReviewOptions } from '../types/reviews.js';
 import { createDiffSelection } from '../utils/diffSelection.js';
 
@@ -48,14 +54,24 @@ export class ReviewedDiff {
     const { diffs } = this;
     const cached = diffs.get(ignoreWhitespace);
     if (cached) return cached;
-    const diff = await this.parser.parseDiff(
-      this.selection,
-      ignoreWhitespace,
-      this.options.contextLines,
-    );
+    const diff = await this.parse(ignoreWhitespace);
     diffs.set(ignoreWhitespace, diff);
     this.generated.clear();
     return diff;
+  }
+
+  async findFile(path: string): Promise<DiffFile | undefined> {
+    const find = ({ files }: DiffResponse) =>
+      files.find((file) => file.path === path) ?? files.find((file) => file.oldPath === path);
+    return find(await this.load(false)) ?? (this.isStdin ? undefined : find(await this.parse()));
+  }
+
+  async countLines({ path, oldPath }: DiffFile, side: DiffSide): Promise<number | undefined> {
+    const { baseCommitish, targetCommitish } = await this.load(false);
+    const ref = side === 'old' ? baseCommitish : targetCommitish;
+    if (this.isStdin || !ref) return undefined;
+    const file = side === 'old' ? (oldPath ?? path) : path;
+    return this.parser.getLineCount(file, ref).catch(() => undefined);
   }
 
   invalidate(): void {
@@ -80,6 +96,10 @@ export class ReviewedDiff {
     const value = { path, ref, ...(await this.parser.getGeneratedStatus(path, ref)) };
     this.generated.set(key, { value, expiresAt: now + GENERATED_STATUS_CACHE_TTL_MS });
     return value;
+  }
+
+  private parse(ignoreWhitespace = false): Promise<DiffResponse> {
+    return this.parser.parseDiff(this.selection, ignoreWhitespace, this.options.contextLines);
   }
 
   get ref(): string | undefined {

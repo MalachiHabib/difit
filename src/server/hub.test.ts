@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { OpenedReview, PageState, ReviewOptions, ReviewSummary } from '../types/reviews.js';
+import type { DiffResponse } from '../types/diff.js';
 import { DiffMode } from '../types/watch.js';
 import { createDiffSelection } from '../utils/diffSelection.js';
 
@@ -123,6 +124,34 @@ describe('one server for every review', () => {
     expect((await list()).map(({ threads }) => threads)).toEqual([1]);
   });
 
+  it('keeps attached widgets on a relaunch, still live, until replaced or cleaned', async () => {
+    const options = optionsFor(makeRepo('one'));
+    const file = join(dir, 'flow.mmd');
+    writeFileSync(file, 'flowchart LR\n  A-->B');
+    const inline = { type: 'mermaid', source: 'flowchart LR\n  X-->Y' };
+    const widgets = async (id: string) => {
+      const diff = (await (await fetch(`${base}/r/${id}/api/diff`)).json()) as DiffResponse;
+      return (diff.widgets ?? []).map(({ source }) => source);
+    };
+
+    const { id } = await openReview({ ...options, widgets: [inline] });
+    await fetch(`${base}/r/${id}/api/widget-files`, json({ paths: [file] }));
+    await openReview(options);
+    expect(await widgets(id)).toEqual([inline.source, 'flowchart LR\n  A-->B']);
+
+    const before = (await poll('p', id)).review?.code ?? 0;
+    writeFileSync(file, 'flowchart LR\n  A-->C');
+    await vi.waitFor(
+      async () => expect((await poll('p', id)).review?.code).toBeGreaterThan(before),
+      4000,
+    );
+
+    await openReview({ ...options, widgetFiles: [file] });
+    expect(await widgets(id)).toEqual(['flowchart LR\n  A-->C']);
+    await openReview({ ...options, clearComments: true });
+    expect(await widgets(id)).toEqual([]);
+  });
+
   it('says why a review cannot open, and keeps the one already open', async () => {
     const repo = makeRepo('one');
     await openReview(optionsFor(repo));
@@ -142,7 +171,14 @@ describe('one server for every review', () => {
     await fetch(`${base}/api/reviews/${id}`, { method: 'DELETE' });
 
     expect(await list()).toEqual([]);
-    expect((await fetch(`${base}/r/${id}/api/diff`)).status).toBe(404);
+    const closed = await fetch(`${base}/r/${id}/api/diff`);
+    expect(closed.status).toBe(404);
+    expect(await closed.json()).toEqual({ error: `No open review "${id}". None are open.` });
+
+    const { id: other } = await openReview(optionsFor(makeRepo('two')));
+    expect(await (await fetch(`${base}/r/nope/api/diff`)).json()).toEqual({
+      error: `No open review "nope". Open reviews: ${other}.`,
+    });
   });
 
   it('does not open a review for a request that is not JSON', async () => {

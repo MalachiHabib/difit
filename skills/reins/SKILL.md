@@ -19,6 +19,7 @@ Pick what helps this change. Nothing here is required.
 - **One hub:** one page over every open review. A launch starts it if it isn't running, and prints the
   review's id and its link. Every other command takes that id as `--review <id>`. The same diff in the
   same worktree keeps its id, so launching again replaces the review and its link still works.
+  It keeps its widgets too, unless you pass new ones or `--clean`.
 - **Talk on lines:** `reins comment wait` blocks until the user presses **Send**.
   `comment add`, `ack`, `get` and `remove` answer, mark done and tidy threads.
 - **Talk about the whole change:** a thread with `"filePath": "general"` shows at the top of
@@ -66,7 +67,9 @@ reins hub                  # one page over every open review (port: $REINS_HUB_P
 | `reins widget check <files>`                           | Check a diagram, Markdown or plan page widget                                            |
 | `reins widget attach --review <id> <files>`            | Add widget files to an open review                                                       |
 
-Run `reins <command> --help` for every option.
+Run `reins <command> --help` for every option; `reins comment add --help` shows the comment JSON.
+`comment wait`, `commit propose`, `look answer`, `stop` and `widget check` take `--json`. Read the
+`warnings` that `comment add` prints: they name comments the user can't see on a line.
 
 ## Diagrams
 
