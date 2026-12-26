@@ -166,12 +166,12 @@ export function SettingsModal({
       onClose={onClose}
     >
       <div className="h-full min-h-0 overflow-y-auto bg-github-bg-secondary">
-        <div className="flex flex-col sm:flex-row min-h-[420px]">
+        <div className="flex min-h-[420px]">
           <nav
             aria-label="Settings sections"
-            className="sm:w-40 border-b sm:border-b-0 sm:border-r border-github-border px-3 py-2"
+            className="w-40 border-r border-github-border px-3 py-2"
           >
-            <div className="flex sm:flex-col gap-1">
+            <div className="flex flex-col gap-1">
               {SETTINGS_SECTIONS.map((section) => {
                 const isActive = section.id === activeSection;
                 return (
@@ -180,7 +180,7 @@ export function SettingsModal({
                     type="button"
                     onClick={() => setActiveSection(section.id)}
                     aria-pressed={isActive}
-                    className={`flex-1 sm:flex-none text-left px-3 py-2 text-sm font-medium transition-colors border-b-2 sm:border-b-0 sm:border-l-2 ${
+                    className={`text-left px-3 py-2 text-sm font-medium transition-colors border-l-2 ${
                       isActive
                         ? 'text-github-text-primary border-github-accent'
                         : 'text-github-text-secondary border-transparent hover:text-github-text-primary'
@@ -193,7 +193,7 @@ export function SettingsModal({
             </div>
           </nav>
 
-          <div className="flex-1 p-4 sm:p-6 overflow-y-auto">
+          <div className="flex-1 p-6 overflow-y-auto">
             {activeSection === 'appearance' && (
               <div className="space-y-6">
                 <div>

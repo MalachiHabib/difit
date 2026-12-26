@@ -181,7 +181,7 @@ export function RoundSteps({
         onClick={() => go(-1)}
         disabled={index <= 0}
         aria-label="Previous step ([)"
-        className="rounded p-1 text-github-text-secondary hover:bg-black/5 disabled:opacity-30 max-md:hidden"
+        className="rounded p-1 text-github-text-secondary hover:bg-black/5 disabled:opacity-30"
       >
         <ChevronLeft size={16} />
       </button>
@@ -192,9 +192,7 @@ export function RoundSteps({
         const isPicked = n === step;
         return (
           <div key={n ?? 'whole'} className="flex shrink-0 items-center">
-            {position > 0 && (
-              <span className="mx-1 h-px w-4 bg-github-border max-md:w-1" aria-hidden />
-            )}
+            {position > 0 && <span className="mx-1 h-px w-4 bg-github-border" aria-hidden />}
             <button
               type="button"
               onClick={() => onStep(n)}
@@ -224,7 +222,7 @@ export function RoundSteps({
       })}
       {rounds.length === 0 && (
         <span className="flex shrink-0 items-center">
-          <span className="mx-1 h-px w-4 bg-github-border max-md:w-1" aria-hidden />
+          <span className="mx-1 h-px w-4 bg-github-border" aria-hidden />
           <span className="rounded-full border border-dashed border-github-border px-3 py-1 text-sm text-github-text-muted">
             Round 1
           </span>
@@ -236,7 +234,7 @@ export function RoundSteps({
         onClick={() => go(1)}
         disabled={index >= steps.length - 1}
         aria-label="Next step (])"
-        className="rounded p-1 text-github-text-secondary hover:bg-black/5 disabled:opacity-30 max-md:hidden"
+        className="rounded p-1 text-github-text-secondary hover:bg-black/5 disabled:opacity-30"
       >
         <ChevronRight size={16} />
       </button>

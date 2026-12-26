@@ -5,7 +5,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { PageState, ReviewSummary } from '../../types/reviews';
 import { useReviewAddress } from './ReviewAddressContext';
-import { useViewport } from '../shared/useViewport';
 import { resetClientSettingsForTests } from '../settings/userSettings';
 
 import { render } from '../api/testing';
@@ -24,7 +23,6 @@ vi.mock('../App', () => ({
     );
   },
 }));
-vi.mock('../shared/useViewport', () => ({ useViewport: vi.fn() }));
 
 const review = (id: string, startedAt = '2026-12-15T01:00:00.000Z'): ReviewSummary => ({
   id,
@@ -52,7 +50,6 @@ describe('Page', () => {
     vi.mocked(fetch).mockImplementation((url) =>
       Promise.resolve(Response.json(String(url).startsWith('/api/state') ? state : { client: {} })),
     );
-    vi.mocked(useViewport).mockReturnValue({ isMobile: false });
     window.matchMedia = vi.fn(
       () =>
         ({
@@ -128,18 +125,6 @@ describe('Page', () => {
     confirm.mockReturnValue(true);
     await userEvent.click(screen.getByRole('link', { name: /branch-b/ }));
     expect(shown()).toBe('/r/b');
-  });
-
-  it('shows the list or a review on a phone, never both', async () => {
-    vi.mocked(useViewport).mockReturnValue({ isMobile: true });
-    render(<Page />);
-    await showReviews(review('a'));
-    expect(shown()).toBeUndefined();
-
-    await userEvent.click(screen.getByRole('link', { name: /branch-a/ }));
-
-    expect(shown()).toBe('/r/a');
-    expect(screen.queryByRole('complementary', { name: 'Reviews' })).toBeNull();
   });
 
   it('takes a new theme with no review open', async () => {

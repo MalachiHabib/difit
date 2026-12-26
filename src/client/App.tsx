@@ -14,9 +14,8 @@ import { ThreadChangesFooter, viewIdsOf } from './rounds/RoundParts';
 import { DiagramViewsContext } from './comments/CommentBodyRenderer';
 import { LookPane } from './looks/LookPane';
 import { LookContext } from './looks/LookContext';
-import { MobileReview } from './mobile/MobileReview';
 import { useAlsoChanged, useLatestChanges, useThreadHistories } from './rounds/useRounds';
-import { DesktopWholeChange, type WholeChangeProps } from './diff/DesktopWholeChange';
+import { WholeChange } from './diff/WholeChange';
 import { CodeViewTabs } from './diff/CodeViewTabs';
 import { MainTabs } from './shared/MainTabs';
 import { ReviewSidebar } from './shared/ReviewSidebar';
@@ -42,7 +41,6 @@ import { useKeyboardNavigation } from './keyboard/useKeyboardNavigation';
 import { useTabKeys } from './keyboard/useTabKeys';
 import { useLazyDiffRendering } from './diff/useLazyDiffRendering';
 import { useViewedFiles } from './diff/useViewedFiles';
-import { useViewport } from './shared/useViewport';
 import { findCommentPosition } from './comments/commentPosition';
 import { closeEmptyCommentForms, flashThread } from './comments/commentDom';
 import { isPipedDiff, wholeFileUnavailableReason } from './diff/fileView';
@@ -54,7 +52,6 @@ const CodeLens = lazy(() => import('./widgets/CodeLens'));
 
 const EMPTY_COMMENT_THREADS: CommentThread[] = [];
 const NO_CHANGES: FileChange[] = [];
-const NO_DIAGRAMS: ReadonlySet<string> = new Set();
 
 type MainView = 'overview' | 'files';
 
@@ -105,7 +102,6 @@ function App() {
   }, [resolvedSelection]);
 
   const { settings, updateSettings } = useSharedAppearance();
-  const { isMobile } = useViewport();
 
   const commentsContextKey = useMemo(() => {
     if (!resolvedSelectionKey) {
@@ -480,16 +476,6 @@ function App() {
     syntaxTheme: settings.syntaxTheme,
   });
 
-  const wholeChange: WholeChangeProps = {
-    files: diffData.files,
-    renderedFiles: renderedFilePaths,
-    registerFile: registerLazyFileContainer,
-    chunksOf: ({ path }) => chunksOf(path),
-    collapsedFiles,
-    onToggleCollapsed: toggleFileCollapsed,
-    onExpand: isPiped ? undefined : (file, chunkIndex) => void expandLines(file, chunkIndex, 'up'),
-  };
-
   const latestRound = rounds.at(-1);
   const openInRound = (n: number, item: string) => {
     setAskFocus(item);
@@ -498,7 +484,7 @@ function App() {
 
   return (
     <WordHighlightProvider>
-      <DiagramViewsContext.Provider value={isMobile ? NO_DIAGRAMS : diagramViewIds}>
+      <DiagramViewsContext.Provider value={diagramViewIds}>
         <LookContext.Provider value={openLook}>
           <ThreadFooterContext.Provider value={roundFooter}>
             {viewRound === null && latestRound && (
@@ -513,278 +499,246 @@ function App() {
               />
             )}
             {hasFailedToSave && <SaveFailed onDismiss={() => setHasFailedToSave(false)} />}
-            {isMobile ? (
-              <MobileReview
-                key={viewRound ?? 'whole'}
-                title={diffData.title ?? diffData.branch ?? diffData.repoName ?? 'Review'}
-                wholeChange={wholeChange}
-                scrollRef={diffScrollContainerRef}
-                onOpenFile={scrollFileIntoDiffContainer}
-                viewedFiles={viewedFiles}
-                onToggleViewed={(path) => void toggleFileReviewed(path)}
-                threads={normalizedThreads}
-                rounds={rounds}
-                histories={threadHistories}
-                diagramSource={lensWidget?.source}
-                alsoChanged={alsoChanged}
-                round={viewRound}
-                onRound={setViewRound}
-                reviewKey={commentsContextKey ?? 'review'}
-                syntaxTheme={settings.syntaxTheme}
-                onLineComment={(filePath, line, body, content, side) =>
-                  addThread({ filePath, body, side, line, codeSnapshot: { content } })
-                }
-                onWholeComment={(body) => handleAddComment(WHOLE_REVIEW, 1, body)}
-                onReply={replyToThread}
-                onRemoveMessage={handleRemoveMessage}
-                onSend={handleSendToAgent}
-                looks={openLooks}
-                onOpenLook={setLookAt}
-                look={lookProps}
-                commitVersion={`${diffDataVersion}:${talk}`}
-              />
-            ) : (
-              <div className="h-screen flex flex-col" onClickCapture={handleGlobalClick}>
-                <ReviewBanner
-                  repoName={diffData.repoName}
-                  branch={diffData.branch}
-                  hue={diffData.hue}
-                >
-                  <RoundSteps
-                    rounds={rounds}
-                    step={viewRound}
-                    onStep={setViewRound}
-                    reviewKey={commentsContextKey ?? 'review'}
-                  />
-                  <div className="ml-auto flex shrink-0 items-center gap-1.5">
-                    {planWidgets.length > 0 && (
-                      <button
-                        type="button"
-                        onClick={() => setPlanFocus({ page: 0 })}
-                        title="Open the plan"
-                        className="flex items-center gap-1.5 rounded-md border border-github-accent bg-github-accent/10 px-2.5 py-1 text-xs font-semibold text-github-accent hover:bg-github-accent/20"
-                      >
-                        <FileText size={14} />
-                        View plan
-                      </button>
-                    )}
+            <div className="h-screen flex flex-col" onClickCapture={handleGlobalClick}>
+              <ReviewBanner
+                repoName={diffData.repoName}
+                branch={diffData.branch}
+                hue={diffData.hue}
+              >
+                <RoundSteps
+                  rounds={rounds}
+                  step={viewRound}
+                  onStep={setViewRound}
+                  reviewKey={commentsContextKey ?? 'review'}
+                />
+                <div className="ml-auto flex shrink-0 items-center gap-1.5">
+                  {planWidgets.length > 0 && (
                     <button
                       type="button"
-                      onClick={() => setIsSettingsOpen(true)}
-                      className="rounded p-1.5 text-github-text-secondary hover:text-github-text-primary"
-                      title="Settings"
-                      aria-label="Settings"
+                      onClick={() => setPlanFocus({ page: 0 })}
+                      title="Open the plan"
+                      className="flex items-center gap-1.5 rounded-md border border-github-accent bg-github-accent/10 px-2.5 py-1 text-xs font-semibold text-github-accent hover:bg-github-accent/20"
                     >
-                      <Settings size={18} />
+                      <FileText size={14} />
+                      View plan
                     </button>
-                  </div>
-                </ReviewBanner>
-                {arrival.arrived !== null &&
-                  (() => {
-                    const round = rounds.find((r) => r.n === arrival.arrived);
-                    if (!round) return null;
-                    return (
-                      <ArrivalCard
-                        round={round}
-                        onOpen={() => setViewRound(round.n)}
-                        onDismiss={arrival.dismiss}
-                      />
-                    );
-                  })()}
-
-                <div className="flex flex-1 overflow-hidden relative">
-                  <ReviewSidebar
-                    isHidden={viewRound !== null}
-                    width={sidebarWidth}
-                    isResizing={isResizingSidebar}
-                    onResizeStart={startSidebarResize}
-                    onOpenHelp={() => setIsHelpOpen(true)}
-                    files={diffData.files}
-                    onScrollToFile={openFile}
-                    comments={cardThreads}
-                    reviewedFiles={viewedFiles}
-                    onToggleReviewed={toggleFileReviewed}
-                    onToggleFolderReviewed={toggleFolderReviewed}
-                    selectedFileIndex={cursor?.fileIndex ?? null}
-                  />
-
-                  <div className="flex min-w-0 flex-1 flex-col">
-                    {viewRound !== null && (
-                      <RoundAsks
-                        key={viewRound}
-                        n={viewRound}
-                        threads={normalizedThreads}
-                        rounds={rounds}
-                        histories={threadHistories}
-                        diagramSource={lensWidget?.source}
-                        alsoChanged={alsoChanged}
-                        syntaxTheme={settings.syntaxTheme}
-                        reviewKey={commentsContextKey ?? 'review'}
-                        onReply={replyToThread}
-                        onRemoveMessage={handleRemoveMessage}
-                        renderThread={threadCard}
-                        onLineComment={(filePath, line, body, content) =>
-                          addThread({
-                            filePath,
-                            body,
-                            side: 'new',
-                            line,
-                            codeSnapshot: { content },
-                          })
-                        }
-                        focus={askFocus}
-                        onFocused={clearAskFocus}
-                        onStep={setViewRound}
-                        onOpenAsk={openInRound}
-                        commitVersion={`${diffDataVersion}:${talk}`}
-                      />
-                    )}
-                    {viewRound === null && (
-                      <MainTabs
-                        view={activeView}
-                        onChange={setMainView}
-                        overviewCount={reviewWidgets.length}
-                        fileCount={diffData.files.length}
-                      >
-                        <CodeViewTabs
-                          view={codeView.view}
-                          isPiped={isPiped}
-                          onChange={codeView.setView}
-                        />
-                        {(noise.hideImports || noise.hidden.length > 0) && (
-                          <NoiseFilterButton
-                            noise={noise}
-                            onHide={(globs) => report(review.setHidden(globs))}
-                            ignoreWhitespace={ignoreWhitespace}
-                            onIgnoreWhitespaceChange={setIgnoreWhitespace}
-                            onDescribe={handleDescribeNoise}
-                          />
-                        )}
-                      </MainTabs>
-                    )}
-                    {viewRound === null && activeView === 'overview' && (
-                      <div className="min-h-0 flex-1">
-                        <ReviewOverview
-                          widgets={reviewWidgets}
-                          files={diffData.files}
-                          onOpenFile={openFile}
-                          comments={widgetComments}
-                        />
-                      </div>
-                    )}
-                    <DesktopWholeChange
-                      {...wholeChange}
-                      scrollRef={diffScrollContainerRef}
-                      isHidden={viewRound !== null || activeView === 'overview'}
-                      hoveredIndexRef={hoveredFileIndexRef}
-                      onLoad={ensureFileRendered}
-                      renderFile={(file, fileIndex) => (
-                        <DiffViewer
-                          file={file}
-                          threads={cardsByFile.get(file.path) ?? EMPTY_COMMENT_THREADS}
-                          showAuthorBadges={showAuthorBadges}
-                          diffMode={diffMode}
-                          reviewedFiles={viewedFiles}
-                          isChangedSinceViewed={changedSinceViewedFiles.has(file.path)}
-                          onToggleReviewed={handleViewedButtonToggle}
-                          collapsedFiles={collapsedFiles}
-                          onToggleCollapsed={toggleFileCollapsed}
-                          onToggleAllCollapsed={toggleAllFilesCollapsed}
-                          onAddComment={handleAddComment}
-                          onRemoveThread={handleRemoveThread}
-                          onReplyToThread={replyToThread}
-                          onRemoveMessage={handleRemoveMessage}
-                          onUpdateMessage={updateMessage}
-                          syntaxTheme={settings.syntaxTheme}
-                          baseCommitish={diffData.baseCommitish}
-                          targetCommitish={diffData.targetCommitish}
-                          cursor={cursor?.fileIndex === fileIndex ? cursor : null}
-                          isFocused={cursor?.fileIndex === fileIndex}
-                          fileIndex={fileIndex}
-                          onLineClick={handleLineClick}
-                          commentTrigger={
-                            commentTrigger?.fileIndex === fileIndex ? commentTrigger : null
-                          }
-                          onCommentTriggerHandled={handleCommentTriggerHandled}
-                          mergedChunks={wholeChange.chunksOf(file)}
-                          expandLines={expandLines}
-                          expandAllBetweenChunks={expandAllBetweenChunks}
-                          prefetchFileContent={prefetchFileContent}
-                          isExpandLoading={isExpandLoading}
-                          diffVersion={diffDataVersion}
-                          wantsWholeFile={!isPiped && codeView.viewOf(file.path) === 'file'}
-                          wholeFile={wholeFiles.get(file.path)}
-                          wholeFileUnavailableReason={wholeFileUnavailableReason(
-                            file,
-                            diffData.targetCommitish,
-                          )}
-                          onToggleWholeFile={codeView.toggleFile}
-                        />
-                      )}
-                    >
-                      {wholeChangeNotes.length > 0 && (
-                        <section aria-label="On the whole change" className="space-y-3 p-4">
-                          {wholeChangeNotes.map(threadCard)}
-                        </section>
-                      )}
-                    </DesktopWholeChange>
-                  </div>
-
-                  {lookAt && lookProps && (
-                    <LookPane key={`${lookAt.file}:${lookAt.start}`} {...lookProps} />
                   )}
-                  {lensWidget && (viewRound !== null || activeView !== 'overview') && (
-                    <Suspense fallback={null}>
-                      <CodeLens
-                        source={lensWidget.source}
-                        scrollRef={diffScrollContainerRef}
-                        onComment={
-                          lensFilePath
-                            ? (line, body) =>
-                                handleAddComment(lensFilePath, line, body, undefined, 'new')
-                            : undefined
-                        }
-                      />
-                    </Suspense>
-                  )}
+                  <button
+                    type="button"
+                    onClick={() => setIsSettingsOpen(true)}
+                    className="rounded p-1.5 text-github-text-secondary hover:text-github-text-primary"
+                    title="Settings"
+                    aria-label="Settings"
+                  >
+                    <Settings size={18} />
+                  </button>
                 </div>
+              </ReviewBanner>
+              {arrival.arrived !== null &&
+                (() => {
+                  const round = rounds.find((r) => r.n === arrival.arrived);
+                  if (!round) return null;
+                  return (
+                    <ArrivalCard
+                      round={round}
+                      onOpen={() => setViewRound(round.n)}
+                      onDismiss={arrival.dismiss}
+                    />
+                  );
+                })()}
 
-                <SendBar
-                  drafts={split.drafts}
-                  onWholeComment={(body) =>
-                    handleAddComment(WHOLE_REVIEW, 1, body, undefined, 'new')
-                  }
-                  onJump={handleJumpToDraft}
-                  onRemove={handleRemoveMessage}
-                  onSend={handleSendToAgent}
-                  looks={openLooks}
-                  onLook={setLookAt}
-                  commitVersion={rounds.length === 0 ? `${diffDataVersion}:${talk}` : null}
+              <div className="flex flex-1 overflow-hidden relative">
+                <ReviewSidebar
+                  isHidden={viewRound !== null}
+                  width={sidebarWidth}
+                  isResizing={isResizingSidebar}
+                  onResizeStart={startSidebarResize}
+                  onOpenHelp={() => setIsHelpOpen(true)}
+                  files={diffData.files}
+                  onScrollToFile={openFile}
+                  comments={cardThreads}
+                  reviewedFiles={viewedFiles}
+                  onToggleReviewed={toggleFileReviewed}
+                  onToggleFolderReviewed={toggleFolderReviewed}
+                  selectedFileIndex={cursor?.fileIndex ?? null}
                 />
 
-                {isSettingsOpen && (
-                  <SettingsModal
-                    isOpen={isSettingsOpen}
-                    onClose={() => setIsSettingsOpen(false)}
-                    settings={settings}
-                    onSettingsChange={updateSettings}
-                    diffMode={diffMode}
-                    onDiffModeChange={changeDiffMode}
-                  />
+                <div className="flex min-w-0 flex-1 flex-col">
+                  {viewRound !== null && (
+                    <RoundAsks
+                      key={viewRound}
+                      n={viewRound}
+                      threads={normalizedThreads}
+                      rounds={rounds}
+                      histories={threadHistories}
+                      diagramSource={lensWidget?.source}
+                      alsoChanged={alsoChanged}
+                      syntaxTheme={settings.syntaxTheme}
+                      reviewKey={commentsContextKey ?? 'review'}
+                      onReply={replyToThread}
+                      onRemoveMessage={handleRemoveMessage}
+                      renderThread={threadCard}
+                      onLineComment={(filePath, line, body, content) =>
+                        addThread({
+                          filePath,
+                          body,
+                          side: 'new',
+                          line,
+                          codeSnapshot: { content },
+                        })
+                      }
+                      focus={askFocus}
+                      onFocused={clearAskFocus}
+                      onStep={setViewRound}
+                      onOpenAsk={openInRound}
+                      commitVersion={`${diffDataVersion}:${talk}`}
+                    />
+                  )}
+                  {viewRound === null && (
+                    <MainTabs
+                      view={activeView}
+                      onChange={setMainView}
+                      overviewCount={reviewWidgets.length}
+                      fileCount={diffData.files.length}
+                    >
+                      <CodeViewTabs
+                        view={codeView.view}
+                        isPiped={isPiped}
+                        onChange={codeView.setView}
+                      />
+                      {(noise.hideImports || noise.hidden.length > 0) && (
+                        <NoiseFilterButton
+                          noise={noise}
+                          onHide={(globs) => report(review.setHidden(globs))}
+                          ignoreWhitespace={ignoreWhitespace}
+                          onIgnoreWhitespaceChange={setIgnoreWhitespace}
+                          onDescribe={handleDescribeNoise}
+                        />
+                      )}
+                    </MainTabs>
+                  )}
+                  {viewRound === null && activeView === 'overview' && (
+                    <div className="min-h-0 flex-1">
+                      <ReviewOverview
+                        widgets={reviewWidgets}
+                        files={diffData.files}
+                        onOpenFile={openFile}
+                        comments={widgetComments}
+                      />
+                    </div>
+                  )}
+                  <WholeChange
+                    files={diffData.files}
+                    renderedFiles={renderedFilePaths}
+                    registerFile={registerLazyFileContainer}
+                    scrollRef={diffScrollContainerRef}
+                    isHidden={viewRound !== null || activeView === 'overview'}
+                    hoveredIndexRef={hoveredFileIndexRef}
+                    onLoad={ensureFileRendered}
+                    renderFile={(file, fileIndex) => (
+                      <DiffViewer
+                        file={file}
+                        threads={cardsByFile.get(file.path) ?? EMPTY_COMMENT_THREADS}
+                        showAuthorBadges={showAuthorBadges}
+                        diffMode={diffMode}
+                        reviewedFiles={viewedFiles}
+                        isChangedSinceViewed={changedSinceViewedFiles.has(file.path)}
+                        onToggleReviewed={handleViewedButtonToggle}
+                        collapsedFiles={collapsedFiles}
+                        onToggleCollapsed={toggleFileCollapsed}
+                        onToggleAllCollapsed={toggleAllFilesCollapsed}
+                        onAddComment={handleAddComment}
+                        onRemoveThread={handleRemoveThread}
+                        onReplyToThread={replyToThread}
+                        onRemoveMessage={handleRemoveMessage}
+                        onUpdateMessage={updateMessage}
+                        syntaxTheme={settings.syntaxTheme}
+                        baseCommitish={diffData.baseCommitish}
+                        targetCommitish={diffData.targetCommitish}
+                        cursor={cursor?.fileIndex === fileIndex ? cursor : null}
+                        isFocused={cursor?.fileIndex === fileIndex}
+                        fileIndex={fileIndex}
+                        onLineClick={handleLineClick}
+                        commentTrigger={
+                          commentTrigger?.fileIndex === fileIndex ? commentTrigger : null
+                        }
+                        onCommentTriggerHandled={handleCommentTriggerHandled}
+                        mergedChunks={chunksOf(file.path)}
+                        expandLines={expandLines}
+                        expandAllBetweenChunks={expandAllBetweenChunks}
+                        prefetchFileContent={prefetchFileContent}
+                        isExpandLoading={isExpandLoading}
+                        diffVersion={diffDataVersion}
+                        wantsWholeFile={!isPiped && codeView.viewOf(file.path) === 'file'}
+                        wholeFile={wholeFiles.get(file.path)}
+                        wholeFileUnavailableReason={wholeFileUnavailableReason(
+                          file,
+                          diffData.targetCommitish,
+                        )}
+                        onToggleWholeFile={codeView.toggleFile}
+                      />
+                    )}
+                  >
+                    {wholeChangeNotes.length > 0 && (
+                      <section aria-label="On the whole change" className="space-y-3 p-4">
+                        {wholeChangeNotes.map(threadCard)}
+                      </section>
+                    )}
+                  </WholeChange>
+                </div>
+
+                {lookAt && lookProps && (
+                  <LookPane key={`${lookAt.file}:${lookAt.start}`} {...lookProps} />
                 )}
-
-                <HelpModal isOpen={isHelpOpen} onClose={() => setIsHelpOpen(false)} />
-
-                {planFocus && (
-                  <PlanModal
-                    plans={planWidgets}
-                    focus={planFocus}
-                    comments={widgetComments}
-                    onClose={() => setPlanFocus(null)}
-                  />
+                {lensWidget && (viewRound !== null || activeView !== 'overview') && (
+                  <Suspense fallback={null}>
+                    <CodeLens
+                      source={lensWidget.source}
+                      scrollRef={diffScrollContainerRef}
+                      onComment={
+                        lensFilePath
+                          ? (line, body) =>
+                              handleAddComment(lensFilePath, line, body, undefined, 'new')
+                          : undefined
+                      }
+                    />
+                  </Suspense>
                 )}
               </div>
-            )}
+
+              <SendBar
+                drafts={split.drafts}
+                onWholeComment={(body) => handleAddComment(WHOLE_REVIEW, 1, body, undefined, 'new')}
+                onJump={handleJumpToDraft}
+                onRemove={handleRemoveMessage}
+                onSend={handleSendToAgent}
+                looks={openLooks}
+                onLook={setLookAt}
+                commitVersion={rounds.length === 0 ? `${diffDataVersion}:${talk}` : null}
+              />
+
+              {isSettingsOpen && (
+                <SettingsModal
+                  isOpen={isSettingsOpen}
+                  onClose={() => setIsSettingsOpen(false)}
+                  settings={settings}
+                  onSettingsChange={updateSettings}
+                  diffMode={diffMode}
+                  onDiffModeChange={changeDiffMode}
+                />
+              )}
+
+              <HelpModal isOpen={isHelpOpen} onClose={() => setIsHelpOpen(false)} />
+
+              {planFocus && (
+                <PlanModal
+                  plans={planWidgets}
+                  focus={planFocus}
+                  comments={widgetComments}
+                  onClose={() => setPlanFocus(null)}
+                />
+              )}
+            </div>
           </ThreadFooterContext.Provider>
         </LookContext.Provider>
       </DiagramViewsContext.Provider>

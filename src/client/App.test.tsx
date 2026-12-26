@@ -11,10 +11,6 @@ import { render } from './api/testing';
 import App from './App';
 import { useViewedFiles } from './diff/useViewedFiles';
 
-vi.mock('./shared/useViewport', () => ({
-  useViewport: vi.fn(() => ({ isMobile: false })),
-}));
-
 const mockSend = vi.fn(() => Promise.resolve());
 vi.mock('./useReview', () => ({
   useReview: vi.fn(() => ({

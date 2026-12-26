@@ -252,7 +252,7 @@ export function CommentBodyRenderer({
   );
 
   return (
-    <div className="text-github-text-primary text-sm leading-6 max-md:text-base">
+    <div className="text-github-text-primary text-sm leading-6">
       {parts.map((part, index) => {
         if (part.type === 'text') {
           if (!part.content.trim()) {

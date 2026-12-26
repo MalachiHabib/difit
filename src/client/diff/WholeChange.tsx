@@ -1,20 +1,9 @@
 import type { ReactNode, RefObject } from 'react';
 
 import type { DiffFile } from '../../types/diff';
-import type { MergedChunk } from './useExpandedLines';
 import { getFileElementId } from '../shared/domUtils';
 
-export type WholeChangeProps = {
-  files: DiffFile[];
-  renderedFiles: ReadonlySet<string>;
-  registerFile: (path: string, node: HTMLDivElement | null) => void;
-  chunksOf: (file: DiffFile) => MergedChunk[];
-  collapsedFiles: ReadonlySet<string>;
-  onToggleCollapsed: (path: string) => void;
-  onExpand?: (file: DiffFile, chunkIndex: number) => void;
-};
-
-export function DesktopWholeChange({
+export function WholeChange({
   files,
   renderedFiles,
   registerFile,
@@ -24,7 +13,10 @@ export function DesktopWholeChange({
   onLoad,
   renderFile,
   children,
-}: Pick<WholeChangeProps, 'files' | 'renderedFiles' | 'registerFile'> & {
+}: {
+  files: DiffFile[];
+  renderedFiles: ReadonlySet<string>;
+  registerFile: (path: string, node: HTMLDivElement | null) => void;
   scrollRef: RefObject<HTMLElement | null>;
   isHidden: boolean;
   hoveredIndexRef: RefObject<number | null>;

@@ -340,7 +340,7 @@ function Conversation({
           aria-label="Ask about this code"
           value={text}
           rows={messages.length > 0 ? 2 : 4}
-          autoFocus={window.matchMedia('(pointer: fine)').matches}
+          autoFocus
           onChange={(event) => onText(event.target.value)}
           onKeyDown={(event) => {
             if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing) return;
