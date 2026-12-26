@@ -6,15 +6,30 @@ const cleanEnv = Object.fromEntries(
   ),
 );
 
-export const git = (repoPath: string, args: string[], env?: NodeJS.ProcessEnv): string =>
+export const DIFF_OUTPUT_ARGS = [
+  '--src-prefix=a/',
+  '--dst-prefix=b/',
+  '--submodule=short',
+  '--no-textconv',
+  '--no-ext-diff',
+  '--color=never',
+];
+
+const run = (repoPath: string, args: string[], maxBuffer: number, env?: NodeJS.ProcessEnv) =>
   execFileSync('git', args, {
     cwd: repoPath,
     encoding: 'utf8',
     env: { ...cleanEnv, ...env },
     stdio: ['ignore', 'pipe', 'ignore'],
-    maxBuffer: 64 * 1024 * 1024,
+    maxBuffer,
     windowsHide: true,
-  }).trim();
+  });
+
+export const git = (repoPath: string, args: string[], env?: NodeJS.ProcessEnv): string =>
+  run(repoPath, args, 64 * 1024 * 1024, env).trim();
+
+export const gitDiff = (repoPath: string, args: string[]): string =>
+  run(repoPath, ['diff', ...DIFF_OUTPUT_ARGS, ...args], Infinity);
 
 export function tryGit(repoPath: string, args: string[]): string | undefined {
   try {

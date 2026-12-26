@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { resolve } from 'path';
 
 import { GitDiffParser } from './git-diff';
+import { DIFF_OUTPUT_ARGS } from './git';
 
 const TEST_REPO_PATH = resolve('/test/repo');
 
@@ -544,12 +545,12 @@ describe('GitDiffParser', () => {
       expect(result.isGenerated).toBe(false);
     });
 
-    it('handles rename metadata with alternative git prefixes', () => {
+    it('reads rename paths as they are when the header has alternative prefixes', () => {
       const diffLines = [
         'diff --git c/old/name.txt w/new/name.txt',
         'similarity index 100%',
-        'rename from c/old/name.txt\t',
-        'rename to w/new/name.txt\t',
+        'rename from old/name.txt',
+        'rename to new/name.txt',
       ];
 
       const summary = {
@@ -1060,8 +1061,7 @@ index 0000000..1234567
         'abcdef1234567890abcdef1234567890abcdef12',
         '1234567890abcdef1234567890abcdef12345678',
         '-U5',
-        '--no-ext-diff',
-        '--color=never',
+        ...DIFF_OUTPUT_ARGS,
       ]);
       expect(response).toEqual({
         commit: 'abcdef1...1234567',
@@ -1094,8 +1094,7 @@ index 0000000..1234567
       expect(gitDiff).toHaveBeenCalledWith([
         'abcdef1234567890abcdef1234567890abcdef12',
         '1234567890abcdef1234567890abcdef12345678',
-        '--no-ext-diff',
-        '--color=never',
+        ...DIFF_OUTPUT_ARGS,
       ]);
       expect(response).toEqual({
         commit: 'abcdef1...1234567',
@@ -1127,8 +1126,7 @@ index 0000000..1234567
       expect(gitRaw).toHaveBeenCalledWith(['merge-base', 'HEAD', 'origin/main']);
       expect(gitDiff).toHaveBeenCalledWith([
         'fedcba9876543210fedcba9876543210fedcba98',
-        '--no-ext-diff',
-        '--color=never',
+        ...DIFF_OUTPUT_ARGS,
       ]);
       expect(response).toEqual({
         commit: 'fedcba9 vs Working Directory (all uncommitted changes)',

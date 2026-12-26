@@ -169,12 +169,3 @@ export function hunksHolding(contextPatch: string, changes: Hunk[], path: string
     ...picked.map((hunk) => hunk.text),
   ].join('\n');
 }
-
-export function splitPatchByFile(patch: string): Map<string, string> {
-  const files = new Map<string, string>();
-  for (const part of patch.split(/^(?=diff --git )/m)) {
-    const path = /^\+\+\+ b\/(.+)$/m.exec(part)?.[1] ?? /^--- a\/(.+)$/m.exec(part)?.[1];
-    if (path) files.set(path, part);
-  }
-  return files;
-}
