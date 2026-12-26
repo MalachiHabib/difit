@@ -7,6 +7,7 @@ import {
 } from '@testing-library/react';
 import { AxiosError } from 'axios';
 import { type ReactNode, useState } from 'react';
+import { HotkeysProvider } from 'react-hotkeys-hook';
 
 import { http } from './api';
 import { createQueryClient } from './queryClient';
@@ -35,7 +36,11 @@ function ServerCache({ children }: { children: ReactNode }) {
     created.setDefaultOptions({ ...others, queries: { ...queries, retry: false } });
     return created;
   });
-  return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+  return (
+    <HotkeysProvider initiallyActiveScopes={['navigation']}>
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    </HotkeysProvider>
+  );
 }
 
 export const render = (ui: ReactNode, options?: Omit<RenderOptions, 'wrapper' | 'queries'>) =>

@@ -608,6 +608,92 @@ describe('useKeyboardNavigation', () => {
     });
   });
 
+  describe('Page keys', () => {
+    const setup = (props: Partial<Parameters<typeof useKeyboardNavigation>[0]> = {}) => {
+      const pane = createMockScrollContainer();
+      mockQuerySelector.mockImplementation(() => pane as any);
+      const { result } = renderHook(
+        () =>
+          useKeyboardNavigation({
+            files: mockFiles,
+            comments: [],
+            viewMode: 'unified',
+            onToggleReviewed: vi.fn(),
+            reviewedFiles: new Set<string>(),
+            ...props,
+          }),
+        { wrapper },
+      );
+      return { result, pane, user: userEvent.setup() };
+    };
+    const press = (init: KeyboardEventInit) => {
+      const event = new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init });
+      act(() => void document.dispatchEvent(event));
+      return event;
+    };
+
+    it('goes to the last line with G and the first with gg', async () => {
+      const { result, pane, user } = setup();
+      await user.keyboard('{Shift>}G{/Shift}');
+      expect(result.current.cursor).toMatchObject({ fileIndex: 1, chunkIndex: 0, lineIndex: 1 });
+      expect(pane.scrollTop).toBe(2000);
+      await user.keyboard('gg');
+      expect(result.current.cursor).toMatchObject({ fileIndex: 0, chunkIndex: 0, lineIndex: 0 });
+      expect(pane.scrollTop).toBe(0);
+    });
+
+    it('stops looking for a line when every file is viewed', async () => {
+      const { result, user } = setup({ reviewedFiles: new Set(['file1.js', 'file2.js']) });
+      await user.keyboard('j');
+      await user.keyboard('gg');
+      expect(result.current.cursor).toBeNull();
+    });
+
+    it('scrolls half a page with Ctrl+d and Ctrl+u, without looking closer', async () => {
+      const onLook = vi.fn();
+      const { result, pane, user } = setup({ onLook });
+      await user.keyboard('j');
+      await user.keyboard('j');
+      await user.keyboard('{Control>}d{/Control}');
+      expect(pane.scrollTop).toBe(384);
+      expect(result.current.cursor).not.toBeNull();
+      await user.keyboard('{Control>}u{/Control}');
+      expect(pane.scrollTop).toBe(0);
+      expect(onLook).not.toHaveBeenCalled();
+    });
+
+    it.each(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'])(
+      'leaves %s to the page away from the files tab',
+      (code) => {
+        const { result } = setup({ isShowingFiles: false, viewMode: 'split' });
+        expect(press({ key: code, code }).defaultPrevented).toBe(false);
+        expect(result.current.cursor).toBeNull();
+      },
+    );
+
+    it('scrolls and opens help away from the files tab, without a cursor', async () => {
+      const { result, pane, user } = setup({ isShowingFiles: false });
+      await user.keyboard('{Shift>}G{/Shift}');
+      expect(pane.scrollTop).toBe(2000);
+      await user.keyboard('gg');
+      expect(pane.scrollTop).toBe(0);
+      expect(result.current.cursor).toBeNull();
+      press({ key: '?', code: 'Slash', shiftKey: true });
+      expect(result.current.isHelpOpen).toBe(true);
+    });
+
+    it.each([
+      { key: ']', code: 'BracketRight', metaKey: true, shiftKey: true },
+      { key: '}', code: 'BracketRight', metaKey: true, shiftKey: true },
+      { key: '{', code: 'BracketLeft', ctrlKey: true, shiftKey: true },
+      { key: '[', code: 'BracketLeft', metaKey: true },
+    ])('does not step files when a command key is held: %o', (init) => {
+      const { result } = setup();
+      expect(press(init).defaultPrevented).toBe(false);
+      expect(result.current.cursor).toBeNull();
+    });
+  });
+
   describe('Mark Viewed and Advance (Shift+V)', () => {
     it('should mark current file as viewed and move cursor to next unviewed file', async () => {
       const user = userEvent.setup();

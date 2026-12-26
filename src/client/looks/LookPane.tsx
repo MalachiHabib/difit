@@ -44,6 +44,9 @@ export function LookPane(props: LookPaneProps) {
   );
   const view = loaded?.view;
   const code = useRef<HTMLDivElement>(null);
+  const [draft, setDraft] = useState('');
+  const [hasTriedEscape, setHasTriedEscape] = useState(false);
+  const hasDraft = draft.trim() !== '';
 
   const walk = useCallback((place: LookPlace) => {
     setTrail((walked) => [...walked, place]);
@@ -55,15 +58,16 @@ export function LookPane(props: LookPaneProps) {
   );
   const back = () => setTrail(trail.slice(0, -1));
 
-  const keyRef = useRef({ back, onClose, hasTrail: false });
-  keyRef.current = { back, onClose, hasTrail: trail.length > 0 };
+  const keyRef = useRef({ back, onClose, hasTrail: false, hasDraft });
+  keyRef.current = { back, onClose, hasTrail: trail.length > 0, hasDraft };
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.metaKey || event.ctrlKey || event.altKey) return;
       if (event.key === 'Escape') {
         event.preventDefault();
         event.stopImmediatePropagation();
-        keyRef.current.onClose();
+        if (keyRef.current.hasDraft) setHasTriedEscape(true);
+        else keyRef.current.onClose();
         return;
       }
       if (isTyping(event.target)) return;
@@ -139,6 +143,12 @@ export function LookPane(props: LookPaneProps) {
           <Conversation
             look={look}
             agent={props.agent}
+            text={draft}
+            onText={(text) => {
+              setDraft(text);
+              setHasTriedEscape(false);
+            }}
+            isDraftKept={hasTriedEscape && hasDraft}
             syntaxTheme={props.syntaxTheme}
             onAsk={(body) =>
               props.onAsk(
@@ -239,23 +249,28 @@ const Arrow = () => (
 const WAITING: Record<AgentState, string> = {
   working: 'The agent is busy. It answers as soon as it can.',
   listening: 'Asked.',
-  away: 'No agent is on this review yet. It gets your question when one joins.',
+  away: 'No agent is connected yet; it will get your question when one joins.',
 };
 
 function Conversation({
   look,
   agent,
+  text,
+  onText,
+  isDraftKept,
   syntaxTheme,
   onAsk,
   onBuild,
 }: {
   look: Look | undefined;
   agent: AgentState;
+  text: string;
+  onText: (text: string) => void;
+  isDraftKept: boolean;
   syntaxTheme?: AppearanceSettings['syntaxTheme'];
   onAsk: (body: string) => Promise<boolean>;
   onBuild: (answerId: string, note: string) => void;
 }) {
-  const [text, setText] = useState('');
   const [hasFailed, setHasFailed] = useState(false);
   const [isAsking, setIsAsking] = useState(false);
   const messages = look?.messages ?? [];
@@ -271,7 +286,7 @@ function Conversation({
     const isSent = await onAsk(text.trim());
     setIsAsking(false);
     setHasFailed(!isSent);
-    if (isSent) setText('');
+    if (isSent) onText('');
   };
   const answer = messages.at(-1)?.from === 'agent' ? messages.at(-1) : undefined;
 
@@ -279,6 +294,18 @@ function Conversation({
     <div
       className={`flex min-h-0 min-w-0 flex-[2] flex-col border-l border-github-border bg-github-bg-secondary `}
     >
+      {messages.length === 0 && (
+        <div className="shrink-0 space-y-1 px-3 pt-3 text-sm text-github-text-secondary">
+          <p className="font-semibold text-github-text-primary">
+            Chat with the agent about this code.
+          </p>
+          <p>
+            Your question goes out now, not with the next round. Nothing changes unless you press
+            Build this.
+          </p>
+          {agent === 'away' && <p>{WAITING.away}</p>}
+        </div>
+      )}
       {messages.length > 0 && (
         <ol className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-4">
           {messages.map((message, index) => (
@@ -314,7 +341,7 @@ function Conversation({
           value={text}
           rows={messages.length > 0 ? 2 : 4}
           autoFocus={window.matchMedia('(pointer: fine)').matches}
-          onChange={(event) => setText(event.target.value)}
+          onChange={(event) => onText(event.target.value)}
           onKeyDown={(event) => {
             if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing) return;
             event.preventDefault();
@@ -325,6 +352,11 @@ function Conversation({
           }
           className="w-full resize-y rounded border border-github-border bg-github-bg-primary px-3 py-2 text-sm leading-6 text-github-text-primary focus:border-[#a371f7] focus:outline-none"
         />
+        {isDraftKept && (
+          <p role="status" className="text-xs text-github-text-secondary">
+            Your question isn't sent yet. Press Ask to send it, or Close to discard it.
+          </p>
+        )}
         {hasFailed && (
           <p role="alert" className="text-xs text-github-danger">
             Your question didn't go out. Try again.

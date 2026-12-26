@@ -121,7 +121,31 @@ describe('LookPane', () => {
   it('offers nothing to build while a question waits, and says so', async () => {
     await show({ look: { ...answered, messages: answered.messages.slice(0, 1) }, agent: 'away' });
     expect(screen.queryByRole('button', { name: /Build this/ })).not.toBeInTheDocument();
-    expect(screen.getByRole('status')).toHaveTextContent('No agent is on this review yet');
+    expect(screen.getByRole('status')).toHaveTextContent('No agent is connected yet');
+  });
+
+  it('says what it is before the first question, and that no agent is there', async () => {
+    await show({ agent: 'away' });
+    expect(screen.getByText('Chat with the agent about this code.')).toBeInTheDocument();
+    expect(screen.getByText(/No agent is connected yet/)).toBeInTheDocument();
+  });
+
+  it('mentions no missing agent when one is there', async () => {
+    await show();
+    expect(screen.queryByText(/No agent is connected yet/)).not.toBeInTheDocument();
+  });
+
+  it('keeps a half written question on Escape, and says so', async () => {
+    const { onClose } = await show();
+    const box = screen.getByRole('textbox');
+    fireEvent.change(box, { target: { value: 'why?' } });
+    fireEvent.keyDown(box, { key: 'Escape' });
+    expect(onClose).not.toHaveBeenCalled();
+    expect(box).toHaveValue('why?');
+    expect(screen.getByRole('status')).toHaveTextContent("Your question isn't sent yet");
+
+    fireEvent.click(screen.getByRole('button', { name: /Close/ }));
+    expect(onClose).toHaveBeenCalledOnce();
   });
 
   it("closes on Escape and keeps the page's own keys from acting underneath", async () => {

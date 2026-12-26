@@ -10,6 +10,7 @@ interface ExpandButtonProps {
   onExpandDown?: () => void;
   onExpandAll?: () => void;
   isLoading?: boolean;
+  canExpand?: boolean;
 }
 
 export const ExpandButton = memo(function ExpandButton({
@@ -19,6 +20,7 @@ export const ExpandButton = memo(function ExpandButton({
   onExpandDown,
   onExpandAll,
   isLoading = false,
+  canExpand = true,
 }: ExpandButtonProps) {
   if (hiddenLines <= 0) {
     return null;
@@ -37,14 +39,14 @@ export const ExpandButton = memo(function ExpandButton({
     icon: ReactElement;
   }[] = [];
 
-  if (showOnlyExpandAll) {
+  if (canExpand && showOnlyExpandAll) {
     actions.push({
       key: 'all',
       onClick: onExpandAll,
       ariaLabel: `Expand all ${hiddenLines} hidden lines`,
       icon: <UnfoldVertical size={16} aria-hidden="true" />,
     });
-  } else {
+  } else if (canExpand) {
     if (direction === 'up' || direction === 'both') {
       actions.push({
         key: 'up',

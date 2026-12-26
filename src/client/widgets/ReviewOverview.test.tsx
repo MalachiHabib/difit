@@ -41,6 +41,16 @@ describe('ReviewOverview', () => {
     expect(screen.queryByText('A -> B')).not.toBeInTheDocument();
   });
 
+  it('focuses the pane after picking a diagram by mouse, not by keyboard', () => {
+    render(<ReviewOverview widgets={widgets} files={[]} onOpenFile={vi.fn()} />);
+    const tab = screen.getByRole('tab', { name: 'Diagram 2' });
+    tab.focus();
+    fireEvent.click(tab, { detail: 0 });
+    expect(tab).toHaveFocus();
+    fireEvent.click(tab, { detail: 1 });
+    expect(document.activeElement).toHaveAttribute('data-scroll-pane');
+  });
+
   it('switches a diagram to its numbered source and back', () => {
     render(
       <ReviewOverview

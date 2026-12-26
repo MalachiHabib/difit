@@ -1,8 +1,9 @@
 import { Settings } from 'lucide-react';
-import { useState, useEffect } from 'react';
-import { useHotkeysContext } from 'react-hotkeys-hook';
+import { useState } from 'react';
+import { useHotkeys } from 'react-hotkeys-hook';
 
 import type { DiffViewMode } from '../../types/diff';
+import { usePauseShortcuts } from '../keyboard/shortcutScope';
 import { type AppearanceSettings, DEFAULT_APPEARANCE_SETTINGS } from './appearanceSettings';
 import type { Palette } from './appearanceTheme';
 import { formatAutoViewedPatterns, parseAutoViewedPatterns } from '../diff/autoViewedPatterns';
@@ -83,19 +84,8 @@ export function SettingsModal({
     formatAutoViewedPatterns(settings.autoViewedPatterns),
   );
   const [activeSection, setActiveSection] = useState<SettingsSection>('appearance');
-  const { enableScope, disableScope } = useHotkeysContext();
-
-  useEffect(() => {
-    if (isOpen) {
-      disableScope('navigation');
-    } else {
-      enableScope('navigation');
-    }
-
-    return () => {
-      enableScope('navigation');
-    };
-  }, [isOpen, enableScope, disableScope]);
+  useHotkeys('escape', onClose, { enabled: isOpen, enableOnFormTags: true });
+  usePauseShortcuts(isOpen);
 
   const getCurrentTheme = (): 'light' | 'dark' => {
     if (settings.theme === 'auto') {

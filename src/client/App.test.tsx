@@ -1,10 +1,10 @@
-import { screen, fireEvent, waitFor, act } from '@testing-library/react';
+import { screen, fireEvent, waitFor, act, within } from '@testing-library/react';
 import { HotkeysProvider } from 'react-hotkeys-hook';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import '@testing-library/jest-dom';
 
 import { mockFetch } from '../../vitest.setup';
-import type { Comment } from '../review/model';
+import type { Comment, Round } from '../review/model';
 import type { DiffResponse } from '../types/diff';
 
 import { render } from './api/testing';
@@ -19,7 +19,7 @@ const mockSend = vi.fn(() => Promise.resolve());
 vi.mock('./useReview', () => ({
   useReview: vi.fn(() => ({
     comments: mockComments,
-    rounds: [],
+    rounds: mockRounds,
     looks: [],
     hidden: [],
     send: mockSend,
@@ -55,6 +55,7 @@ Object.defineProperty(window, 'confirm', {
 });
 
 let mockComments: Comment[] = [];
+let mockRounds: Round[] = [];
 
 function createMockThread({
   id,
@@ -325,5 +326,156 @@ describe('App Component - Custom tab title', () => {
     await waitFor(() => {
       expect(document.title).toBe('DEV-1234 review');
     });
+  });
+});
+
+describe('App Component - Piped review', () => {
+  it('shows the diff and reads no whole file, even when File is the saved view', async () => {
+    window.localStorage.setItem('reins.codeView', 'file');
+    mockFetch({ ...mockDiffResponse, baseCommitish: 'stdin', targetCommitish: 'stdin' });
+
+    renderApp();
+
+    const tabs = await screen.findByRole('group', { name: 'Show files as' });
+    expect(within(tabs).getByRole('button', { name: 'File' })).toBeDisabled();
+    expect(within(tabs).getByRole('button', { name: 'Diff' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    expect(screen.queryByText(/Showing the diff/)).not.toBeInTheDocument();
+    expect(vi.mocked(fetch).mock.calls.map(([url]) => String(url))).not.toContainEqual(
+      expect.stringContaining('/api/blob'),
+    );
+  });
+});
+
+describe('App Component - Main tab keys', () => {
+  const press = (key: string, code: string, held: KeyboardEventInit = {}) =>
+    fireEvent.keyDown(document.activeElement ?? document, { key, code, ...held });
+  const pressGo = () => {
+    press('g', 'KeyG');
+    press('t', 'KeyT');
+  };
+  const diagrams = () => screen.findByRole('tab', { name: /Diagrams/ });
+
+  beforeEach(() => {
+    mockComments = [];
+    mockFetch({
+      ...mockDiffResponse,
+      widgets: [
+        { type: 'nope', source: 'A -> B' },
+        { type: 'html', title: 'The plan', source: '<p>plan</p>' },
+      ],
+    });
+  });
+
+  it('goes to the diagrams, focused for scrolling, and back', async () => {
+    renderApp();
+    const tab = await diagrams();
+
+    pressGo();
+    expect(tab).toHaveAttribute('aria-selected', 'true');
+    expect(document.activeElement).toHaveAttribute('data-scroll-pane');
+
+    pressGo();
+    expect(tab).toHaveAttribute('aria-selected', 'false');
+
+    press('}', 'BracketRight', { ctrlKey: true, shiftKey: true });
+    expect(tab).toHaveAttribute('aria-selected', 'true');
+  });
+
+  it.each(['Settings', 'View plan'])('leaves the tabs alone while %s is open', async (button) => {
+    renderApp();
+    const tab = await diagrams();
+    fireEvent.click(screen.getByRole('button', { name: button }));
+    pressGo();
+    expect(tab).toHaveAttribute('aria-selected', 'false');
+  });
+
+  it('opens and closes the help with ?', async () => {
+    renderApp();
+    const tab = await diagrams();
+    press('?', 'Slash', { shiftKey: true });
+    expect(screen.getByRole('dialog', { name: 'Keyboard Shortcuts' })).toBeInTheDocument();
+    pressGo();
+    expect(tab).toHaveAttribute('aria-selected', 'false');
+    press('?', 'Slash', { shiftKey: true });
+    expect(screen.queryByRole('dialog', { name: 'Keyboard Shortcuts' })).not.toBeInTheDocument();
+    pressGo();
+    expect(tab).toHaveAttribute('aria-selected', 'true');
+  });
+});
+
+describe('App Component - Round keys', () => {
+  const press = (key: string, code: string, held: KeyboardEventInit = {}) =>
+    fireEvent.keyDown(document.activeElement ?? document, { key, code, ...held });
+  const ask = (id: string): Comment => {
+    const thread = createMockThread({ id, filePath: 'general', line: 1, body: `Ask ${id}` });
+    return { ...thread, messages: thread.messages.map((m) => ({ ...m, round: 1 })) };
+  };
+  const currentAsk = () =>
+    screen
+      .getByRole('complementary', { name: 'Round 1 asks' })
+      .querySelector('button[aria-current="true"]')?.textContent;
+
+  beforeEach(() => {
+    mockComments = [ask('one'), ask('two')];
+    mockRounds = [{ n: 1, send: 1, sentAt: '2024-01-01T00:00:00.000Z' }];
+    mockFetch({ ...mockDiffResponse, widgets: [{ type: 'nope', source: 'A -> B' }] });
+  });
+  afterEach(() => {
+    mockComments = [];
+    mockRounds = [];
+  });
+
+  const openRound = async () => {
+    renderApp();
+    await screen.findByRole('tab', { name: /Diagrams/ });
+    press(']', 'BracketRight');
+    await screen.findByRole('complementary', { name: 'Round 1 asks' });
+  };
+
+  it('moves between asks with the arrows as with j and k', async () => {
+    await openRound();
+    expect(currentAsk()).toContain('Ask one');
+    press('ArrowDown', 'ArrowDown');
+    expect(currentAsk()).toContain('Ask two');
+    press('ArrowUp', 'ArrowUp');
+    expect(currentAsk()).toContain('Ask one');
+    press('ArrowDown', 'ArrowDown', { shiftKey: true });
+    expect(currentAsk()).toContain('Ask one');
+  });
+
+  it('scrolls the ask with the page keys, without moving off it', async () => {
+    await openRound();
+    const pane = document.querySelector<HTMLElement>('[data-scroll-pane]')!;
+    Object.defineProperties(pane, { clientHeight: { value: 400 }, scrollHeight: { value: 3000 } });
+    press('d', 'KeyD', { ctrlKey: true });
+    expect(pane.scrollTop).toBe(200);
+    press('u', 'KeyU', { ctrlKey: true });
+    expect(pane.scrollTop).toBe(0);
+    press('G', 'KeyG', { shiftKey: true });
+    expect(pane.scrollTop).toBe(3000);
+    press('g', 'KeyG');
+    press('g', 'KeyG');
+    expect(pane.scrollTop).toBe(0);
+    expect(currentAsk()).toContain('Ask one');
+  });
+
+  it('opens help, pauses the round keys behind it, and leaves the hidden tabs alone', async () => {
+    await openRound();
+    press('?', 'Slash', { shiftKey: true });
+    expect(screen.getByRole('dialog', { name: 'Keyboard Shortcuts' })).toBeInTheDocument();
+    press('ArrowDown', 'ArrowDown');
+    expect(currentAsk()).toContain('Ask one');
+    press('Escape', 'Escape');
+
+    press('g', 'KeyG');
+    press('t', 'KeyT');
+    press('[', 'BracketLeft');
+    expect(screen.getByRole('tab', { name: /Files changed/ })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
   });
 });

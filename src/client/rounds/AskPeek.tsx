@@ -116,7 +116,7 @@ export function AskPeek(props: Props) {
           </button>
         </div>
       </header>
-      <div ref={body} className="relative min-h-0 flex-1 overflow-y-auto">
+      <div ref={body} data-scroll-pane className="relative min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto max-w-[1180px] px-8 py-4">
           {failed && (
             <p className="text-sm text-github-text-muted">

@@ -25,8 +25,8 @@ function statusOf(review: ReviewSummary): Status {
     const time = review.workingSince ? ` · ${since(review.workingSince)}` : '';
     return { text: `Working${time}`, dot: 'bg-(--review) animate-pulse' };
   }
-  if (review.agent === 'listening') return { text: 'Waiting', dot: 'bg-github-accent' };
-  return { text: 'Away', dot: 'bg-github-warning' };
+  if (review.agent === 'listening') return { text: 'Agent ready', dot: 'bg-github-accent' };
+  return { text: 'No agent', dot: 'bg-github-warning' };
 }
 
 const PILL =

@@ -32,6 +32,7 @@ export interface UseKeyboardNavigationProps {
   onRefresh?: () => void;
   getHoveredFileIndex?: () => number | null;
   enabled?: boolean;
+  isShowingFiles?: boolean;
   bracketsStepFiles?: boolean;
 }
 

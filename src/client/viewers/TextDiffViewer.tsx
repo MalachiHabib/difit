@@ -13,6 +13,7 @@ export function TextDiffViewer({
   syntaxTheme,
   cursor,
   fileIndex,
+  targetCommitish,
   mergedChunks,
   isWholeFile,
   isExpandLoading,
@@ -27,6 +28,7 @@ export function TextDiffViewer({
   commentTrigger,
   onCommentTriggerHandled,
 }: DiffViewerBodyProps) {
+  const canExpand = targetCommitish !== 'stdin';
   const renderExpandButton = (
     position: 'top' | 'middle' | 'bottom',
     mergedChunk: (typeof mergedChunks)[number],
@@ -43,6 +45,7 @@ export function TextDiffViewer({
             expandAllBetweenChunks(file, firstOriginalIndex, mergedChunk.hiddenLinesBefore)
           }
           isLoading={isExpandLoading}
+          canExpand={canExpand}
         />
       );
     }
@@ -58,6 +61,7 @@ export function TextDiffViewer({
             expandAllBetweenChunks(file, firstOriginalIndex, mergedChunk.hiddenLinesBefore)
           }
           isLoading={isExpandLoading}
+          canExpand={canExpand}
         />
       );
     }
@@ -72,6 +76,7 @@ export function TextDiffViewer({
             expandHiddenLines(file, lastOriginalIndex, 'down', mergedChunk.hiddenLinesAfter)
           }
           isLoading={isExpandLoading}
+          canExpand={canExpand}
         />
       );
     }

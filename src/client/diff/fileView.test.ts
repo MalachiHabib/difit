@@ -78,9 +78,9 @@ describe('wholeFileUnavailableReason', () => {
     expect(wholeFileUnavailableReason({ ...file, status: 'added' }, 'HEAD')).toBeUndefined();
   });
 
-  it('refuses a stdin diff, a deleted file and an image', () => {
-    expect(wholeFileUnavailableReason(file, 'stdin')).toMatch(/stdin/);
-    expect(wholeFileUnavailableReason(file, undefined)).toMatch(/stdin/);
+  it('refuses a piped diff, a deleted file and an image', () => {
+    expect(wholeFileUnavailableReason(file, 'stdin')).toMatch(/piped diff/);
+    expect(wholeFileUnavailableReason(file, undefined)).toMatch(/piped diff/);
     expect(wholeFileUnavailableReason({ ...file, status: 'deleted' }, 'HEAD')).toMatch(/deleted/);
     expect(wholeFileUnavailableReason({ path: 'a.png', status: 'modified' }, 'HEAD')).toMatch(
       /Images/,

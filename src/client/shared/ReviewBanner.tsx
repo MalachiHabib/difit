@@ -25,7 +25,10 @@ export function ReviewBanner({ repoName, branch, hue: ownHue, children }: Review
       }}
     >
       {branch && (
-        <span className="flex min-w-0 shrink-0 items-center gap-2 font-mono text-base">
+        <span
+          className="flex min-w-0 max-w-[40%] items-center gap-2 font-mono text-base"
+          title={branch}
+        >
           <GitBranch size={20} className="shrink-0" style={{ color: accent }} />
           <span className="truncate font-bold text-github-text-primary">{branch}</span>
         </span>

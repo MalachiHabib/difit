@@ -2,6 +2,7 @@ import type { Round } from '../../review/model';
 import { ChevronLeft, ChevronRight, CornerDownLeft } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 
+import { hasCommandKey, useAreShortcutsOn } from '../keyboard/shortcutScope';
 import { FloatingWindow } from '../shared/FloatingWindow';
 
 const SEEN_KEY = 'reins.roundsSeen';
@@ -79,7 +80,9 @@ export function ArrivalCard({
   onOpen: () => void;
   onDismiss: () => void;
 }) {
+  const areShortcutsOn = useAreShortcutsOn();
   useEffect(() => {
+    if (!areShortcutsOn) return;
     const onKey = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
       if (target?.closest('input, textarea, [contenteditable="true"]')) return;
@@ -90,7 +93,7 @@ export function ArrivalCard({
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [onOpen]);
+  }, [onOpen, areShortcutsOn]);
   return (
     <FloatingWindow
       label={`Round ${round.n} is ready`}
@@ -152,10 +155,13 @@ export function RoundSteps({
     const next = steps[index + offset];
     if (next !== undefined) onStep(next);
   };
+  const areShortcutsOn = useAreShortcutsOn();
   useEffect(() => {
+    if (!areShortcutsOn) return;
     const onKey = (event: KeyboardEvent) => {
       const target = event.target as HTMLElement | null;
       if (target?.closest('input, textarea, [contenteditable="true"]')) return;
+      if (hasCommandKey(event)) return;
       if (event.key === '[') go(-1);
       if (event.key === ']') go(1);
     };

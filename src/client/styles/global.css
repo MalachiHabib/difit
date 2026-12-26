@@ -1,5 +1,7 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where(:root:not([data-theme="light"]) *));
+
 @theme {
   --color-github-bg-primary: #0d1117;
   --color-github-bg-secondary: #161b22;

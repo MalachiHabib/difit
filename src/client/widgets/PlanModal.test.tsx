@@ -73,7 +73,7 @@ describe('PlanModal', () => {
     fireEvent.change(await screen.findByPlaceholderText('Leave a comment...'), {
       target: { value: 'Why this?' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add comment' }));
 
     await vi.waitFor(() =>
       expect(onAddComment).toHaveBeenCalledWith(

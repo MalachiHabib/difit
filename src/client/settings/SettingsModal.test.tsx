@@ -5,14 +5,6 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { SettingsModal } from './SettingsModal';
 
-vi.mock('react-hotkeys-hook', () => ({
-  useHotkeysContext: vi.fn(() => ({
-    enableScope: vi.fn(),
-    disableScope: vi.fn(),
-  })),
-  HotkeysProvider: ({ children }: { children: React.ReactNode }) => children,
-}));
-
 const wrapper = ({ children }: { children: React.ReactNode }) => (
   <HotkeysProvider initiallyActiveScopes={['navigation']}>{children}</HotkeysProvider>
 );
@@ -30,6 +22,26 @@ const baseSettings = {
 };
 
 describe('SettingsModal', () => {
+  it.each(['Font Size', 'the window'])('closes on Escape from %s', (from) => {
+    const onClose = vi.fn();
+    render(
+      <SettingsModal
+        isOpen={true}
+        onClose={onClose}
+        settings={baseSettings}
+        onSettingsChange={vi.fn()}
+        diffMode="split"
+        onDiffModeChange={vi.fn()}
+      />,
+      { wrapper },
+    );
+    fireEvent.keyDown(from === 'Font Size' ? screen.getByRole('slider') : document, {
+      key: 'Escape',
+      code: 'Escape',
+    });
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
   it('shows appearance settings by default and keeps viewed patterns in the system section', () => {
     render(
       <SettingsModal
