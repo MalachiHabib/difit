@@ -12,7 +12,14 @@ import { shortHash, validateDiffArguments } from '../utils/commitish.js';
 import { getMergeBaseTargetRef, normalizeBaseMode } from '../utils/diffSelection.js';
 
 import { isGeneratedFile } from './generated-file-check.js';
+import { DIFF_OUTPUT_ARGS } from './git.js';
 import { repositoryRelativePath } from './repositoryPath.js';
+
+export const splitGitPatch = (patch: string): string[] =>
+  `\n${patch}`
+    .split('\ndiff --git ')
+    .slice(1)
+    .map((block) => `diff --git ${block}`);
 
 export class GitDiffParser {
   private git: SimpleGit;
@@ -59,7 +66,7 @@ export class GitDiffParser {
 
       if (targetCommitish === 'working') {
         resolvedCommit = 'Working Directory (unstaged changes)';
-        diffArgs = [];
+        diffArgs = ['--ours'];
       } else if (targetCommitish === 'staged') {
         const baseHash = await this.git.revparse([effectiveBaseCommitish]);
         resolvedCommit = `${shortHash(baseHash)} vs Staging Area (staged changes)`;
@@ -88,7 +95,7 @@ export class GitDiffParser {
         diffArgs.push(`-U${contextLines}`);
       }
 
-      diffArgs.push('--no-ext-diff', '--color=never');
+      diffArgs.push(...DIFF_OUTPUT_ARGS);
 
       const diffRaw = await this.git.diff(diffArgs);
       const files = await this.markGitattributesGeneratedFiles(
@@ -115,12 +122,11 @@ export class GitDiffParser {
 
   private parseUnifiedDiff(diffText: string): DiffFile[] {
     const files: DiffFile[] = [];
-    const fileBlocks = diffText.split(/^diff --git /m).slice(1);
+    const fileBlocks = splitGitPatch(diffText);
 
     if (fileBlocks.length > 0) {
       for (const fileBlock of fileBlocks) {
-        const block = `diff --git ${fileBlock}`;
-        const file = this.parseFileBlock(block);
+        const file = this.parseFileBlock(fileBlock);
         if (file) {
           files.push(file);
         }
@@ -299,7 +305,7 @@ export class GitDiffParser {
 
     const bytes: number[] = [];
     for (let i = 0; i < withoutPrefix.length; i++) {
-      const char = withoutPrefix[i];
+      const char = String.fromCodePoint(withoutPrefix.codePointAt(i) ?? 0);
 
       if (char === '\\' && i + 1 < withoutPrefix.length) {
         const next = withoutPrefix[i + 1];
@@ -362,6 +368,7 @@ export class GitDiffParser {
       }
 
       bytes.push(...Buffer.from(char, 'utf8'));
+      i += char.length - 1;
     }
 
     return Buffer.from(bytes).toString('utf8');
@@ -387,6 +394,13 @@ export class GitDiffParser {
     }
 
     const raw = headerLine.slice('diff --git '.length);
+    const middle = (raw.length - 1) / 2;
+    if (raw[middle] === ' ') {
+      const oldPath = this.decodeGitPath(raw.slice(0, middle));
+      const newPath = this.decodeGitPath(raw.slice(middle + 1));
+      if (oldPath === newPath) return { oldPath, newPath };
+    }
+
     const segments: string[] = [];
     let current = '';
     let inQuotes = false;
@@ -440,8 +454,8 @@ export class GitDiffParser {
     const stripGitPrefix = format !== 'plain';
     const plusPath = this.extractPathFromLine(plusLine, '+++ ', stripGitPrefix);
     const minusPath = this.extractPathFromLine(minusLine, '--- ', stripGitPrefix);
-    const renameFromPath = this.extractPathFromLine(renameFromLine, 'rename from ');
-    const renameToPath = this.extractPathFromLine(renameToLine, 'rename to ');
+    const renameFromPath = this.extractPathFromLine(renameFromLine, 'rename from ', false);
+    const renameToPath = this.extractPathFromLine(renameToLine, 'rename to ', false);
     const parsedNewPath = renameToPath ?? plusPath ?? headerPaths?.newPath;
     const parsedOldPath = renameFromPath ?? minusPath ?? headerPaths?.oldPath;
     const newPath = parsedNewPath ?? parsedOldPath;
@@ -504,6 +518,8 @@ export class GitDiffParser {
     let currentChunk: DiffChunk | null = null;
     let oldLineNum = 0;
     let newLineNum = 0;
+    let remainingOldLines = 0;
+    let remainingNewLines = 0;
 
     for (const line of lines) {
       if (line.startsWith('@@')) {
@@ -520,6 +536,8 @@ export class GitDiffParser {
 
           oldLineNum = oldStart;
           newLineNum = newStart;
+          remainingOldLines = oldLines;
+          remainingNewLines = newLines;
 
           currentChunk = {
             header: line,
@@ -532,6 +550,7 @@ export class GitDiffParser {
         }
       } else if (
         currentChunk &&
+        (remainingOldLines > 0 || remainingNewLines > 0) &&
         (line.startsWith('+') || line.startsWith('-') || line.startsWith(' '))
       ) {
         const type = line.startsWith('+') ? 'add' : line.startsWith('-') ? 'delete' : 'normal';
@@ -545,8 +564,14 @@ export class GitDiffParser {
 
         currentChunk.lines.push(diffLine);
 
-        if (type !== 'add') oldLineNum++;
-        if (type !== 'delete') newLineNum++;
+        if (type !== 'add') {
+          oldLineNum++;
+          remainingOldLines--;
+        }
+        if (type !== 'delete') {
+          newLineNum++;
+          remainingNewLines--;
+        }
       }
     }
 

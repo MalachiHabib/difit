@@ -2,9 +2,9 @@ import { copyFileSync, existsSync, mkdtempSync, rmSync } from 'fs';
 import { tmpdir } from 'os';
 import { join, resolve } from 'path';
 
-import type { FileChange } from '../types/diff.js';
+import type { DiffChunk, DiffFile, FileChange } from '../types/diff.js';
 
-import { git, tryGit } from './git.js';
+import { git, gitDiff, tryGit } from './git.js';
 
 export function snapshotWorkingTree(repoPath: string): string | undefined {
   const dir = mkdtempSync(join(tmpdir(), 'reins-snapshot-'));
@@ -41,55 +41,41 @@ export function patchBetween(
   paths: string[] = [],
   context = 3,
 ) {
-  return tryGit(repoPath, ['diff', '--no-color', `-U${context}`, from, to, '--', ...paths]) ?? '';
+  try {
+    return gitDiff(repoPath, [`-U${context}`, from, to, '--', ...paths]);
+  } catch {
+    return '';
+  }
 }
 
-const HUNK = /^@@ -\d+(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/;
+export function changedLines(files: DiffFile[]): FileChange[] {
+  return files
+    .filter(({ status }) => status !== 'deleted')
+    .map(({ path, chunks, additions, deletions }) => ({
+      path,
+      ranges: chunks.flatMap(changedRanges),
+      added: additions,
+      removed: deletions,
+    }))
+    .filter(({ ranges }) => ranges.length > 0);
+}
 
-export function parseChanges(patch: string): FileChange[] {
-  const files: FileChange[] = [];
-  let current: FileChange | undefined;
-  let newLine = 0;
+function changedRanges({ newStart, lines }: DiffChunk): FileChange['ranges'] {
+  const ranges: FileChange['ranges'] = [];
+  let newLine = newStart;
   let runStart: number | undefined;
 
-  const closeRun = (end: number) => {
-    if (current && runStart !== undefined)
-      current.ranges.push({ start: runStart, end: Math.max(runStart, end) });
+  const closeRun = () => {
+    if (runStart !== undefined)
+      ranges.push({ start: runStart, end: Math.max(runStart, newLine - 1) });
     runStart = undefined;
   };
 
-  for (const line of patch.split('\n')) {
-    if (line.startsWith('diff --git ')) {
-      closeRun(newLine - 1);
-      current = undefined;
-      continue;
-    }
-    if (line.startsWith('+++ ')) {
-      const path = line.slice(4).replace(/^b\//, '');
-      current = { path, ranges: [], added: 0, removed: 0 };
-      if (path !== '/dev/null') files.push(current);
-      continue;
-    }
-    if (line.startsWith('--- ')) continue;
-    const hunk = HUNK.exec(line);
-    if (hunk) {
-      closeRun(newLine - 1);
-      newLine = Number(hunk[2]);
-      continue;
-    }
-    if (!current) continue;
-    if (line.startsWith('+')) {
-      runStart ??= newLine;
-      current.added += 1;
-      newLine += 1;
-    } else if (line.startsWith('-')) {
-      runStart ??= newLine;
-      current.removed += 1;
-    } else {
-      closeRun(newLine - 1);
-      newLine += 1;
-    }
+  for (const { type } of lines) {
+    if (type === 'normal') closeRun();
+    else runStart ??= newLine;
+    if (type !== 'delete') newLine += 1;
   }
-  closeRun(newLine - 1);
-  return files;
+  closeRun();
+  return ranges;
 }

@@ -1,5 +1,5 @@
-import type { GitDiffParser } from '../git/git-diff.js';
-import { parseChanges, patchBetween } from '../git/snapshot.js';
+import { type GitDiffParser, splitGitPatch } from '../git/git-diff.js';
+import { changedLines, patchBetween } from '../git/snapshot.js';
 
 import { type ReviewContents, ReviewError, type Round } from './model.js';
 import type { ReviewStore } from './reviewStore.js';
@@ -7,7 +7,6 @@ import {
   buildThreadHistory,
   hunksHolding,
   parseHunks,
-  splitPatchByFile,
   type ThreadHistory,
 } from './threadHistory.js';
 
@@ -49,7 +48,9 @@ export class RoundChanges {
           .map((hunk) => `${file}:${hunk.oldStart}`),
       ),
     );
-    return [...splitPatchByFile(this.patch(from, to, now, [], 0))].flatMap(([path, patch]) => {
+    return splitGitPatch(this.patch(from, to, now, [], 0)).flatMap((patch) => {
+      const path = this.options.parser.parseStdinDiff(patch).files[0]?.path;
+      if (!path) return [];
       const hunks = parseHunks(patch).filter((hunk) => !explained.has(`${path}:${hunk.oldStart}`));
       if (hunks.length === 0) return [];
       const chunks = this.chunksOf(hunksHolding(this.patch(from, to, now, [path], 3), hunks, path));
@@ -59,11 +60,15 @@ export class RoundChanges {
   }
 
   since(n: number) {
-    return parseChanges(patchBetween(this.options.repoPath, this.stretch(n).from, this.now()));
+    return changedLines(this.filesBetween(this.stretch(n).from, this.now()));
   }
 
   diff(n: number) {
     const { from, to } = this.stretch(n);
+    return this.filesBetween(from, to);
+  }
+
+  private filesBetween(from: string, to: string) {
     const patch = patchBetween(this.options.repoPath, from, to);
     return patch ? this.options.parser.parseStdinDiff(patch).files : [];
   }
