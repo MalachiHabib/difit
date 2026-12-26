@@ -48,7 +48,7 @@ export function CodeSnippet({
         {openLook && chunk ? (
           <button
             type="button"
-            title="Look closer at this code"
+            title="Talk to the agent about this code"
             onClick={() => openLook({ file, start, end })}
             className="flex max-w-full items-center gap-1 text-left hover:text-[#a371f7]"
           >

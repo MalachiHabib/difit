@@ -4,14 +4,14 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { LookPlace } from '../../git/lookAround';
 import type { Look, LookSpot } from '../../review/model';
 import type { AgentState } from '../../review/agentStatus';
-import { isWaiting } from '../../review/looks';
 import { LookContext, type OpenLook } from './LookContext';
 import type { LookView } from '../api/lookService';
+import { answerOf, LookMessages, NO_AGENT } from './LookMessages';
+import { type Asking, useAsking } from './useAsking';
 import { useLookView } from './useLookView';
 
 import { AskCode } from '../rounds/AskCode';
 import { codeChunk } from '../comments/CodeSnippet';
-import { CommentBodyRenderer } from '../comments/CommentBodyRenderer';
 import type { AppearanceSettings } from '../settings/appearanceSettings';
 
 export type LookPaneProps = {
@@ -21,6 +21,7 @@ export type LookPaneProps = {
   changedFiles: ReadonlySet<string>;
   version: number;
   syntaxTheme?: AppearanceSettings['syntaxTheme'];
+  initialText?: string;
   onAsk: (body: string, viewing?: string) => Promise<boolean>;
   onBuild: (answerId: string, note: string) => void;
   onDrop: () => void;
@@ -44,9 +45,17 @@ export function LookPane(props: LookPaneProps) {
   );
   const view = loaded?.view;
   const code = useRef<HTMLDivElement>(null);
-  const [draft, setDraft] = useState('');
-  const [hasTriedEscape, setHasTriedEscape] = useState(false);
-  const hasDraft = draft.trim() !== '';
+  const asking = useAsking(
+    (body) =>
+      props.onAsk(
+        body,
+        at && view
+          ? `${view.file}:${view.start}-${view.end}${view.name ? ` ${view.name}` : ''}`
+          : undefined,
+      ),
+    props.initialText,
+  );
+  const escape = () => asking.closeUnlessDrafting(onClose);
 
   const walk = useCallback((place: LookPlace) => {
     setTrail((walked) => [...walked, place]);
@@ -58,16 +67,15 @@ export function LookPane(props: LookPaneProps) {
   );
   const back = () => setTrail(trail.slice(0, -1));
 
-  const keyRef = useRef({ back, onClose, hasTrail: false, hasDraft });
-  keyRef.current = { back, onClose, hasTrail: trail.length > 0, hasDraft };
+  const keyRef = useRef({ back, escape, hasTrail: false });
+  keyRef.current = { back, escape, hasTrail: trail.length > 0 };
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.metaKey || event.ctrlKey || event.altKey) return;
       if (event.key === 'Escape') {
         event.preventDefault();
         event.stopImmediatePropagation();
-        if (keyRef.current.hasDraft) setHasTriedEscape(true);
-        else keyRef.current.onClose();
+        keyRef.current.escape();
         return;
       }
       if (isTyping(event.target)) return;
@@ -84,7 +92,7 @@ export function LookPane(props: LookPaneProps) {
     <LookContext.Provider value={walkTo}>
       <section
         role="dialog"
-        aria-label="Look closer"
+        aria-label="Look around"
         className="absolute inset-0 z-40 flex flex-col bg-github-bg-primary"
       >
         <header className="flex shrink-0 items-center gap-2 border-b border-github-border bg-github-bg-secondary px-4 py-2">
@@ -143,21 +151,8 @@ export function LookPane(props: LookPaneProps) {
           <Conversation
             look={look}
             agent={props.agent}
-            text={draft}
-            onText={(text) => {
-              setDraft(text);
-              setHasTriedEscape(false);
-            }}
-            isDraftKept={hasTriedEscape && hasDraft}
+            asking={asking}
             syntaxTheme={props.syntaxTheme}
-            onAsk={(body) =>
-              props.onAsk(
-                body,
-                at && view
-                  ? `${view.file}:${view.start}-${view.end}${view.name ? ` ${view.name}` : ''}`
-                  : undefined,
-              )
-            }
             onBuild={props.onBuild}
           />
         </div>
@@ -246,55 +241,28 @@ const Arrow = () => (
   </svg>
 );
 
-const WAITING: Record<AgentState, string> = {
-  working: 'The agent is busy. It answers as soon as it can.',
-  listening: 'Asked.',
-  away: 'No agent is connected yet; it will get your question when one joins.',
-};
-
 function Conversation({
   look,
   agent,
-  text,
-  onText,
-  isDraftKept,
+  asking,
   syntaxTheme,
-  onAsk,
   onBuild,
 }: {
   look: Look | undefined;
   agent: AgentState;
-  text: string;
-  onText: (text: string) => void;
-  isDraftKept: boolean;
+  asking: Asking;
   syntaxTheme?: AppearanceSettings['syntaxTheme'];
-  onAsk: (body: string) => Promise<boolean>;
   onBuild: (answerId: string, note: string) => void;
 }) {
-  const [hasFailed, setHasFailed] = useState(false);
-  const [isAsking, setIsAsking] = useState(false);
-  const messages = look?.messages ?? [];
-  const last = useRef<HTMLLIElement>(null);
-  const count = messages.length;
-  useEffect(() => {
-    if (count > 0) last.current?.scrollIntoView({ block: 'start' });
-  }, [count]);
-
-  const ask = async () => {
-    if (!text.trim() || isAsking) return;
-    setIsAsking(true);
-    const isSent = await onAsk(text.trim());
-    setIsAsking(false);
-    setHasFailed(!isSent);
-    if (isSent) onText('');
-  };
-  const answer = messages.at(-1)?.from === 'agent' ? messages.at(-1) : undefined;
+  const { text, setText, hasFailed, canAsk, isDraftKept, ask, askOnEnter } = asking;
+  const hasMessages = (look?.messages.length ?? 0) > 0;
+  const answer = answerOf(look);
 
   return (
     <div
       className={`flex min-h-0 min-w-0 flex-[2] flex-col border-l border-github-border bg-github-bg-secondary `}
     >
-      {messages.length === 0 && (
+      {!hasMessages && (
         <div className="shrink-0 space-y-1 px-3 pt-3 text-sm text-github-text-secondary">
           <p className="font-semibold text-github-text-primary">
             Chat with the agent about this code.
@@ -303,34 +271,13 @@ function Conversation({
             Your question goes out now, not with the next round. Nothing changes unless you press
             Build this.
           </p>
-          {agent === 'away' && <p>{WAITING.away}</p>}
+          {agent === 'away' && <p>{NO_AGENT}</p>}
         </div>
       )}
-      {messages.length > 0 && (
-        <ol className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-4">
-          {messages.map((message, index) => (
-            <li
-              key={message.id}
-              ref={index === messages.length - 1 ? last : undefined}
-              className={
-                message.from === 'reviewer'
-                  ? 'ml-8 rounded-lg bg-github-bg-tertiary px-3 py-2'
-                  : 'min-w-0'
-              }
-            >
-              <CommentBodyRenderer body={message.body} syntaxTheme={syntaxTheme} />
-            </li>
-          ))}
-          {look && isWaiting(look) && (
-            <li role="status" className="text-xs text-github-text-muted">
-              {WAITING[agent]}
-            </li>
-          )}
-        </ol>
-      )}
+      <LookMessages look={look} agent={agent} syntaxTheme={syntaxTheme} />
       <form
         data-empty={!text.trim()}
-        className={`shrink-0 space-y-2 p-3 ${messages.length > 0 ? 'border-t border-github-border' : ''}`}
+        className={`shrink-0 space-y-2 p-3 ${hasMessages ? 'border-t border-github-border' : ''}`}
         onSubmit={(event) => {
           event.preventDefault();
           void ask();
@@ -339,17 +286,11 @@ function Conversation({
         <textarea
           aria-label="Ask about this code"
           value={text}
-          rows={messages.length > 0 ? 2 : 4}
+          rows={hasMessages ? 2 : 4}
           autoFocus={window.matchMedia('(pointer: fine)').matches}
-          onChange={(event) => onText(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing) return;
-            event.preventDefault();
-            void ask();
-          }}
-          placeholder={
-            messages.length > 0 ? 'Ask more, or say what to change' : 'Ask about this code'
-          }
+          onChange={(event) => setText(event.target.value)}
+          onKeyDown={askOnEnter}
+          placeholder={hasMessages ? 'Ask more, or say what to change' : 'Ask about this code'}
           className="w-full resize-y rounded border border-github-border bg-github-bg-primary px-3 py-2 text-sm leading-6 text-github-text-primary focus:border-[#a371f7] focus:outline-none"
         />
         {isDraftKept && (
@@ -375,7 +316,7 @@ function Conversation({
           )}
           <button
             type="submit"
-            disabled={!text.trim() || isAsking}
+            disabled={!canAsk}
             className="flex items-center gap-1.5 rounded-md bg-[#8957e5] px-3 py-1.5 text-sm font-semibold text-white hover:opacity-90 disabled:bg-github-bg-tertiary disabled:text-github-text-muted"
           >
             <Send size={14} /> Ask

@@ -13,6 +13,7 @@ import { RoundAsks } from './rounds/RoundAsks';
 import { ThreadChangesFooter, viewIdsOf } from './rounds/RoundParts';
 import { DiagramViewsContext } from './comments/CommentBodyRenderer';
 import { LookPane } from './looks/LookPane';
+import { TalkBar } from './looks/TalkBar';
 import { LookContext } from './looks/LookContext';
 import { MobileReview } from './mobile/MobileReview';
 import { useAlsoChanged, useLatestChanges, useThreadHistories } from './rounds/useRounds';
@@ -133,7 +134,16 @@ function App() {
     [removeMessage, report],
   );
   const latestChanges = useLatestChanges(rounds, diffDataVersion);
-  const { lookAt, setLookAt, openLooks, openLook, lookPaneProps } = useLookPane({ review, report });
+  const {
+    lookAt,
+    isLookingAround,
+    lookAround,
+    opened,
+    showLook,
+    openLooks,
+    openLook,
+    lookPaneProps,
+  } = useLookPane({ review, report });
   const threadHistories = useThreadHistories(diffDataVersion, rounds.length, comments.length);
   const [viewRound, setViewRound] = useRoundStep(rounds);
   const arrival = useArrival(rounds, viewRound);
@@ -246,7 +256,7 @@ function App() {
   const hoveredFileIndexRef = useRef<number | null>(null);
   const getHoveredFileIndex = useCallback(() => hoveredFileIndexRef.current, []);
 
-  const areMainTabsShown = viewRound === null && lookAt === null;
+  const areMainTabsShown = viewRound === null && !isLookingAround;
   useTabKeys<MainView>({
     tabs: hasDiagrams ? ['files', 'overview'] : ['files'],
     current: activeView,
@@ -263,7 +273,7 @@ function App() {
       onToggleReviewed: toggleFileReviewed,
       onToggleWholeFile: toggleWholeFile,
       getHoveredFileIndex,
-      enabled: lookAt === null,
+      enabled: !isLookingAround,
       isShowingFiles: viewRound === null && activeView === 'files',
       onLook: (file, line) => openLook({ file, start: line, end: line }),
       bracketsStepFiles: rounds.length === 0,
@@ -539,7 +549,7 @@ function App() {
                 onRemoveMessage={handleRemoveMessage}
                 onSend={handleSendToAgent}
                 looks={openLooks}
-                onOpenLook={setLookAt}
+                onOpenLook={showLook}
                 look={lookProps}
                 commitVersion={`${diffDataVersion}:${talk}`}
               />
@@ -730,7 +740,7 @@ function App() {
                     </DesktopWholeChange>
                   </div>
 
-                  {lookAt && lookProps && (
+                  {isLookingAround && lookAt && lookProps && (
                     <LookPane key={`${lookAt.file}:${lookAt.start}`} {...lookProps} />
                   )}
                   {lensWidget && (viewRound !== null || activeView !== 'overview') && (
@@ -758,9 +768,13 @@ function App() {
                   onRemove={handleRemoveMessage}
                   onSend={handleSendToAgent}
                   looks={openLooks}
-                  onLook={setLookAt}
+                  onLook={showLook}
                   commitVersion={rounds.length === 0 ? `${diffDataVersion}:${talk}` : null}
                 />
+
+                {lookProps && !isLookingAround && (
+                  <TalkBar {...lookProps} opened={opened} onLookAround={lookAround} />
+                )}
 
                 {isSettingsOpen && (
                   <SettingsModal

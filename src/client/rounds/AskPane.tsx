@@ -84,7 +84,7 @@ export function AskPane({
             onClick={onLook}
             className="ml-auto flex items-center gap-1.5 rounded-md px-2 py-1 text-xs text-[#a371f7] hover:bg-[#a371f7]/15"
           >
-            <ScanSearch size={14} /> Look closer <Kbd>d</Kbd>
+            <ScanSearch size={14} /> Ask the agent <Kbd>d</Kbd>
           </button>
         )}
       </header>

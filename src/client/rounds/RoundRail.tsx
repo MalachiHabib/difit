@@ -128,7 +128,7 @@ export function KeyHints() {
         <Kbd>space</Kbd> whole file
       </span>
       <span>
-        <Kbd>d</Kbd> look closer
+        <Kbd>d</Kbd> ask the agent
       </span>
       <span>
         <Kbd>[</Kbd> <Kbd>]</Kbd> rounds

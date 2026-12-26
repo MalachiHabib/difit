@@ -29,10 +29,10 @@ Pick what helps this change. Nothing here is required.
 - **Commit and push:** once every comment is settled, the last round's **Wrap up** offers **Commit**:
   propose a message with `reins commit propose`, and commit once they approve it. Then it asks
   whether to push. Push only when they say so.
-- **Look closer:** `d` on a line, or **Look closer** in a comment box, shows the code with what uses it
-  and what it uses, and the user can ask you about it there. A question reaches your
-  `reins comment wait` without starting a round; answer with `reins look answer`. They turn an answer
-  into a comment with **Build this**.
+- **Ask the agent:** `d` on a line, or **Ask the agent** in a comment box, opens a floating bar where
+  the user talks to you while the diff stays in view. **Look around** in it shows the code with what
+  uses it and what it uses. A question reaches your `reins comment wait` without starting a round;
+  answer with `reins look answer`. They turn an answer into a comment with **Build this**.
 - **Hide noise:** `reins noise hide '<glob>'` hides files in this review only.
   Use it when the user asks, or offer it for generated files that bury the change.
 - **Widgets:** `reins widget check <files>` checks them; `reins widget attach --review <id> <files>`

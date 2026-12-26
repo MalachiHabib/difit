@@ -91,9 +91,12 @@ export function FloatingWindow({
       : { ...rect, y: root.current?.offsetTop ?? rect.y };
     track(event, (dx, dy) => {
       if (maximized) setMaximized(false);
-      if (fit) setFit('down');
       onPlaced?.();
-      setRect(clamp({ ...from, x: from.x + dx, y: from.y + dy }));
+      const moved = clamp({ ...from, x: from.x + dx, y: from.y + dy });
+      const height = root.current?.offsetHeight ?? moved.h;
+      const isLow = moved.y + height / 2 > window.innerHeight / 2;
+      if (fit) setFit(isLow ? 'up' : 'down');
+      setRect(fit && isLow ? { ...moved, y: moved.y + height - moved.h } : moved);
     });
   };
 
