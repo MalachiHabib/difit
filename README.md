@@ -4,7 +4,10 @@ A local review tool to stay in control while creating software with a coding age
 
 ## Install
 
-reins runs on [Bun](https://bun.sh) 1.5 or later.
+```sh
+mise install
+
+```
 
 ```sh
 bun install && bun run build
