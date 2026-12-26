@@ -10,7 +10,6 @@ import { ReviewAddressContext } from './ReviewAddressContext';
 import { createQueryClient } from '../api/queryClient';
 import { PageStateProvider, usePolledPageState } from './usePageState';
 import { useSharedAppearance } from '../settings/useSharedAppearance';
-import { useViewport } from '../shared/useViewport';
 
 import { ReviewCard } from './ReviewCard';
 
@@ -40,16 +39,11 @@ function useReviewInPath() {
 const hasUnfinishedComment = () => document.querySelector('form[data-empty="false"]') !== null;
 
 export function Page() {
-  const { isMobile } = useViewport();
   const { id: idInPath, open } = useReviewInPath();
   const [first, setFirst] = useState<string>();
   const pageState = usePolledPageState(idInPath ?? first);
   const reviews = pageState.state?.reviews;
-  const current = idInPath
-    ? reviews?.find((review) => review.id === idInPath)
-    : isMobile
-      ? undefined
-      : reviews?.[0];
+  const current = idInPath ? reviews?.find((review) => review.id === idInPath) : reviews?.[0];
   useEffect(() => setFirst(current?.id), [current?.id]);
 
   const openReview = (event: MouseEvent, id: string) => {
@@ -63,23 +57,14 @@ export function Page() {
   return (
     <PageStateProvider value={pageState}>
       <div className="flex h-screen">
-        {reviews && !(isMobile && idInPath) && (
-          <ReviewList
-            reviews={reviews}
-            currentId={current?.id}
-            isMobile={isMobile}
-            onOpen={openReview}
-          />
-        )}
+        {reviews && <ReviewList reviews={reviews} currentId={current?.id} onOpen={openReview} />}
         {current ? (
           <ReviewPane key={`${current.id}:${current.startedAt}`} id={current.id} />
         ) : (
           reviews && (
             <>
               <SavedAppearance />
-              {(!isMobile || idInPath || reviews.length === 0) && (
-                <NoReview hasEnded={idInPath !== undefined} />
-              )}
+              <NoReview hasEnded={idInPath !== undefined} />
             </>
           )
         )}
@@ -118,29 +103,27 @@ function ReviewPane({ id }: { id: string }) {
 type ReviewListProps = {
   reviews: ReviewSummary[];
   currentId: string | undefined;
-  isMobile: boolean;
   onOpen: (event: MouseEvent, id: string) => void;
 };
 
-function ReviewList({ reviews, currentId, isMobile, onOpen }: ReviewListProps) {
-  const [isFolded, setIsFolded] = useState(() => localStorage.getItem(COLLAPSED_KEY) === '1');
-  const isCollapsed = isFolded && !isMobile;
+function ReviewList({ reviews, currentId, onOpen }: ReviewListProps) {
+  const [isCollapsed, setIsCollapsed] = useState(() => localStorage.getItem(COLLAPSED_KEY) === '1');
   const toggleLabel = isCollapsed ? 'Expand the list' : 'Collapse the list';
   const ToggleIcon = isCollapsed ? PanelLeftOpen : PanelLeftClose;
 
   const toggle = () => {
-    localStorage.setItem(COLLAPSED_KEY, isFolded ? '' : '1');
-    setIsFolded(!isFolded);
+    localStorage.setItem(COLLAPSED_KEY, isCollapsed ? '' : '1');
+    setIsCollapsed(!isCollapsed);
   };
 
   return (
     <aside
       aria-label="Reviews"
-      className={`h-full shrink-0 overflow-hidden transition-[width] duration-300 ease-in-out motion-reduce:transition-none ${isMobile ? 'w-full' : isCollapsed ? 'w-13' : 'w-[300px]'}`}
+      className={`h-full shrink-0 overflow-hidden transition-[width] duration-300 ease-in-out motion-reduce:transition-none ${isCollapsed ? 'w-13' : 'w-[300px]'}`}
     >
-      <div className="h-full border-r border-github-border bg-github-bg-secondary max-md:border-0">
+      <div className="h-full border-r border-github-border bg-github-bg-secondary">
         <div
-          className={`flex h-full flex-col ${isMobile ? 'w-full' : isCollapsed ? 'w-[calc(var(--spacing)*13-1px)]' : 'w-[299px]'}`}
+          className={`flex h-full flex-col ${isCollapsed ? 'w-[calc(var(--spacing)*13-1px)]' : 'w-[299px]'}`}
         >
           <header
             className={`flex h-11 shrink-0 items-center gap-2 border-b border-github-border ${isCollapsed ? 'justify-center' : 'pr-2 pl-4'}`}
@@ -156,17 +139,15 @@ function ReviewList({ reviews, currentId, isMobile, onOpen }: ReviewListProps) {
                 )}
               </>
             )}
-            {!isMobile && (
-              <button
-                type="button"
-                aria-label={toggleLabel}
-                title={toggleLabel}
-                onClick={toggle}
-                className={`rounded-md p-1.5 text-github-text-secondary hover:bg-github-bg-tertiary hover:text-github-text-primary ${isCollapsed ? '' : 'ml-auto'}`}
-              >
-                <ToggleIcon size={16} />
-              </button>
-            )}
+            <button
+              type="button"
+              aria-label={toggleLabel}
+              title={toggleLabel}
+              onClick={toggle}
+              className={`rounded-md p-1.5 text-github-text-secondary hover:bg-github-bg-tertiary hover:text-github-text-primary ${isCollapsed ? '' : 'ml-auto'}`}
+            >
+              <ToggleIcon size={16} />
+            </button>
           </header>
           <nav
             key={isCollapsed ? 'collapsed' : 'expanded'}
@@ -191,7 +172,7 @@ function ReviewList({ reviews, currentId, isMobile, onOpen }: ReviewListProps) {
 
 function NoReview({ hasEnded }: { hasEnded: boolean }) {
   return (
-    <main className="flex h-full flex-1 flex-col items-center justify-center gap-1.5 p-4 text-center text-sm text-github-text-secondary max-md:absolute max-md:inset-x-0 max-md:top-11">
+    <main className="flex h-full flex-1 flex-col items-center justify-center gap-1.5 p-4 text-center text-sm text-github-text-secondary">
       <strong className="text-base text-github-text-primary">
         {hasEnded ? 'This review is closed' : 'No reviews open'}
       </strong>

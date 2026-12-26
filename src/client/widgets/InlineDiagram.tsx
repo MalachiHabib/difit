@@ -1,14 +1,11 @@
 import { LikeC4ModelProvider, ReactLikeC4, type OnInitialized } from '@likec4/diagram';
 import { Maximize2 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 
 import { PageScroll, ZoomButtons } from './DiagramZoom';
-import { useViewport } from '../shared/useViewport';
 import { openDiagram } from './diagramEvents';
 
 import { useLikeC4Model, useResolvedTheme } from './likec4';
-
-const READABLE = 0.6;
 
 export default function InlineDiagram({
   source,
@@ -23,19 +20,6 @@ export default function InlineDiagram({
   const theme = useResolvedTheme();
   const [canvas, setCanvas] = useState<Parameters<OnInitialized>[0] | null>(null);
 
-  const { isMobile } = useViewport();
-  useEffect(() => {
-    if (!canvas || !isMobile) return;
-    const timer = window.setTimeout(() => {
-      const { xyflow } = canvas;
-      const first = [...xyflow.getNodes()].sort((a, b) => a.position.x - b.position.x)[0];
-      if (!first || xyflow.getZoom() >= READABLE) return;
-      const { x, y } = first.position;
-      void xyflow.setViewport({ x: 16 - x * READABLE, y: 72 - y * READABLE, zoom: READABLE });
-    }, 400);
-    return () => window.clearTimeout(timer);
-  }, [canvas, isMobile]);
-
   const model = parsed && 'model' in parsed ? parsed.model : null;
   const view = model?.findView(viewId);
   return (
@@ -47,13 +31,13 @@ export default function InlineDiagram({
         <button
           type="button"
           onClick={() => openDiagram({ viewId, source: isCurrent ? undefined : source })}
-          className="flex items-center gap-1 rounded px-1.5 py-0.5 max-md:hidden text-github-text-secondary hover:bg-[#a371f7]/15 hover:text-[#a371f7]"
+          className="flex items-center gap-1 rounded px-1.5 py-0.5 text-github-text-secondary hover:bg-[#a371f7]/15 hover:text-[#a371f7]"
           title="Open in its own window"
         >
           <Maximize2 size={12} /> Open
         </button>
       </figcaption>
-      <PageScroll className="relative isolate h-[min(480px,60vh)] max-md:h-72">
+      <PageScroll className="relative isolate h-[min(480px,60vh)]">
         {!parsed && <p className="p-3 text-xs text-github-text-muted">Drawing the diagram…</p>}
         {parsed && 'errors' in parsed && (
           <p className="p-3 text-xs text-github-danger">{parsed.errors[0]}</p>

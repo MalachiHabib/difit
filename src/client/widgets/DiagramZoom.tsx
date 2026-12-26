@@ -142,13 +142,11 @@ export function ZoomPane({ className, children }: { className: string; children:
           {children}
         </div>
       </div>
-      <div className="max-md:[&>div]:static max-md:[&>div]:w-fit">
-        <ZoomButtons
-          onIn={() => zoomBy(STEP)}
-          onOut={() => zoomBy(1 / STEP)}
-          onFit={() => setView(FITTED)}
-        />
-      </div>
+      <ZoomButtons
+        onIn={() => zoomBy(STEP)}
+        onOut={() => zoomBy(1 / STEP)}
+        onFit={() => setView(FITTED)}
+      />
     </div>
   );
 }

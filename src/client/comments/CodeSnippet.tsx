@@ -6,9 +6,6 @@ import type { DiffChunk } from '../../types/diff';
 import type { LookSpot } from '../../review/model';
 import { LookContext } from '../looks/LookContext';
 
-import { useViewport } from '../shared/useViewport';
-import { CodeLines } from '../syntax/CodeLines';
-
 import { AskCode } from '../rounds/AskCode';
 import type { AppearanceSettings } from '../settings/appearanceSettings';
 import { fileTextQuery } from '../api/fileService';
@@ -38,7 +35,6 @@ export function CodeSnippet({
 }: LookSpot & { syntaxTheme?: AppearanceSettings['syntaxTheme'] }) {
   const openLook = useContext(LookContext);
   const { data: text } = useQuery(fileTextQuery(useReviewAddress(), file, 'working'));
-  const { isMobile } = useViewport();
   const lines = text ? text.split('\n').slice(start - 1, end) : [];
   const chunk = lines.length > 0 && codeChunk(lines, start);
   const place = `${file}:${start}${end > start ? `-${end}` : ''}`;
@@ -59,12 +55,7 @@ export function CodeSnippet({
           place
         )}
       </figcaption>
-      {chunk &&
-        (isMobile ? (
-          <CodeLines lines={chunk.lines} file={file} syntaxTheme={syntaxTheme} />
-        ) : (
-          <AskCode chunks={[chunk]} file={file} syntaxTheme={syntaxTheme} />
-        ))}
+      {chunk && <AskCode chunks={[chunk]} file={file} syntaxTheme={syntaxTheme} />}
     </figure>
   );
 }
