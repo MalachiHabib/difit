@@ -1,52 +1,37 @@
-import { Eye, FileDiff } from 'lucide-react';
+import { Code, Eye } from 'lucide-react';
 
-export type PreviewMode = 'diff' | 'diff-preview' | 'full-preview';
+export type PreviewMode = 'raw' | 'preview';
 
 type PreviewModeTabsProps = {
   mode: PreviewMode;
-  hasFullPreview: boolean;
   onModeChange: (mode: PreviewMode) => void;
 };
 
-export const PreviewModeTabs = ({ mode, hasFullPreview, onModeChange }: PreviewModeTabsProps) => (
-  <div className="flex items-center gap-1.5">
+export const PreviewModeTabs = ({ mode, onModeChange }: PreviewModeTabsProps) => {
+  const option = (id: PreviewMode, label: string, Icon: typeof Eye, title: string) => (
     <button
-      onClick={() => onModeChange('diff')}
-      className={`px-2 py-1 text-xs font-medium rounded transition-colors duration-200 flex items-center gap-1 cursor-pointer ${
-        mode === 'diff'
-          ? 'text-github-text-primary'
+      type="button"
+      aria-pressed={mode === id}
+      onClick={() => onModeChange(id)}
+      className={`flex cursor-pointer items-center gap-1 rounded px-2 py-1 text-xs font-medium transition-colors ${
+        mode === id
+          ? 'bg-github-bg-tertiary text-github-text-primary'
           : 'text-github-text-secondary hover:text-github-text-primary'
       }`}
-      title="Code Diff"
+      title={title}
     >
-      <FileDiff size={14} />
-      Diff
+      <Icon size={14} />
+      {label}
     </button>
-    <button
-      onClick={() => onModeChange('diff-preview')}
-      className={`px-2 py-1 text-xs font-medium rounded transition-colors duration-200 flex items-center gap-1 cursor-pointer ${
-        mode === 'diff-preview'
-          ? 'text-github-text-primary'
-          : 'text-github-text-secondary hover:text-github-text-primary'
-      }`}
-      title="Diff Preview"
+  );
+  return (
+    <div
+      role="group"
+      aria-label="Show Markdown as"
+      className="flex items-center gap-0.5 rounded-md border border-github-border p-0.5"
     >
-      <Eye size={14} />
-      Diff Preview
-    </button>
-    {hasFullPreview && (
-      <button
-        onClick={() => onModeChange('full-preview')}
-        className={`px-2 py-1 text-xs font-medium rounded transition-colors duration-200 flex items-center gap-1 cursor-pointer ${
-          mode === 'full-preview'
-            ? 'text-github-text-primary'
-            : 'text-github-text-secondary hover:text-github-text-primary'
-        }`}
-        title="Full Preview"
-      >
-        <Eye size={14} />
-        Full Preview
-      </button>
-    )}
-  </div>
-);
+      {option('raw', 'Raw', Code, 'Show the Markdown source')}
+      {option('preview', 'Preview', Eye, 'Show the Markdown rendered')}
+    </div>
+  );
+};
