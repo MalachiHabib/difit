@@ -76,7 +76,7 @@ program
   .option('--no-open', 'do not automatically open browser')
   .option(
     '--comment <json>',
-    'inject initial review comments (repeatable, accepts a JSON object or array)',
+    'inject initial review comments (repeatable, accepts a JSON object or array; its shape is in `reins comment add --help`)',
     (value: string, previous: string[]) => [...previous, value],
     [],
   )
@@ -92,7 +92,7 @@ program
     (value: string, previous: string[]) => [...previous, value],
     [],
   )
-  .option('--clean', 'start with a clean slate by clearing all existing comments')
+  .option('--clean', 'start with a clean slate by clearing all existing comments and widgets')
   .option('--include-untracked', 'automatically include untracked files in diff')
   .option('--keep-alive', 'keep the review open after you close its page')
   .option('--background', 'open the review, print its id and link as JSON, and return')
@@ -240,8 +240,9 @@ program
 void program.parseAsync();
 
 async function launch(review: ReviewOptions, label: string, options: CliOptions): Promise<void> {
-  const { id, isEmpty } = await openReview(review);
+  const { id, isEmpty, warnings } = await openReview(review);
   const url = reviewUrl(id);
+  for (const warning of warnings) console.error(`Warning: ${warning}`);
 
   if (options.background) {
     console.log(JSON.stringify({ review: id, url }));

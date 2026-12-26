@@ -1,6 +1,13 @@
 import { Command } from 'commander';
 
-import { failCommand, callReview, reviewOption } from './reviewClient.js';
+import {
+  callReview,
+  failCommand,
+  jsonOption,
+  type JsonOption,
+  printResult,
+  reviewOption,
+} from './reviewClient.js';
 import { detectStdinSource, readStdin } from './utils.js';
 
 export function createLookCommand(): Command {
@@ -14,15 +21,16 @@ export function createLookCommand(): Command {
     .argument('<id>', 'the question id')
     .argument('[body]', 'the answer (default: stdin)')
     .addOption(reviewOption())
-    .action(async (id: string, body: string | undefined, opts: { review: string }) => {
+    .addOption(jsonOption())
+    .action(async (id: string, body: string | undefined, opts: { review: string } & JsonOption) => {
       try {
         const text = body ?? (detectStdinSource() === 'tty' ? '' : await readStdin());
         await callReview(opts.review, `/api/looks/${encodeURIComponent(id)}/answer`, 'POST', {
           body: text,
         });
-        console.log('Answered. Wait for the reviewer with `reins comment wait`.');
+        printResult(opts, 'Answered. Wait for the reviewer with `reins comment wait`.');
       } catch (error) {
-        failCommand(error);
+        failCommand(error, opts);
       }
     });
 

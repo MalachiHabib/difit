@@ -5,7 +5,14 @@ import { Command } from 'commander';
 import { loadWidgetFiles } from '../review/widgetFiles.js';
 import type { ReviewWidget } from '../types/diff.js';
 
-import { failCommand, callReview, reviewOption } from './reviewClient.js';
+import {
+  callReview,
+  failCommand,
+  jsonOption,
+  type JsonOption,
+  printResult,
+  reviewOption,
+} from './reviewClient.js';
 
 type MermaidParser = (source: string) => Promise<unknown>;
 
@@ -81,13 +88,16 @@ export function createWidgetCommand(): Command {
       'Check widget files (.mmd, .mermaid, .c4, .likec4, .html, .md or JSON) load and their Mermaid and LikeC4 diagrams parse',
     )
     .argument('<files...>', 'widget files to check')
-    .action(async (files: string[]) => {
+    .addOption(jsonOption())
+    .action(async (files: string[], output: JsonOption) => {
       const problems = await checkWidgetFiles(files);
       if (problems.length > 0) {
-        console.error(problems.join('\n\n'));
+        const text = problems.join('\n\n');
+        if (output.json) failCommand(new Error(text), output);
+        console.error(text);
         process.exit(1);
       }
-      console.log(`OK: ${files.length} widget file(s) valid`);
+      printResult(output, `OK: ${files.length} widget file(s) valid`, { files });
     });
 
   widget

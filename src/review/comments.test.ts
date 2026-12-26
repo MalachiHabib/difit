@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { parseComments } from './commentInput';
+import { EXAMPLE_COMMENTS, parseComments } from './commentInput';
 import { addComments, editMessage, isNamed, placeOf, removeComment } from './comments';
 import type { Comment } from './model';
 
@@ -26,6 +26,17 @@ describe('parseComments', () => {
     expect(
       parseComments([thread(range), thread({ filePath: 'general' })]).map(({ on }) => on),
     ).toEqual([{ file: 'a.ts', side: 'old', start: 2, end: 5 }, 'review']);
+  });
+
+  it('accepts the examples the help shows', () => {
+    expect(
+      parseComments(EXAMPLE_COMMENTS).map(({ isReply, on }) => (isReply ? 'reply' : on)),
+    ).toEqual([
+      { file: 'src/app.ts', side: 'new', start: 42, end: 42 },
+      { file: 'src/app.ts', side: 'old', start: 10, end: 14 },
+      'review',
+      'reply',
+    ]);
   });
 
   it.each([

@@ -77,7 +77,11 @@ export function startHub(
     }
   };
 
-  const reviewNotOpen = (id: string) => ({ error: `No review ${id} is open` });
+  const reviewNotOpen = (id: string) => {
+    const open =
+      reviews.size > 0 ? `Open reviews: ${[...reviews.keys()].join(', ')}` : 'None are open';
+    return { error: `No open review "${id}". ${open}.` };
+  };
 
   app.get('/api/reviews', (_req, res) => {
     res.json(summaries());
@@ -89,7 +93,7 @@ export function startHub(
     const previous = reviews.get(id);
     const hue = previous?.hue ?? pickHue();
     try {
-      const review = await openReview(options, hue);
+      const review = await openReview(options, hue, previous?.review.widgetFiles);
       if (options.repoPath && !options.stdinDiff) rememberRepo(options.repoPath);
       const replaced = reviews.get(id);
       if (replaced) await closeReview(replaced);
@@ -102,7 +106,7 @@ export function startHub(
         hasBeenViewed: false,
         terminals: new Set(),
       });
-      res.json({ id, isEmpty: review.isEmpty } satisfies OpenedReview);
+      res.json({ id, isEmpty: review.isEmpty, warnings: review.warnings } satisfies OpenedReview);
     } catch (error) {
       res.status(400).json({ error: error instanceof Error ? error.message : 'Unknown error' });
     }
