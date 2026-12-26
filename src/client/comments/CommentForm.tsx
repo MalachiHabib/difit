@@ -30,15 +30,18 @@ export function CommentForm({
   initialValue = '',
   embedded = false,
   title = 'Add a comment',
-  submitLabel = 'Submit',
+  submitLabel = 'Add comment',
   placeholder = 'Leave a comment...',
 }: CommentFormProps) {
   const [body, setBody] = useState(initialValue);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [hasFailed, setHasFailed] = useState(false);
+  const [hasTriedEscape, setHasTriedEscape] = useState(false);
   const [mode, setMode] = useState<CommentFormMode>('edit');
   const hasSuggestion = hasSuggestionInBody(body);
   const effectiveMode: CommentFormMode = hasSuggestion ? mode : 'edit';
+
+  const isUntouched = !body.trim() || body.trim() === initialValue.trim();
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -63,7 +66,12 @@ export function CommentForm({
     if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
       void handleSubmit(e);
     } else if (e.key === 'Escape') {
-      onCancel();
+      if (isUntouched) {
+        onCancel();
+        return;
+      }
+      e.stopPropagation();
+      setHasTriedEscape(true);
     }
   };
 
@@ -123,13 +131,22 @@ export function CommentForm({
         <textarea
           className="w-full min-h-[60px] mb-2 resize-y bg-github-bg-secondary border border-github-border rounded px-3 py-2 text-github-text-primary text-sm leading-6 focus:outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/30 focus:min-h-[80px] disabled:opacity-50"
           value={body}
-          onChange={(e) => setBody(e.target.value)}
+          onChange={(e) => {
+            setBody(e.target.value);
+            setHasTriedEscape(false);
+          }}
           onKeyDown={handleKeyDown}
           placeholder={placeholder}
           rows={Math.max(3, body.split('\n').length)}
           autoFocus
           disabled={isSubmitting}
         />
+      )}
+
+      {hasTriedEscape && !isUntouched && (
+        <p role="status" className="mb-2 text-xs text-github-text-secondary">
+          Your text is still here. Press Cancel to discard it.
+        </p>
       )}
 
       {hasFailed && (
@@ -146,7 +163,7 @@ export function CommentForm({
               onLook(body.trim());
               onCancel();
             }}
-            title="See how this code fits together and talk it through. Nothing is sent."
+            title="Chat with the agent about this code now. Anything you've typed is sent as your question."
             className="mr-auto flex items-center gap-1.5 text-xs px-2 py-1.5 rounded text-[#a371f7] hover:bg-[#a371f7]/15"
           >
             <ScanSearch size={14} /> Look closer

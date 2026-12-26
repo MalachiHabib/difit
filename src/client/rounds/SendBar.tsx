@@ -9,6 +9,7 @@ import { isWaiting } from '../../review/looks';
 import { useCommit } from './useCommit';
 import { draftSummary } from './askReview';
 
+import { useAreShortcutsOn } from '../keyboard/shortcutScope';
 import { CommentForm } from '../comments/CommentForm';
 import { commitHeading, CommitSteps } from './CommitSteps';
 
@@ -53,7 +54,9 @@ export function SendBar(props: Props) {
   };
   const sendRef = useRef(send);
   sendRef.current = send;
+  const areShortcutsOn = useAreShortcutsOn();
   useEffect(() => {
+    if (!areShortcutsOn) return;
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== 'Enter' || !(event.metaKey || event.ctrlKey)) return;
       if (event.target instanceof Element && event.target.closest('input, textarea')) return;
@@ -62,7 +65,7 @@ export function SendBar(props: Props) {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, []);
+  }, [areShortcutsOn]);
   useEffect(() => {
     if (open !== 'list') return;
     const onDown = (event: PointerEvent) => {

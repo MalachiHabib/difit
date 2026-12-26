@@ -1,6 +1,7 @@
-import { Fragment, useEffect } from 'react';
-import { useHotkeys, useHotkeysContext } from 'react-hotkeys-hook';
+import { Fragment } from 'react';
+import { useHotkeys } from 'react-hotkeys-hook';
 
+import { usePauseShortcuts } from '../keyboard/shortcutScope';
 import { centered, FloatingWindow } from './FloatingWindow';
 
 interface HelpModalProps {
@@ -15,7 +16,28 @@ type Shortcut = {
   isLong?: boolean;
 };
 
+const isMac = /mac/i.test(navigator.userAgent);
+const TAB_KEYS = isMac ? ['Cmd', 'Shift'] : ['Ctrl', 'Shift'];
+
 const SHORTCUTS: { title: string; shortcuts: Shortcut[] }[] = [
+  {
+    title: 'Tabs (Files changed, Diagrams)',
+    shortcuts: [
+      { keys: ['gt'], does: 'Next tab' },
+      { keys: ['gT'], does: 'Previous tab' },
+      { keys: [...TAB_KEYS, ']'], isCombo: true, does: 'Next tab, if the browser allows it' },
+      { keys: [...TAB_KEYS, '['], isCombo: true, does: 'Previous tab, if the browser allows it' },
+    ],
+  },
+  {
+    title: 'Scrolling (every tab, and in a round)',
+    shortcuts: [
+      { keys: ['gg'], does: 'Go to the top' },
+      { keys: ['G'], does: 'Go to the bottom' },
+      { keys: ['Ctrl', 'd'], isCombo: true, does: 'Half a page down' },
+      { keys: ['Ctrl', 'u'], isCombo: true, does: 'Half a page up' },
+    ],
+  },
   {
     title: 'Line Navigation',
     shortcuts: [
@@ -26,8 +48,8 @@ const SHORTCUTS: { title: string; shortcuts: Shortcut[] }[] = [
   {
     title: 'File Navigation',
     shortcuts: [
-      { keys: [']'], does: 'Next file' },
-      { keys: ['['], does: 'Previous file' },
+      { keys: [']'], does: 'Next file (next round, once there are rounds)' },
+      { keys: ['['], does: 'Previous file (previous round, once there are rounds)' },
       { keys: ['Shift', '['], isCombo: true, does: 'Jump to first file' },
       { keys: ['Shift', ']'], isCombo: true, does: 'Jump to last file' },
     ],
@@ -51,6 +73,19 @@ const SHORTCUTS: { title: string; shortcuts: Shortcut[] }[] = [
     shortcuts: [
       { keys: ['h', '←'], does: 'Focus left side' },
       { keys: ['l', '→'], does: 'Focus right side' },
+    ],
+  },
+  {
+    title: 'In a round',
+    shortcuts: [
+      { keys: ['j', '↓'], does: 'Next ask' },
+      { keys: ['k', '↑'], does: 'Previous ask' },
+      { keys: ['y'], does: 'Looks right, go to the next open ask' },
+      { keys: ['f'], does: 'Follow up on the ask' },
+      { keys: ['Space'], does: 'Show/hide the whole file' },
+      { keys: ['d'], does: 'Look closer at the code' },
+      { keys: [']'], does: 'Next round' },
+      { keys: ['['], does: 'Previous round' },
     ],
   },
   {
@@ -92,21 +127,9 @@ function ShortcutRow({ keys, isCombo, does, isLong }: Shortcut) {
 }
 
 export function HelpModal({ isOpen, onClose }: HelpModalProps) {
-  const { enableScope, disableScope } = useHotkeysContext();
-
   useHotkeys('escape', () => onClose(), { enabled: isOpen }, [onClose, isOpen]);
-
-  useEffect(() => {
-    if (isOpen) {
-      disableScope('navigation');
-    } else {
-      enableScope('navigation');
-    }
-
-    return () => {
-      enableScope('navigation');
-    };
-  }, [isOpen, enableScope, disableScope]);
+  useHotkeys('?', () => onClose(), { enabled: isOpen, useKey: true }, [onClose, isOpen]);
+  usePauseShortcuts(isOpen);
 
   if (!isOpen) return null;
 
@@ -135,7 +158,9 @@ export function HelpModal({ isOpen, onClose }: HelpModalProps) {
 
           <div className="pt-4 border-t border-github-border lg:col-span-2">
             <p className="text-xs text-github-text-secondary">
-              Shortcuts are disabled when typing in input fields.
+              Shortcuts are disabled when typing in input fields. In a round, the round, scrolling,
+              refresh and help keys work. On Diagrams, the tab, scrolling, refresh, help and
+              round-stepping keys do.
             </p>
           </div>
         </div>

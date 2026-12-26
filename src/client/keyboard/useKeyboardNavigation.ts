@@ -6,6 +6,8 @@ import { NAVIGATION_SELECTORS } from './selectors';
 import { type CursorLine, cursorLineAt, findCursorLine } from './cursorLine';
 import { getElementId, getCommentKey } from './domHelpers';
 import { fixSide, hasContentOnSide } from './lineHelpers';
+import { hasCommandKey, SHORTCUT_SCOPE } from './shortcutScope';
+import { useGoKeys } from './useGoKeys';
 
 import {
   type CursorPosition,
@@ -32,6 +34,7 @@ export function useKeyboardNavigation({
   onRefresh,
   getHoveredFileIndex,
   enabled = true,
+  isShowingFiles = true,
   bracketsStepFiles = true,
 }: UseKeyboardNavigationProps): UseKeyboardNavigationReturn {
   const [cursor, setCursor] = useState<CursorPosition | null>(null);
@@ -300,12 +303,49 @@ export function useKeyboardNavigation({
     [files, viewMode, scrollToElement],
   );
 
-  const hotkeyOptions = {
+  const shownPane = () =>
+    [...document.querySelectorAll<HTMLElement>(NAVIGATION_SELECTORS.TOP_PANE)].at(-1) ??
+    document.querySelector<HTMLElement>(NAVIGATION_SELECTORS.SCROLL_CONTAINER);
+
+  const goToEdge = (edge: 'top' | 'bottom') => {
+    const pane = shownPane();
+    if (pane) pane.scrollTop = edge === 'top' ? 0 : pane.scrollHeight;
+    if (!isShowingFiles) return;
+
+    const beforeFirst = getStartPosition(null);
+    const start = { ...beforeFirst, side: cursor?.side ?? beforeFirst.side };
+    const { position, scrollTarget } = findNextMatchingPosition(
+      start,
+      edge === 'top' ? 'next' : 'prev',
+      filters.line,
+      files,
+      viewMode,
+    );
+    if (!position) return;
+    setCursor(position);
+    if (scrollTarget) scrollToElement(scrollTarget);
+  };
+
+  const scrollHalfPage = (direction: 1 | -1) => {
+    const pane = shownPane();
+    if (!pane) return;
+    pane.scrollTop += (direction * pane.clientHeight) / 2;
+    if (isShowingFiles) moveToCenterOfViewport();
+  };
+
+  const pageOptions = {
     enabled,
-    scopes: 'navigation',
+    scopes: SHORTCUT_SCOPE,
     enableOnFormTags: false,
     preventDefault: true,
   };
+  const hotkeyOptions = { ...pageOptions, enabled: enabled && isShowingFiles };
+  const symbolOptions = { ...hotkeyOptions, useKey: true, ignoreEventWhen: hasCommandKey };
+
+  useGoKeys({ g: () => goToEdge('top') }, enabled);
+  useHotkeys('shift+g', () => goToEdge('bottom'), pageOptions);
+  useHotkeys('ctrl+d', () => scrollHalfPage(1), pageOptions);
+  useHotkeys('ctrl+u', () => scrollHalfPage(-1), pageOptions);
 
   useHotkeys('j, down', () => navigateToLine('next'), hotkeyOptions, [navigateToLine]);
   useHotkeys('k, up', () => navigateToLine('prev'), hotkeyOptions, [navigateToLine]);
@@ -316,7 +356,10 @@ export function useKeyboardNavigation({
   useHotkeys('shift+n', () => navigateToComment('next'), hotkeyOptions, [navigateToComment]);
   useHotkeys('shift+p', () => navigateToComment('prev'), hotkeyOptions, [navigateToComment]);
 
-  const bracketOptions = { ...hotkeyOptions, useKey: true, enabled: enabled && bracketsStepFiles };
+  const bracketOptions = {
+    ...symbolOptions,
+    enabled: hotkeyOptions.enabled && bracketsStepFiles,
+  };
   useHotkeys(']', () => navigateToFile('next'), bracketOptions, [navigateToFile]);
   useHotkeys('[', () => navigateToFile('prev'), bracketOptions, [navigateToFile]);
 
@@ -343,7 +386,7 @@ export function useKeyboardNavigation({
         );
       }
     },
-    { ...hotkeyOptions, useKey: true },
+    symbolOptions,
     [files, viewMode, scrollToElement],
   );
 
@@ -374,20 +417,20 @@ export function useKeyboardNavigation({
         }
       }
     },
-    { ...hotkeyOptions, useKey: true },
+    symbolOptions,
     [files, viewMode, scrollToElement],
   );
 
   useHotkeys(
     'h, left',
     () => switchSide('left'),
-    { ...hotkeyOptions, enabled: enabled && viewMode === 'split' },
+    { ...hotkeyOptions, enabled: hotkeyOptions.enabled && viewMode === 'split' },
     [switchSide, viewMode],
   );
   useHotkeys(
     'l, right',
     () => switchSide('right'),
-    { ...hotkeyOptions, enabled: enabled && viewMode === 'split' },
+    { ...hotkeyOptions, enabled: hotkeyOptions.enabled && viewMode === 'split' },
     [switchSide, viewMode],
   );
 
@@ -493,7 +536,7 @@ export function useKeyboardNavigation({
         onRefresh();
       }
     },
-    hotkeyOptions,
+    pageOptions,
     [onRefresh],
   );
 
@@ -524,9 +567,7 @@ export function useKeyboardNavigation({
     [cursor, files, onLook],
   );
 
-  useHotkeys('?', () => setIsHelpOpen(!isHelpOpen), { ...hotkeyOptions, useKey: true }, [
-    isHelpOpen,
-  ]);
+  useHotkeys('?', () => setIsHelpOpen(true), { ...symbolOptions, enabled });
 
   useHotkeys(
     '.',

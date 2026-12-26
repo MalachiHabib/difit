@@ -80,6 +80,14 @@ describe('Page', () => {
     expect(vi.mocked(fetch).mock.lastCall?.[0]).toMatch(/^\/api\/state\?.*review=b$/);
   });
 
+  it('says whether an agent is on each review', async () => {
+    render(<Page />);
+    await showReviews(review('a'), { ...review('b'), agent: 'away' });
+
+    expect(screen.getByRole('link', { name: 'branch-a, Agent ready' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'branch-b, No agent' })).toBeInTheDocument();
+  });
+
   it('opens on the review in the address', async () => {
     window.history.replaceState(null, '', '/r/b');
     render(<Page />);

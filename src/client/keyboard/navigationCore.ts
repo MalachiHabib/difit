@@ -14,13 +14,8 @@ export function getStartPosition(cursor: CursorPosition | null): CursorPosition 
   return cursor || { fileIndex: 0, chunkIndex: 0, lineIndex: -1, side: 'right' };
 }
 
-function hasWrappedAround(
-  current: CursorPosition,
-  start: CursorPosition,
-  started: boolean,
-): boolean {
+function isSameLine(current: CursorPosition, start: CursorPosition): boolean {
   return (
-    started &&
     current.fileIndex === start.fileIndex &&
     current.chunkIndex === start.chunkIndex &&
     current.lineIndex === start.lineIndex
@@ -111,7 +106,7 @@ export function findNextMatchingPosition(
   viewMode: ViewMode,
 ): NavigationResult {
   let current: CursorPosition | null = startPos;
-  let started = false;
+  let first: CursorPosition | null = null;
 
   while (true) {
     if (!current) break;
@@ -121,10 +116,10 @@ export function findNextMatchingPosition(
 
     current = nextPos;
 
-    if (hasWrappedAround(current, startPos, started)) {
+    if (first && (isSameLine(current, startPos) || isSameLine(current, first))) {
       break;
     }
-    started = true;
+    first ??= current;
 
     if (filter(current, files)) {
       const fixed = fixSide(current, files);

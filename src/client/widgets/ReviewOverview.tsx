@@ -1,6 +1,6 @@
 import type { CommentThread } from '../types';
 import { Code, Workflow } from 'lucide-react';
-import { Fragment, useRef, useState } from 'react';
+import { Fragment, type MouseEvent, useEffect, useRef, useState } from 'react';
 
 import type { DiffFile, DiffSide, LineNumber, ReviewWidget } from '../../types/diff';
 import { CommentButton } from '../comments/CommentButton';
@@ -43,6 +43,11 @@ export function ReviewOverview({ widgets, files, onOpenFile, comments }: ReviewO
   const [selected, setSelected] = useState(0);
   const [view, setView] = useState<WidgetView>('diagram');
   const bodyRef = useRef<HTMLDivElement>(null);
+  const focusBody = () => bodyRef.current?.focus({ preventScroll: true });
+  useEffect(focusBody, []);
+  const focusBodyAfterMouse = (event: MouseEvent) => {
+    if (event.detail > 0) focusBody();
+  };
   const activeIndex = Math.min(selected, widgets.length - 1);
   const active = widgets[activeIndex];
 
@@ -58,17 +63,26 @@ export function ReviewOverview({ widgets, files, onOpenFile, comments }: ReviewO
       className="flex h-full flex-col bg-github-bg-primary"
     >
       <header className="flex flex-wrap items-center gap-3 border-b border-github-border bg-github-bg-secondary px-5 py-2">
-        <WidgetTabs widgets={widgets} activeIndex={activeIndex} onSelect={setSelected} />
+        <div onClick={focusBodyAfterMouse}>
+          <WidgetTabs widgets={widgets} activeIndex={activeIndex} onSelect={setSelected} />
+        </div>
         <div className="ml-auto flex items-center gap-2">
           {isKnown && (
-            <ViewToggle view={view} onChange={setView} sourceComments={activeThreads.length} />
+            <div onClick={focusBodyAfterMouse}>
+              <ViewToggle view={view} onChange={setView} sourceComments={activeThreads.length} />
+            </div>
           )}
           {isKnown && view === 'diagram' && (
             <SaveImageButton target={bodyRef} fileName={widgetLabel(active, activeIndex)} />
           )}
         </div>
       </header>
-      <div ref={bodyRef} className="min-h-0 flex-1 overflow-auto">
+      <div
+        ref={bodyRef}
+        data-scroll-pane
+        tabIndex={-1}
+        className="min-h-0 flex-1 overflow-auto outline-none"
+      >
         {view === 'source' ? (
           <WidgetSource
             source={active.file?.content ?? active.source}
@@ -185,7 +199,7 @@ function WidgetSource({
   return (
     <div
       aria-label="Diagram source"
-      className="h-full overflow-auto py-3 font-mono text-xs leading-5 text-github-text-primary"
+      className="py-3 font-mono text-xs leading-5 text-github-text-primary"
     >
       {lines.map((line, index) => {
         const lineNumber = index + 1;

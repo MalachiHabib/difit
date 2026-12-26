@@ -133,6 +133,9 @@ export function KeyHints() {
       <span>
         <Kbd>[</Kbd> <Kbd>]</Kbd> rounds
       </span>
+      <span>
+        <Kbd>?</Kbd> all keys
+      </span>
     </div>
   );
 }

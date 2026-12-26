@@ -88,7 +88,7 @@ export function MobileWholeChange({
           isRendered &&
           (chunksOf(file).length > 0 ? chunksOf(file) : [null]).map((chunk, index) => (
             <div key={index}>
-              {chunk && chunk.hiddenLinesBefore > 0 && (
+              {onExpand && chunk && chunk.hiddenLinesBefore > 0 && (
                 <button
                   type="button"
                   aria-label="Show more lines"

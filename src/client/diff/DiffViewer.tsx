@@ -398,7 +398,7 @@ export const DiffViewer = memo(function DiffViewer({
               {wholeFileNote}
             </div>
           )}
-          <div className="overflow-y-auto">
+          <div className="isolate overflow-y-auto">
             <ViewerComponent {...viewerProps} />
           </div>
         </FileLevelTokensProvider>

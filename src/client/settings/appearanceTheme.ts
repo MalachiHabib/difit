@@ -49,7 +49,7 @@ const LIGHT_THEME_VALUES = {
   '--color-github-border': '#d1d9e0',
   '--color-github-text-primary': '#24292f',
   '--color-github-text-secondary': '#656d76',
-  '--color-github-text-muted': '#8c959f',
+  '--color-github-text-muted': '#676f78',
   '--color-github-accent': '#1f883d',
   '--color-github-danger': '#cf222e',
   '--color-github-warning': '#bf8700',

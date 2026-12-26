@@ -39,12 +39,13 @@ import { useLookPane } from './looks/useLookPane';
 import { useReviewThreads } from './comments/useReviewThreads';
 import { useReview } from './useReview';
 import { useKeyboardNavigation } from './keyboard/useKeyboardNavigation';
+import { useTabKeys } from './keyboard/useTabKeys';
 import { useLazyDiffRendering } from './diff/useLazyDiffRendering';
 import { useViewedFiles } from './diff/useViewedFiles';
 import { useViewport } from './shared/useViewport';
 import { findCommentPosition } from './comments/commentPosition';
 import { closeEmptyCommentForms, flashThread } from './comments/commentDom';
-import { wholeFileUnavailableReason } from './diff/fileView';
+import { isPipedDiff, wholeFileUnavailableReason } from './diff/fileView';
 import { isPlanWidget, PlanModal, planThreadPath, type PlanFocus } from './widgets/PlanModal';
 import { ReviewOverview, type WidgetComments } from './widgets/ReviewOverview';
 import { NOISE_REQUEST_PREFIX } from '../utils/reviewProtocol';
@@ -54,6 +55,8 @@ const CodeLens = lazy(() => import('./widgets/CodeLens'));
 const EMPTY_COMMENT_THREADS: CommentThread[] = [];
 const NO_CHANGES: FileChange[] = [];
 const NO_DIAGRAMS: ReadonlySet<string> = new Set();
+
+type MainView = 'overview' | 'files';
 
 function App() {
   const { state, refresh } = usePageState();
@@ -75,7 +78,9 @@ function App() {
   const diffData = noise.diff;
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [planFocus, setPlanFocus] = useState<PlanFocus | null>(null);
-  const [mainView, setMainView] = useState<'overview' | 'files'>('files');
+  const [mainView, setMainView] = useState<MainView>('files');
+  const hasDiagrams = diffData?.widgets?.some((widget) => !isPlanWidget(widget)) ?? false;
+  const activeView = hasDiagrams ? mainView : 'files';
   const [askFocus, setAskFocus] = useState<string | null>(null);
   const clearAskFocus = useCallback(() => setAskFocus(null), []);
   const diffScrollContainerRef = useRef<HTMLElement | null>(null);
@@ -241,6 +246,14 @@ function App() {
   const hoveredFileIndexRef = useRef<number | null>(null);
   const getHoveredFileIndex = useCallback(() => hoveredFileIndexRef.current, []);
 
+  const areMainTabsShown = viewRound === null && lookAt === null;
+  useTabKeys<MainView>({
+    tabs: hasDiagrams ? ['files', 'overview'] : ['files'],
+    current: activeView,
+    onChange: setMainView,
+    enabled: areMainTabsShown,
+  });
+
   const { cursor, isHelpOpen, setIsHelpOpen, setCursorPosition, rememberFilePosition } =
     useKeyboardNavigation({
       files: navigableFiles,
@@ -250,7 +263,8 @@ function App() {
       onToggleReviewed: toggleFileReviewed,
       onToggleWholeFile: toggleWholeFile,
       getHoveredFileIndex,
-      enabled: viewRound === null && lookAt === null,
+      enabled: lookAt === null,
+      isShowingFiles: viewRound === null && activeView === 'files',
       onLook: (file, line) => openLook({ file, start: line, end: line }),
       bracketsStepFiles: rounds.length === 0,
       onCreateComment: () => {
@@ -278,17 +292,21 @@ function App() {
     [toggleFileReviewed, diffData, rememberFilePosition],
   );
 
+  const isCursorAwaitingRender = useRef(false);
   useEffect(() => {
     if (!diffData || !cursor) return;
 
     const filePath = diffData.files[cursor.fileIndex]?.path;
-    if (!filePath || renderedFilePaths.has(filePath)) return;
+    if (!filePath) return;
 
-    ensureFilesRenderedUpTo(filePath);
-    requestAnimationFrame(() => {
+    if (!renderedFilePaths.has(filePath)) {
+      isCursorAwaitingRender.current = true;
+      ensureFilesRenderedUpTo(filePath);
+    } else if (isCursorAwaitingRender.current && chunksOf(filePath).length > 0) {
+      isCursorAwaitingRender.current = false;
       setCursorPosition(cursor);
-    });
-  }, [cursor, diffData, ensureFilesRenderedUpTo, renderedFilePaths, setCursorPosition]);
+    }
+  }, [cursor, diffData, chunksOf, ensureFilesRenderedUpTo, renderedFilePaths, setCursorPosition]);
 
   const handleLineClick = useCallback(
     (fileIndex: number, chunkIndex: number, lineIndex: number, side: 'left' | 'right') => {
@@ -416,6 +434,7 @@ function App() {
     );
   }
 
+  const isPiped = isPipedDiff(diffData.targetCommitish);
   const allWidgets = diffData.widgets ?? [];
   const lensWidget = allWidgets.find(
     (widget) => widget.type === 'likec4' && /^\s*\/\/\s*lens\s/m.test(widget.source),
@@ -449,7 +468,6 @@ function App() {
     />
   );
 
-  const activeView = reviewWidgets.length > 0 ? mainView : 'files';
   const openFile = (path: string) => {
     setMainView('files');
     window.requestAnimationFrame(() => scrollFileIntoDiffContainer(path));
@@ -469,7 +487,7 @@ function App() {
     chunksOf: ({ path }) => chunksOf(path),
     collapsedFiles,
     onToggleCollapsed: toggleFileCollapsed,
-    onExpand: (file, chunkIndex) => void expandLines(file, chunkIndex, 'up'),
+    onExpand: isPiped ? undefined : (file, chunkIndex) => void expandLines(file, chunkIndex, 'up'),
   };
 
   const latestRound = rounds.at(-1);
@@ -628,7 +646,11 @@ function App() {
                         overviewCount={reviewWidgets.length}
                         fileCount={diffData.files.length}
                       >
-                        <CodeViewTabs view={codeView.view} onChange={codeView.setView} />
+                        <CodeViewTabs
+                          view={codeView.view}
+                          isPiped={isPiped}
+                          onChange={codeView.setView}
+                        />
                         {(noise.hideImports || noise.hidden.length > 0) && (
                           <NoiseFilterButton
                             noise={noise}
@@ -690,7 +712,7 @@ function App() {
                           prefetchFileContent={prefetchFileContent}
                           isExpandLoading={isExpandLoading}
                           diffVersion={diffDataVersion}
-                          wantsWholeFile={codeView.viewOf(file.path) === 'file'}
+                          wantsWholeFile={!isPiped && codeView.viewOf(file.path) === 'file'}
                           wholeFile={wholeFiles.get(file.path)}
                           wholeFileUnavailableReason={wholeFileUnavailableReason(
                             file,

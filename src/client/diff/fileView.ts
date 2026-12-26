@@ -39,13 +39,17 @@ export function buildWholeFileChunk(lines: readonly string[]): MergedChunk {
   };
 }
 
+export const PIPED_DIFF_REASON =
+  'This review was opened from a piped diff, so only the changed lines are available.';
+
+export const isPipedDiff = (targetCommitish: string | undefined): boolean =>
+  !targetCommitish || targetCommitish === 'stdin';
+
 export function wholeFileUnavailableReason(
   file: Pick<DiffFile, 'path' | 'status'>,
   targetCommitish: string | undefined,
 ): string | undefined {
-  if (!targetCommitish || targetCommitish === 'stdin') {
-    return 'A diff read from stdin has no files to show whole.';
-  }
+  if (isPipedDiff(targetCommitish)) return PIPED_DIFF_REASON;
   if (file.status === 'deleted') return 'This file was deleted.';
   if (isImageFile(file.path)) return 'Images show as a diff.';
   return undefined;

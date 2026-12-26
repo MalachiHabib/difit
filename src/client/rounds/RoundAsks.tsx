@@ -11,6 +11,7 @@ import type { CommentThread } from '../types';
 import { Check, MessageSquare, Shapes, Sparkles } from 'lucide-react';
 import { useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
+import { useAreShortcutsOn } from '../keyboard/shortcutScope';
 import { LookContext } from '../looks/LookContext';
 import { useAskMarks } from './useAskMarks';
 import { askPlace, asksOf, followUpOn, nextOpen } from './askReview';
@@ -135,7 +136,9 @@ export function RoundAsks(props: Props) {
   const keyRef = useRef(keyState);
   const lookRef = useRef<(() => void) | undefined>(undefined);
   keyRef.current = keyState;
+  const areShortcutsOn = useAreShortcutsOn();
   useEffect(() => {
+    if (!areShortcutsOn) return;
     const onKey = (event: KeyboardEvent) => {
       const {
         current: at,
@@ -165,6 +168,7 @@ export function RoundAsks(props: Props) {
       const actions: Record<string, () => void> = {
         j: () => move(1),
         k: () => move(-1),
+        ...(!event.shiftKey && { ArrowDown: () => move(1), ArrowUp: () => move(-1) }),
         y: () => ask && looksRight(ask.part.thread.id),
         f: () => ask && followUp(ask.part.thread.id),
         d: () => lookRef.current?.(),
@@ -284,7 +288,11 @@ export function RoundAsks(props: Props) {
       </aside>
 
       <div className="relative flex min-w-0 flex-1 flex-col">
-        <div ref={pane} className="min-h-0 flex-1 overflow-y-auto bg-github-bg-primary">
+        <div
+          ref={pane}
+          data-scroll-pane
+          className="min-h-0 flex-1 overflow-y-auto bg-github-bg-primary"
+        >
           {currentAsk && (
             <AskPane
               key={`${n}:${currentAsk.part.thread.id}`}

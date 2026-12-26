@@ -11,7 +11,7 @@ export type WholeChangeProps = {
   chunksOf: (file: DiffFile) => MergedChunk[];
   collapsedFiles: ReadonlySet<string>;
   onToggleCollapsed: (path: string) => void;
-  onExpand: (file: DiffFile, chunkIndex: number) => void;
+  onExpand?: (file: DiffFile, chunkIndex: number) => void;
 };
 
 export function DesktopWholeChange({

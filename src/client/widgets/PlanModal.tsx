@@ -6,6 +6,7 @@ import { createPortal } from 'react-dom';
 import type { ReviewWidget } from '../../types/diff';
 import { CommentForm } from '../comments/CommentForm';
 import { CommentThreadCard } from '../comments/CommentThreadCard';
+import { usePauseShortcuts } from '../keyboard/shortcutScope';
 import { centered, FloatingWindow } from '../shared/FloatingWindow';
 
 import type { WidgetComments } from './ReviewOverview';
@@ -39,6 +40,7 @@ type PlanModalProps = {
 };
 
 export function PlanModal({ plans, onClose, comments, focus }: PlanModalProps) {
+  usePauseShortcuts(true);
   const [selected, setSelected] = useState(focus?.page ?? 0);
   const [frameDoc, setFrameDoc] = useState<Document | null>(null);
   const [draft, setDraft] = useState<{ line: number; snapshot: string } | null>(null);

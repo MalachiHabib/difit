@@ -69,7 +69,7 @@ describe('DiffChunk range comments', () => {
     fireEvent.change(screen.getByRole('textbox'), {
       target: { value: 'Please revisit this range' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add comment' }));
 
     await waitFor(() => {
       expect(onAddComment).toHaveBeenCalledWith(
@@ -104,7 +104,7 @@ describe('DiffChunk range comments', () => {
     fireEvent.change(screen.getByRole('textbox'), {
       target: { value: 'Please revisit this range' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add comment' }));
 
     await waitFor(() => {
       expect(onAddComment).toHaveBeenCalledWith(
@@ -139,7 +139,7 @@ describe('DiffChunk range comments', () => {
     fireEvent.change(screen.getByRole('textbox'), {
       target: { value: 'Single line only' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add comment' }));
 
     await waitFor(() => {
       expect(onAddComment).toHaveBeenCalledWith(12, 'Single line only', 'const third = 3;', 'new');
@@ -173,7 +173,7 @@ describe('DiffChunk range comments', () => {
     fireEvent.change(screen.getByRole('textbox'), {
       target: { value: 'Please revisit this range' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add comment' }));
 
     await waitFor(() => {
       expect(onAddComment).toHaveBeenCalledWith(
@@ -211,7 +211,7 @@ describe('DiffChunk range comments', () => {
     fireEvent.change(screen.getByRole('textbox'), {
       target: { value: 'Please revisit this range' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add comment' }));
 
     await waitFor(() => {
       expect(onAddComment).toHaveBeenCalledWith(
@@ -255,7 +255,7 @@ describe.each(['unified', 'split'] as const)('DiffChunk in the %s layout', (mode
     fireEvent.mouseUp(document);
 
     fireEvent.change(await screen.findByRole('textbox'), { target: { value: 'All of it' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add comment' }));
     await waitFor(() =>
       expect(onAddComment).toHaveBeenCalledWith([10, 12], 'All of it', expect.any(String), 'new'),
     );
@@ -333,7 +333,7 @@ describe('DiffChunk whole file', () => {
     const rows = container.querySelectorAll('[data-diff-line-row="true"]');
     fireEvent.click(rows[2]!, { shiftKey: true });
     fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Tighten this' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add comment' }));
 
     await waitFor(() => {
       expect(onAddComment).toHaveBeenCalledWith(3, 'Tighten this', 'Unchanged prose.', 'new');
